@@ -8,8 +8,9 @@ import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import {
   Settings, LogOut, LayoutDashboard, Key, FileText, HelpCircle, ChevronRight,
-  Bell, Menu, X, Activity, Wallet, Users, History, Radio
-, Inbox, Building2, LifeBuoy} from 'lucide-react'
+  Bell, Menu, X, Activity, Wallet, Users, History, Radio,
+  Inbox, Building2, LifeBuoy, ScrollText,
+} from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 import { LoadingScreen } from '@/components/patterns/loading-screen'
 import Link from 'next/link'
@@ -27,6 +28,7 @@ import SettingsSection from '@/app/dashboard/sections/SettingsSection'
 import LeadsSection from '@/app/dashboard/sections/LeadsSection'
 import SupportSection from '@/app/dashboard/sections/SupportSection'
 import { TeamSection } from '@/app/dashboard/sections/TeamSection'
+import { AuditSection } from '@/app/dashboard/sections/AuditSection'
 import MyRequestsSection from '@/app/dashboard/sections/MyRequestsSection'
 
 const sidebarLinks = [
@@ -34,6 +36,7 @@ const sidebarLinks = [
   { icon: Key, label: 'API keys', section: 'api-keys' },
   { icon: Users, label: 'Collaborations', section: 'collaborations' },
   { icon: Building2, label: 'Team', section: 'equipe' },
+  { icon: ScrollText, label: 'Audit log', section: 'audit' },
   { icon: Radio, label: 'Activity', section: 'activite' },
   { icon: History, label: 'History', section: 'historique' },
   { icon: Activity, label: 'Usage', section: 'utilisation' },
@@ -69,6 +72,7 @@ const sections: Record<string, React.FC<{ user: any; onNavigate: (s: string) => 
   'mes-demandes': () => <MyRequestsSection />,
   aide: () => <HelpSection />,
   equipe: () => <TeamSection />,
+  audit: () => <AuditSection />,
   leads: () => <LeadsSection />,
   support: () => <SupportSection />,
   parametres: () => <SettingsSection />,

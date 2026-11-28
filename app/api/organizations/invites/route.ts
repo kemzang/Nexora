@@ -15,6 +15,7 @@ import {
   newInviteToken,
   serviceClient,
 } from '@/lib/organizations'
+import { adresseUtilisateur, enregistrerAudit } from '@/lib/audit'
 import { sendOrgInvite } from '@/lib/orgEmails'
 
 export const runtime = 'nodejs'
@@ -121,16 +122,18 @@ export async function POST(req: NextRequest) {
     // L'invitation est enregistree : on signale l'echec d'envoi plutot que
     // de laisser croire que le message est parti.
     console.error('[org] invite email failed', e)
+    void tracerInvitation(org.orgId, userId, email, body?.role)
     return NextResponse.json({ invite, emailSent: false })
   }
 
+  void tracerInvitation(org.orgId, userId, email, body?.role)
   return NextResponse.json({ invite, emailSent: true })
 }
 
 export async function DELETE(req: NextRequest) {
   const ctx = await requireManager(req)
   if (!ctx) return bad('Forbidden', 403)
-  const { db, org } = ctx
+  const { db, org, userId } = ctx
 
   const id = new URL(req.url).searchParams.get('id')
   if (!id) return bad('Missing id')
@@ -144,5 +147,36 @@ export async function DELETE(req: NextRequest) {
     .eq('org_id', org.orgId)
 
   if (error) return bad('Could not revoke the invitation', 500)
+  void (async () => {
+    await enregistrerAudit({
+      action: 'member.invite_revoked',
+      organizationId: org.orgId,
+      actorId: userId,
+      actorEmail: await adresseUtilisateur(userId),
+      target: id,
+    })
+  })()
   return NextResponse.json({ success: true })
+}
+
+/**
+ * Une invitation part par deux chemins — courriel envoye ou non — et les
+ * deux doivent laisser la meme trace. L'ecrire une fois evite qu'un seul
+ * des deux soit consigne, ce qui est pire que rien : on croirait le journal
+ * complet.
+ */
+async function tracerInvitation(
+  orgId: string,
+  userId: string,
+  email: string,
+  role: unknown,
+) {
+  await enregistrerAudit({
+    action: 'member.invited',
+    organizationId: orgId,
+    actorId: userId,
+    actorEmail: await adresseUtilisateur(userId),
+    target: email,
+    metadata: { role: typeof role === 'string' ? role : 'member' },
+  })
 }

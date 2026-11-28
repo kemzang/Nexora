@@ -186,15 +186,43 @@ export default function ApiKeysSection() {
     setTimeout(() => setKeyCopied(false), 2000)
   }
 
+  /*
+   * La revocation passe par le serveur, et non plus par un UPDATE depuis le
+   * navigateur. Deux raisons. Elle doit laisser une trace dans le journal
+   * d'audit, et une trace ecrite par le client n'en est pas une : le client
+   * peut simplement ne pas l'ecrire. Et c'est le serveur qui verifie que la
+   * clef appartient bien au demandeur.
+   */
   const handleDelete = async (id: string) => {
     setDeleting(true)
-    const { error } = await (supabase.from('api_keys') as any).update({ is_active: false }).eq('id', id)
-    if (error) { showToast('Deletion failed', 'error') } else {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const accessToken = session?.access_token
+      if (!accessToken) {
+        showToast('Session expired — sign in again and retry', 'error')
+        return
+      }
+      const res = await fetch('/api/keys/revoke', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null)
+        showToast(detail?.error ?? 'Could not revoke this key', 'error')
+        return
+      }
       showToast('Key revoked', 'success')
       setKeys(prev => prev.filter(k => k.id !== id))
+    } catch {
+      showToast('Could not revoke this key', 'error')
+    } finally {
+      setDeleteConfirm(null)
+      setDeleting(false)
     }
-    setDeleteConfirm(null)
-    setDeleting(false)
   }
 
   return (

@@ -13,6 +13,7 @@ import {
   getUserOrg,
   serviceClient,
 } from '@/lib/organizations'
+import { adresseUtilisateur, enregistrerAudit } from '@/lib/audit'
 
 export const runtime = 'nodejs'
 
@@ -71,6 +72,23 @@ export async function PATCH(req: NextRequest) {
     .update({ role })
     .eq('org_id', org.orgId)
     .eq('user_id', memberId)
+
+  // Consigne avant la bascule de propriete, pour que le journal porte le
+  // role demande et non l'etat intermediaire.
+  void (async () => {
+    const [acteur, cible] = await Promise.all([
+      adresseUtilisateur(userId),
+      adresseUtilisateur(memberId),
+    ])
+    await enregistrerAudit({
+      action: 'member.role_changed',
+      organizationId: org.orgId,
+      actorId: userId,
+      actorEmail: acteur,
+      target: cible ?? memberId,
+      metadata: { from: target.role, to: role },
+    })
+  })()
 
   // La propriete suit le role : une seule source de verite.
   if (role === 'owner') {
@@ -135,5 +153,23 @@ export async function DELETE(req: NextRequest) {
     .eq('user_id', memberId)
 
   if (error) return bad('Could not remove this member', 500)
+
+  // « parti tout seul » et « a ete retire » ne se valent pas dans une
+  // enquete : le journal distingue les deux.
+  void (async () => {
+    const [acteur, cible] = await Promise.all([
+      adresseUtilisateur(userId),
+      adresseUtilisateur(memberId),
+    ])
+    await enregistrerAudit({
+      action: 'member.removed',
+      organizationId: org.orgId,
+      actorId: userId,
+      actorEmail: acteur,
+      target: cible ?? memberId,
+      metadata: { role: target.role, self: isSelf },
+    })
+  })()
+
   return NextResponse.json({ success: true })
 }

@@ -68,7 +68,7 @@ export default function PrivacyPage() {
               <ul className="text-sm text-muted-foreground leading-relaxed space-y-1.5 list-disc list-inside">
                 <li><strong className="text-foreground/80 font-medium">Account</strong>: email address, display name, preferred language.</li>
                 <li><strong className="text-foreground/80 font-medium">Subscription &amp; billing</strong>: plan subscribed to, payment history (handled by Paddle, see section 5).</li>
-                <li><strong className="text-foreground/80 font-medium">Use of the Service</strong>: volume of tokens consumed per request, AI model used and timestamp &mdash; needed to compute your quota and to bill you. The content of your conversations and your code is transmitted to the AI models to generate a response, but is not retained by Nexora beyond what is necessary to operate the Service.</li>
+                <li><strong className="text-foreground/80 font-medium">Use of the Service</strong>: volume of tokens consumed per request, AI model used and timestamp &mdash; needed to compute your quota and to bill you. The content of your conversations and your code is transmitted to the AI model to generate a response, and is never written to our database or our logs. We keep the number of tokens, the model and the timestamp — nothing of what you wrote.</li>
                 <li><strong className="text-foreground/80 font-medium">Extension preferences</strong>: settings saved in the IDE extension (preferred model, and the like).</li>
                 <li><strong className="text-foreground/80 font-medium">API keys</strong>: if you generate API keys from the dashboard to authenticate the extension or the CLI.</li>
               </ul>
@@ -128,6 +128,13 @@ export default function PrivacyPage() {
 
             <section id="retention" className="mb-9 scroll-mt-24">
               <h2 className="text-lg font-bold mb-3">6. Data retention</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                <strong className="text-foreground/80 font-medium">We do not keep your code or your prompts.</strong>{' '}
+                They pass through our proxy to reach the model and are not written to our database or our
+                logs — there is no copy to retain, to leak, or to hand over. What we record for each request
+                is the token count, the model used and the timestamp, which is what computes your quota and
+                your invoice.
+              </p>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Your account and usage data are kept for as long as your account is active. If you request deletion of
                 your account, we delete or anonymise your personal data within a reasonable period, subject to

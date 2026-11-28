@@ -26,8 +26,11 @@ const CAPABILITIES = [
     desc: 'Annual invoicing, purchase orders and bank transfer — no card required.' },
   { icon: Headphones, title: 'Dedicated support',
     desc: 'A named contact, a contractual response time, and a direct line when something breaks.' },
-  { icon: Server, title: 'Data residency',
-    desc: 'Tell us where your code may be processed and we will tell you honestly what we can do.' },
+  // Premiere question de tout service securite, et la reponse etait vraie
+  // sans etre dite : rien du contenu ne touche notre base ni nos journaux.
+  // Seuls le nombre de jetons, le modele et l'horodatage sont enregistres.
+  { icon: Server, title: 'We never store your code',
+    desc: 'Prompts pass through our proxy to reach the model and are never written to our database or our logs. There is no copy to retain, to leak, or to hand over. Tell us where your code may be processed and we will tell you honestly what we can do.' },
   { icon: Users, title: 'Team management',
     desc: 'Shared quotas, per-team usage reporting and centralised model access.' },
   { icon: Rocket, title: 'Onboarding',

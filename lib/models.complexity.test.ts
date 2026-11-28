@@ -162,12 +162,15 @@ const FRAIS_PADDLE_FIXE = 0.5
 const TAUX_TAXE = 0.1925
 
 /**
- * `true` tant que les prix Paddle sont en mode « inclusive », c'est-a-dire
- * tant que NOUS payons la taxe. Basculer le compte Paddle en « exclusive »
- * (My account > Settings > Tax, default_tax_mode) fait payer la taxe au
- * client : passer alors cette constante a `false`.
+ * `false` depuis le 28 novembre 2026 : le compte Paddle est passe en « Price
+ * excludes tax », donc la taxe s'ajoute au prix affiche et c'est le client
+ * qui la paie. Avant cela nous l'absorbions, et Pro perdait 0,04 $ au pire
+ * cas — ce que ce fichier signalait en echouant.
+ *
+ * A repasser a `true` si le reglage Paddle revenait a « inclusive » ou a
+ * « Automatic based on location ».
  */
-const TAXE_ABSORBEE = true
+const TAXE_ABSORBEE = false
 
 function revenuNet(prix: number): number {
   const apresTaxe = TAXE_ABSORBEE ? prix / (1 + TAUX_TAXE) : prix

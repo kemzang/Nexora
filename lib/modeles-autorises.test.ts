@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrerModelesAutorises, MODELS } from './models'
+import { cacheReadFactor, computeCreditsConsumed, filtrerModelesAutorises, MODELS } from './models'
 
 const tous = Object.values(MODELS)
 const ids = (liste: typeof tous) => liste.map((m) => m.id)
@@ -67,5 +67,25 @@ describe('modeles autorises par l’equipe', () => {
     const copie = [...tous]
     filtrerModelesAutorises(copie, ['claude-haiku'])
     expect(ids(copie)).toEqual(ids(tous))
+  })
+})
+
+describe('remise de cache', () => {
+  it('DeepSeek est a 0,02, le rapport reel de sa grille', () => {
+    // 0,003 / 0,15 en heures creuses, 0,006 / 0,30 en heures pleines : 0,02
+    // dans les deux cas. A 0,1 on decomptait cinq fois trop de credits sur
+    // le chemin de l'autocompletion, celui qui profite le plus du cache.
+    expect(cacheReadFactor('deepseek-chat')).toBeCloseTo(0.02, 5)
+  })
+
+  it('un fournisseur inconnu ne recoit aucune remise', () => {
+    // On ne rend jamais une remise qu'on n'a pas obtenue.
+    expect(cacheReadFactor('modele-inexistant')).toBe(1)
+  })
+
+  it('le cache fait vraiment baisser les credits decomptes', () => {
+    const sansCache = computeCreditsConsumed('deepseek-chat', 1500, 20, 0)
+    const avecCache = computeCreditsConsumed('deepseek-chat', 1500, 20, 1200)
+    expect(avecCache).toBeLessThan(sansCache)
   })
 })

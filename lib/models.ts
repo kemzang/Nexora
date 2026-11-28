@@ -357,15 +357,27 @@ export function getCreditMultiplier(modelId: string): number {
 
 /**
  * Part du prix d'entrée encore facturée quand le fournisseur a servi les
- * jetons depuis son cache, par fournisseur. Ce sont leurs tarifs réels :
- * Anthropic et DeepSeek relisent à 0,1x le prix d'entrée, Google à 0,25x.
+ * jetons depuis son cache, par fournisseur. Ce sont leurs tarifs réels.
+ *
+ * DeepSeek est à 0,02 et non 0,1. Releve sur leur grille le 28 novembre
+ * 2026 : l'entree cache touche coute 0,003 $/M en heures creuses contre
+ * 0,15 $/M en cache manque, et 0,006 contre 0,30 en heures pleines — soit
+ * 0,02x dans les deux cas. A 0,1 nous decomptions cinq fois trop de credits
+ * sur la partie la moins chere de ce que nous payons, et c'est le chemin de
+ * l'AUTOCOMPLETION, celui qui renvoie sans cesse le meme debut de fichier
+ * et beneficie donc le plus du cache.
+ *
+ * Ce n'est pas gratuit pour autant : a credits egaux l'utilisateur obtient
+ * environ un quart d'autocompletions en plus, donc autant de jetons de
+ * SORTIE en plus, eux au plein tarif. Le cout passe d'environ 0,22 a
+ * 0,28 $/Mcr sur ce chemin — loin sous le plafond de 0,600.
  *
  * Un fournisseur inconnu reste à 1 : on ne rend jamais une remise qu'on n'a
  * pas obtenue.
  */
 const CACHE_READ_DISCOUNT: Record<string, number> = {
   Anthropic: 0.1,
-  DeepSeek: 0.1,
+  DeepSeek: 0.02,
   Google: 0.25,
 }
 

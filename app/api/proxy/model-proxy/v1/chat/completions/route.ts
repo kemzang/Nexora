@@ -10,6 +10,7 @@ import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
 import { getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import { captureServerError } from '@/lib/sentry'
 import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
@@ -847,6 +848,34 @@ export async function POST(req: NextRequest) {
           code: 'MONTHLY_LIMIT_REACHED', plan: userPlan, limit: Number(limitReached), retry_after: retryAfter },
         { status: 429, headers: { 'Retry-After': String(retryAfter) } }
       )
+    }
+
+    /*
+     * Limite de requetes par jour du forfait.
+     *
+     * Annoncee sur la page tarifs depuis toujours — « Requests / day » — et
+     * appliquee nulle part : un compte gratuit avait les memes limites qu'un
+     * Business, c'est-a-dire aucune. Le controle vient APRES le quota mensuel
+     * pour que le message le plus utile gagne : « tu n'as plus de credits »
+     * vaut mieux que « reviens demain » quand les deux sont vrais.
+     *
+     * Un membre d'equipe n'est pas compte : son organisation paie des sieges,
+     * et le plafond journalier d'Enterprise est illimite.
+     */
+    if (!org) {
+      const journalier = await compterAppelQuotidien(userId, userPlan)
+      if (!journalier.autorise) {
+        return NextResponse.json(
+          {
+            error: messageLimiteAtteinte(journalier, userPlan),
+            code: 'DAILY_LIMIT_REACHED',
+            plan: userPlan,
+            limit: journalier.limite,
+            retry_after: journalier.resetDans,
+          },
+          { status: 429, headers: { 'Retry-After': String(journalier.resetDans) } },
+        )
+      }
     }
 
     const { candidates, complexity, downgraded: plannedDowngrade } =

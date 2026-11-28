@@ -181,7 +181,7 @@ export default function PricingPageClient() {
               {[
                 { label: 'Price', render: (k: PlanId) => PLANS[k].price > 0 ? `${PLANS[k].priceLabel}/month` : 'Free' },
                 { label: 'Credits / month', render: (k: PlanId) => formatCredits(PLANS[k].tokensPerMonth) },
-                { label: 'Requests / day', render: (k: PlanId) => formatRequests(PLANS[k].maxRequestsPerDay) },
+                { label: 'Chat requests / day', render: (k: PlanId) => formatRequests(PLANS[k].maxRequestsPerDay) },
                 { label: 'Max collaborators', render: (k: PlanId) => formatCollaborators(PLANS[k].maxCollaborators) },
                 { label: 'Models included', render: (k: PlanId) => modelsForPlan(k) },
               ].map((row, ri) => (

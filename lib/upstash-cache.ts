@@ -58,4 +58,27 @@ export async function cacheDel(...keys: string[]): Promise<void> {
   await pipeline(keys.map((k) => ['DEL', k]))
 }
 
+/**
+ * Incremente un compteur et renvoie sa nouvelle valeur.
+ *
+ * Le TTL n'est pose qu'a la creation (NX) : le reposer a chaque appel
+ * ferait glisser la fenetre indefiniment, et un compteur journalier ne se
+ * remettrait jamais a zero tant que l'utilisateur reste actif.
+ *
+ * Renvoie `null` si Upstash n'est pas configure ou ne repond pas. L'appelant
+ * DOIT traiter ce cas en laissant passer : une panne du cache ne doit pas
+ * bloquer des clients qui paient.
+ */
+export async function cacheIncrement(
+  key: string,
+  ttlSeconds: number,
+): Promise<number | null> {
+  const results = await pipeline([
+    ['INCR', key],
+    ['EXPIRE', key, Math.max(1, Math.floor(ttlSeconds)), 'NX'],
+  ])
+  const valeur = results?.[0]?.result
+  return typeof valeur === 'number' ? valeur : null
+}
+
 export const isDistributedCacheConfigured = Boolean(UPSTASH_URL && UPSTASH_TOKEN)

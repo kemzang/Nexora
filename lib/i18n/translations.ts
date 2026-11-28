@@ -234,7 +234,6 @@ const fr: Translations = {
       ] },
       { title: 'Entreprise', links: [
         { label: 'Entreprises', href: '/enterprise' },
-        { label: 'Start-up', href: '/startups' },
         { label: 'À propos', href: '/about' },
         { label: 'Contact', href: '/contact' },
       ] },
@@ -420,7 +419,6 @@ const en: Translations = {
       ] },
       { title: 'Company', links: [
         { label: 'Enterprise', href: '/enterprise' },
-        { label: 'Startups', href: '/startups' },
         { label: 'About', href: '/about' },
         { label: 'Contact', href: '/contact' },
       ] },
@@ -606,7 +604,6 @@ const es: Translations = {
       ] },
       { title: 'Empresa', links: [
         { label: 'Empresas', href: '/enterprise' },
-        { label: 'Startups', href: '/startups' },
         { label: 'Acerca de', href: '/about' },
         { label: 'Contacto', href: '/contact' },
       ] },
@@ -792,7 +789,6 @@ const pt: Translations = {
       ] },
       { title: 'Empresa', links: [
         { label: 'Empresas', href: '/enterprise' },
-        { label: 'Startups', href: '/startups' },
         { label: 'Sobre', href: '/about' },
         { label: 'Contato', href: '/contact' },
       ] },

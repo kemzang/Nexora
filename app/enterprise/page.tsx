@@ -11,12 +11,17 @@ import { EnterpriseForm } from './enterprise-client'
 export const metadata: Metadata = {
   title: 'Nexora for Enterprise',
   description:
-    'Deploy Nexora across your engineering team — SSO, contractual SLA, invoice billing and dedicated support.',
+    'Deploy Nexora across your engineering team — contractual SLA, invoice billing, pooled credits and dedicated support.',
 }
 
 const CAPABILITIES = [
-  { icon: ShieldCheck, title: 'SSO and provisioning',
-    desc: 'SAML single sign-on, with accounts created and revoked from your identity provider.' },
+  // Ne promet plus « SAML single sign-on, with accounts created and revoked
+  // from your identity provider ». Rien de tout cela n'existe : il n'y a ni
+  // SAML, ni OIDC, ni provisioning. Ce qui existe, c'est le rattachement par
+  // domaine, et c'est ce qu'on decrit. Un acheteur entreprise verifie cette
+  // ligne en premier ; s'y faire prendre coute la vente et la credibilite.
+  { icon: ShieldCheck, title: 'Domain-based team access',
+    desc: 'Anyone who signs up with your company domain joins your team automatically. Ask us about SAML if your security team requires it.' },
   { icon: FileText, title: 'Invoice billing',
     desc: 'Annual invoicing, purchase orders and bank transfer — no card required.' },
   { icon: Headphones, title: 'Dedicated support',
@@ -76,9 +81,6 @@ export default function EnterprisePage() {
           <EnterpriseForm />
           <p className="text-center text-xs text-muted-foreground/70 mt-6">
             Running a young company instead?{' '}
-            <Link href="/startups" className="text-foreground/80 underline underline-offset-4 hover:text-foreground">
-              See the startup program
-            </Link>
             .
           </p>
         </div>

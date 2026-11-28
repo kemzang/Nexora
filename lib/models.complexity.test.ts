@@ -7,7 +7,6 @@ import {
   PLANS,
   selectBestModel,
 } from './models'
-import { STARTUP_PROGRAM } from './leads'
 
 /** Un message d'agent : une courte demande noyee dans du contexte injecte. */
 function agentMessage(ask: string, fileLines = 400): string {
@@ -135,6 +134,46 @@ describe('mode Auto', () => {
  * empechent qu'un changement de prix, de plafond ou de remise le rende faux
  * sans que personne s'en apercoive.
  */
+/**
+ * Ce que Nexora touche reellement sur un abonnement.
+ *
+ * Les tests comparaient le cout d'API au PRIX AFFICHE. Or Paddle est Merchant
+ * of Record : il preleve la taxe et sa commission avant de reverser. Mesure
+ * sur une transaction reelle du 8 novembre 2026 (Starter) :
+ *
+ *   paye 5,00 $ -> sous-total 4,19 $ (taxe 19,25 % incluse)
+ *                -> commission Paddle 0,75 $
+ *                -> verse 3,44 $
+ *
+ * Soit 69 % du prix affiche. Un garde-fou qui raisonne sur 5 $ se trompe d'un
+ * tiers, et c'est precisement la marge qu'il est cense surveiller.
+ *
+ * La commission est exactement 5 % + 0,50 $ (0,05 x 5 + 0,50 = 0,75).
+ */
+const FRAIS_PADDLE_PCT = 0.05
+const FRAIS_PADDLE_FIXE = 0.5
+
+/**
+ * Taux de taxe absorbe, quand les prix Paddle sont « inclusive ».
+ *
+ * 19,25 % est le taux releve sur la transaction mesuree. Les taux europeens
+ * montent plus haut (jusqu'a 27 %), donc ce chiffre est optimiste.
+ */
+const TAUX_TAXE = 0.1925
+
+/**
+ * `true` tant que les prix Paddle sont en mode « inclusive », c'est-a-dire
+ * tant que NOUS payons la taxe. Basculer le compte Paddle en « exclusive »
+ * (My account > Settings > Tax, default_tax_mode) fait payer la taxe au
+ * client : passer alors cette constante a `false`.
+ */
+const TAXE_ABSORBEE = true
+
+function revenuNet(prix: number): number {
+  const apresTaxe = TAXE_ABSORBEE ? prix / (1 + TAUX_TAXE) : prix
+  return apresTaxe - (prix * FRAIS_PADDLE_PCT + FRAIS_PADDLE_FIXE)
+}
+
 describe('marges', () => {
   /**
    * Cout d'un nombre de jetons, pour une part de sortie donnee.
@@ -180,19 +219,20 @@ describe('marges', () => {
 
   it('chaque forfait payant reste rentable au pire cas', () => {
     for (const id of ['starter', 'pro', 'business', 'enterprise'] as const) {
-      const marge = PLANS[id].price - pireCas(id)
-      expect(marge, `${id} perd ${(-marge).toFixed(2)} $ au pire`).toBeGreaterThan(0)
+      const marge = revenuNet(PLANS[id].price) - pireCas(id)
+      expect(
+        marge,
+        `${id} perd ${(-marge).toFixed(2)} $ au pire.` +
+          (TAXE_ABSORBEE
+            ? ' Cause : les prix Paddle sont en mode « inclusive », donc NOUS payons' +
+              ' la taxe (19,25 % releves). Remede : passer le compte Paddle en' +
+              ' « exclusive » (My account > Settings > Tax), puis mettre' +
+              ' TAXE_ABSORBEE a false dans ce fichier.'
+            : ''),
+      ).toBeGreaterThan(0)
     }
   })
 
-  it('reste rentable apres la remise start-up', () => {
-    // A 30 %, Business tombait a 21 $ pour un cout pouvant atteindre 21,82 $.
-    const remise = 1 - STARTUP_PROGRAM.discountPercent / 100
-    for (const id of STARTUP_PROGRAM.eligiblePlans) {
-      const marge = PLANS[id].price * remise - pireCas(id)
-      expect(marge, `${id} remise perd ${(-marge).toFixed(2)} $ au pire`).toBeGreaterThan(0)
-    }
-  })
 
   it('le forfait equipe ne coute pas plus cher que des comptes individuels', () => {
     // A 35 $ le siege, Enterprise revenait a 0,875 $ le million de credits

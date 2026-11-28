@@ -340,7 +340,7 @@ export const PLANS: Record<PlanId, Plan> = {
       '40M credits per seat, pooled',
       'Unlimited requests',
       'All models + team mode',
-      'SSO + 24/7 support + SLA',
+      '24/7 support + contractual SLA',
       '10 seats minimum',
     ],
   },

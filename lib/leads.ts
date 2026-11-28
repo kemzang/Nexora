@@ -71,7 +71,20 @@ export const IDES = ['vscode', 'jetbrains', 'cli'] as const
 export const FUNDING_STAGES = ['bootstrapped', 'pre-seed', 'seed', 'series-a+'] as const
 export const PROOF_TYPES = ['registration', 'accelerator', 'funding', 'other'] as const
 
-/** Conditions publiees du programme start-up. Une seule source de verite. */
+/**
+ * Programme start-up — FERME AUX NOUVELLES DEMANDES le 28 novembre 2026.
+ *
+ * La page publique, les liens de pied de page et la route de soumission ont
+ * ete retires. La constante reste parce que les demandes deja recues doivent
+ * encore pouvoir etre traitees et que les courriels d'approbation citent ses
+ * conditions.
+ *
+ * Pourquoi la fermeture : au pire cas — quota entierement consomme sur le
+ * modele le plus couteux — Pro remise perd 1,93 $ en taxe absorbee et encore
+ * 0,38 $ une fois Paddle passe en hors taxe, parce que les 0,50 $ fixes de
+ * commission mangent la remise. Une remise qui ne tient que si le client ne
+ * se sert pas du produit n'est pas une offre, c'est un pari.
+ */
 export const STARTUP_PROGRAM = {
   // 20 % et non 30 : a 30 %, un client Business tombait a 21 $ pour un cout
   // d'API pouvant atteindre 21,82 $ — la remise rendait le forfait

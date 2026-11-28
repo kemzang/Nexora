@@ -73,7 +73,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Does the Enterprise plan include an SLA?',
-    a: "The Enterprise plan includes 24/7 support, SSO authentication and a contractual SLA — contact our team for the exact terms.",
+    a: "The Enterprise plan includes 24/7 support, a contractual SLA, invoice billing and pooled credits across seats — contact our team for the exact terms.",
   },
 ]
 

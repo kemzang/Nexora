@@ -138,10 +138,12 @@ describe('facturation des jetons relus', () => {
   })
 
   it('applique le tarif reel de chaque fournisseur', () => {
-    // Google relit a 0,25x, pas a 0,1x : rendre plus que l'economie reelle
-    // reviendrait a offrir du quota.
+    // Rendre plus que l'economie reelle reviendrait a offrir du quota ;
+    // rendre moins revient a facturer un cout qu'on ne paie pas.
     expect(cacheReadFactor('gemini-flash')).toBe(0.25)
-    expect(cacheReadFactor('deepseek-chat')).toBe(0.1)
+    // DeepSeek : 0,003 / 0,15 en heures creuses, 0,006 / 0,30 en heures
+    // pleines. 0,02x, et non 0,1x comme ce test l'a longtemps fige.
+    expect(cacheReadFactor('deepseek-chat')).toBe(0.02)
     expect(cacheReadFactor('claude-opus')).toBe(0.1)
     // Modele inconnu : aucune remise.
     expect(cacheReadFactor('inconnu')).toBe(1)

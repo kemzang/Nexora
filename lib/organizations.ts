@@ -24,6 +24,14 @@ export interface UserOrg {
   status: 'active' | 'suspended' | 'cancelled'
   /** Fin du contrat. `null` = sans echeance. */
   contractEndsAt: string | null
+  /**
+   * Modeles que l'equipe autorise. `null` = aucune restriction.
+   *
+   * Pas un tableau contenant tout le catalogue : la liste des modeles bouge,
+   * et une equipe qui n'a jamais rien restreint ne doit pas se retrouver
+   * privee d'un modele ajoute apres coup.
+   */
+  allowedModels: string[] | null
 }
 
 /**
@@ -103,7 +111,7 @@ export async function getUserOrg(
   const { data, error } = await db
     .from('organization_members')
     .select(
-      'role, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at)',
+      'role, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at, allowed_models)',
     )
     .eq('user_id', userId)
     .maybeSingle()
@@ -117,6 +125,7 @@ export async function getUserOrg(
     credits_per_seat: number
     status: UserOrg['status']
     contract_ends_at: string | null
+    allowed_models: string[] | null
   }
   if (!org) return null
 
@@ -129,6 +138,7 @@ export async function getUserOrg(
     creditsPerSeat: org.credits_per_seat,
     status: org.status,
     contractEndsAt: org.contract_ends_at ?? null,
+    allowedModels: org.allowed_models ?? null,
   }
 
   return isOrgActive(resolved) ? resolved : null

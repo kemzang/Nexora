@@ -53,6 +53,7 @@ const orgDeBase: UserOrg = {
   creditsPerSeat: 40_000_000,
   status: 'active',
   contractEndsAt: null,
+  allowedModels: null,
 }
 
 describe('sieges occupes', () => {

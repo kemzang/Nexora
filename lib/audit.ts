@@ -15,6 +15,7 @@ export type ActionAudit =
   | 'member.role_changed'
   | 'key.created'
   | 'key.revoked'
+  | 'org.models_changed'
 
 export interface EntreeAudit {
   action: ActionAudit

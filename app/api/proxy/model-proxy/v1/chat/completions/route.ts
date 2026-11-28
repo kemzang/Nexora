@@ -9,7 +9,7 @@ import { verifyToken } from '@/lib/auth-verify'
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
-import { getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import { captureServerError } from '@/lib/sentry'
@@ -881,7 +881,24 @@ export async function POST(req: NextRequest) {
     const { candidates, complexity, downgraded: plannedDowngrade } =
       getFailoverCandidates(userPlan, preferredModel as ModelId, messages)
 
-    if (candidates.length === 0) {
+    /*
+     * Controle centralise des modeles, promis par la page entreprise.
+     *
+     * Une equipe peut interdire le modele le plus cher pour tenir son budget,
+     * ou restreindre a un fournisseur donne. La restriction s'applique APRES
+     * le choix du modele : le tri par capacite et par cout reste le meme, on
+     * ne garde ensuite que ce qui est permis.
+     */
+    const permission = filtrerModelesAutorises(candidates, org?.allowedModels)
+    const candidatsPermis = permission.candidats
+    if (permission.configurationVide) {
+      console.warn(
+        `[model-proxy] org ${org?.orgId} n'autorise aucun modele de son plan — ` +
+          `restriction ignoree pour ne pas bloquer l'equipe`,
+      )
+    }
+
+    if (candidatsPermis.length === 0) {
       return NextResponse.json({ error: 'No model available for this plan' }, { status: 500 })
     }
 
@@ -912,20 +929,23 @@ export async function POST(req: NextRequest) {
       // fournisseur, et compter plein tarif un prefixe deja en cache faisait
       // declasser et tronquer des requetes largement finançables.
       const billableInput = (m: AIModel) => expectedBillableInput(m.id, messages as any[])
-      const affordableIndex = candidates.findIndex(
+      // Sur la liste PERMISE : quand une equipe restreint ses modeles,
+      // c'est une copie, et reordonner la liste d'origine n'aurait plus
+      // aucun effet sur le modele finalement appele.
+      const affordableIndex = candidatsPermis.findIndex(
         (c) => computeCreditsConsumed(c.id, billableInput(c), MIN_USEFUL_OUTPUT) <= remaining
       )
 
       // Aucun modele ne tient, meme le moins cher : on garde le moins cher et
       // on reduit la reponse au maximum. Mieux vaut trois phrases que rien.
-      const chosen = affordableIndex >= 0 ? affordableIndex : candidates.length - 1
+      const chosen = affordableIndex >= 0 ? affordableIndex : candidatsPermis.length - 1
       if (chosen > 0) {
-        const [cheaper] = candidates.splice(chosen, 1)
-        candidates.unshift(cheaper)
+        const [cheaper] = candidatsPermis.splice(chosen, 1)
+        candidatsPermis.unshift(cheaper)
         budgetNote = `switched to ${cheaper.name} to fit your remaining credits`
       }
 
-      const head = candidates[0]
+      const head = candidatsPermis[0]
       const inputCost = computeCreditsConsumed(head.id, billableInput(head), 0)
       const leftForOutput = Math.max(0, remaining - inputCost)
       const affordableOutput = Math.floor(leftForOutput / getCreditMultiplier(head.id))
@@ -951,7 +971,7 @@ export async function POST(req: NextRequest) {
      * On reserve la place de la reponse et on compte quatre caracteres par
      * jeton, l'approximation deja utilisee par estimateTokens().
      */
-    const primary = candidates[0]
+    const primary = candidatsPermis[0]
     const maxInputChars = Math.max(0, primary.contextWindow - maxTokens) * 4
     if (totalChars > maxInputChars) {
       return NextResponse.json(
@@ -1059,7 +1079,7 @@ export async function POST(req: NextRequest) {
     const attempted: string[] = []
 
     const tAvantModele = Date.now()
-    for (const candidate of candidates.slice(0, MAX_ATTEMPTS)) {
+    for (const candidate of candidatsPermis.slice(0, MAX_ATTEMPTS)) {
       const candidateRoute = API_ROUTES[candidate.id]
       if (!candidateRoute) continue
 

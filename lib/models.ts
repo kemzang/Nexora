@@ -638,6 +638,38 @@ export function selectBestModel(
  * fournisseurs, étaient disponibles. Le repli par plan existait, le repli par
  * panne n'existait pas.
  */
+/**
+ * Restreint une liste de candidats aux modeles que l'equipe autorise.
+ *
+ * `allowed` a `null` veut dire « aucune restriction » — et non « rien
+ * d'autorise ». La confusion entre les deux couperait l'acces de toutes les
+ * equipes qui n'ont jamais touche au reglage, c'est-a-dire presque toutes.
+ *
+ * Si le filtre ne laisse rien, on rend la liste d'origine plutot qu'une
+ * liste vide : une equipe qui a restreint vers des modeles absents de son
+ * plan a fait une erreur de configuration, et la bonne reponse est de
+ * continuer a servir, pas de bloquer tout le monde jusqu'a ce qu'un
+ * administrateur s'en apercoive. Le cas est signale par le booleen rendu.
+ */
+export function filtrerModelesAutorises(
+  candidats: AIModel[],
+  allowed: string[] | null | undefined,
+): { candidats: AIModel[]; restreint: boolean; configurationVide: boolean } {
+  if (!allowed || allowed.length === 0) {
+    return { candidats, restreint: false, configurationVide: false }
+  }
+  const permis = new Set(allowed)
+  const retenus = candidats.filter((m) => permis.has(m.id))
+  if (retenus.length === 0) {
+    return { candidats, restreint: false, configurationVide: true }
+  }
+  return {
+    candidats: retenus,
+    restreint: retenus.length !== candidats.length,
+    configurationVide: false,
+  }
+}
+
 export function getFailoverCandidates(
   userPlan: PlanId,
   preferredModel?: ModelId,

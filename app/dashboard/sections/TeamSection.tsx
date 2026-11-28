@@ -355,6 +355,126 @@ export function TeamSection() {
           </div>
         </GlassCard>
       )}
+
+      <ModelesAutorises manager={manager} />
     </div>
+  )
+}
+
+/**
+ * Modeles que l'equipe autorise — « centralised model access ».
+ *
+ * Visible par tous les membres, modifiable par les seuls responsables : un
+ * membre a le droit de savoir pourquoi un modele ne lui est pas propose,
+ * sinon il croit a une panne. L'API refuse de toute facon les autres.
+ */
+function ModelesAutorises({ manager }: { manager: boolean }) {
+  const [dispo, setDispo] = useState<{ id: string; name: string; provider: string }[]>([])
+  const [choisis, setChoisis] = useState<string[] | null>(null)
+  const [chargement, setChargement] = useState(true)
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  const charger = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const t = session?.access_token
+    if (!t) return
+    const res = await fetch('/api/organizations/models', {
+      headers: { Authorization: `Bearer ${t}` },
+    })
+    if (res.ok) {
+      const c = await res.json()
+      setDispo(c.available ?? [])
+      setChoisis(c.allowed ?? null)
+    }
+    setChargement(false)
+  }, [])
+
+  useEffect(() => { void charger() }, [charger])
+
+  async function enregistrer(allowed: string[] | null) {
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const t = session?.access_token
+      if (!t) return
+      const res = await fetch('/api/organizations/models', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify({ allowed }),
+      })
+      const corps = await res.json().catch(() => null)
+      if (!res.ok) { setErreur(corps?.error ?? 'Could not save'); return }
+      setChoisis(corps.allowed ?? null)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  function basculer(id: string) {
+    // Partir de « tout autorise » revient a cocher tout puis decocher celui-ci.
+    const base = choisis ?? dispo.map((m) => m.id)
+    const suivant = base.includes(id) ? base.filter((x) => x !== id) : [...base, id]
+    void enregistrer(suivant.length === dispo.length ? null : suivant)
+  }
+
+  if (chargement) return null
+
+  return (
+    <GlassCard className="p-6">
+      <div className="flex items-start gap-2 mb-4">
+        <ShieldCheck className="w-5 h-5 text-foreground/60 mt-0.5" />
+        <div>
+          <h3 className="font-semibold text-sm">Models your team can use</h3>
+          <p className="text-xs text-muted-foreground">
+            {choisis === null
+              ? 'Every model in your plan is available.'
+              : `${choisis.length} of ${dispo.length} models allowed.`}
+            {manager ? ' Untick a model to stop your team using it.' : ''}
+          </p>
+        </div>
+      </div>
+
+      {erreur && <p className="text-xs text-red-400 mb-3">{erreur}</p>}
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {dispo.map((m) => {
+          const actif = choisis === null || choisis.includes(m.id)
+          return (
+            <label
+              key={m.id}
+              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 ${
+                manager ? 'cursor-pointer' : 'opacity-80'
+              } ${actif ? 'border-white/[0.12]' : 'border-white/[0.05]'}`}
+            >
+              <input
+                type="checkbox"
+                checked={actif}
+                disabled={!manager || envoi}
+                onChange={() => basculer(m.id)}
+                className="accent-current"
+              />
+              <span className="min-w-0">
+                <span className="text-sm block truncate">{m.name}</span>
+                <span className="text-xs text-muted-foreground">{m.provider}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+
+      {manager && choisis !== null && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-3"
+          disabled={envoi}
+          onClick={() => void enregistrer(null)}
+        >
+          Allow every model again
+        </Button>
+      )}
+    </GlassCard>
   )
 }

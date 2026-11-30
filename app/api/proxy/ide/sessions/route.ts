@@ -84,21 +84,43 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const { session_id, title, messages, model_id } = body
+  const { session_id, title, messages, message_count, model_id } = body
   if (!session_id || typeof session_id !== 'string') {
     return NextResponse.json({ error: 'session_id required' }, { status: 400 })
   }
-  if (!Array.isArray(messages)) {
-    return NextResponse.json({ error: 'messages must be an array' }, { status: 400 })
+
+  /*
+   * Deux formes acceptees, et c'est voulu.
+   *
+   * Les extensions a partir de la 2.1.4 envoient `message_count`, un
+   * nombre. Les versions anterieures envoient `messages`, le contenu
+   * complet : elles sont deja installees chez des utilisateurs et
+   * continueront de le faire pendant des mois. On les accepte sans les
+   * casser — et on jette le contenu sans jamais l'ecrire.
+   */
+  if (!Array.isArray(messages) && typeof message_count !== 'number') {
+    return NextResponse.json(
+      { error: 'message_count required' },
+      { status: 400 },
+    )
   }
 
-  // Trim to max messages and strip large content to save space
-  const trimmedMessages = messages
-    .slice(-MAX_MESSAGES_PER_SESSION)
-    .map((m: any) => {
-      const content = typeof m.content === 'string' ? m.content.slice(0, 10_000) : m.content
-      return { role: m.role, content }
-    })
+  /*
+   * On ne garde QUE le nombre de messages.
+   *
+   * Ce bloc tronquait chaque message a 10 000 caracteres pour « gagner de
+   * la place », puis l ecrivait en base. Autrement dit il stockait le code
+   * et les conversations de nos utilisateurs — ce que la page
+   * confidentialite promet explicitement de ne jamais faire, et ce qui ne
+   * passait que parce que la colonne n existait pas.
+   *
+   * L utilisateur retrouve la liste de ses sessions d une machine a
+   * l autre ; le texte ne quitte pas son poste.
+   */
+  const nombreDeMessages = Math.min(
+    typeof message_count === 'number' ? message_count : messages.length,
+    MAX_MESSAGES_PER_SESSION,
+  )
 
   const { error } = await supabase
     .from('chat_sessions')
@@ -107,9 +129,8 @@ export async function POST(req: NextRequest) {
         user_id: userId,
         session_id,
         title: String(title ?? 'New session').slice(0, 200),
-        messages: trimmedMessages,
         model_id: model_id ? String(model_id).slice(0, 100) : null,
-        message_count: trimmedMessages.length,
+        message_count: nombreDeMessages,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id,session_id' }

@@ -56,7 +56,27 @@ function porteDuContenu(fragment: string): boolean {
     // JSON.stringify(messages) et consorts
     new RegExp(`(stringify|String)\\(\\s*${NOMS}\\b`),
   ]
-  return motifs.some((m) => m.test(fragment))
+  if (motifs.some((m) => m.test(fragment))) return true
+
+  /*
+   * Et le cas par la CLE, pas par la valeur.
+   *
+   * `messages: trimmedMessages` ecrit du contenu, mais aucun des motifs
+   * ci-dessus ne le voit : ils cherchent un nom connu en position de
+   * valeur, et `trimmedMessages` n'en est pas un. C'est exactement ce qui
+   * a laisse passer la synchronisation des sessions.
+   *
+   * On regarde donc aussi la clef, en laissant passer ce qui est
+   * manifestement une mesure : `.length`, un appel a Math, un nombre.
+   */
+  for (const m of fragment.matchAll(
+    new RegExp(`\\b(${NOMS}|content)\\s*:\\s*([^,\\n}]+)`, 'g'),
+  )) {
+    const valeur = m[2].trim()
+    if (/\.length\b|^Math\.|^\d/.test(valeur)) continue
+    return true
+  }
+  return false
 }
 
 describe('aucune retention du contenu', () => {
@@ -66,12 +86,22 @@ describe('aucune retention du contenu', () => {
     expect(sources.length).toBeGreaterThan(3)
   })
 
-  it('aucun insert en base ne porte le contenu', () => {
+  /**
+   * Couvre insert, upsert ET update.
+   *
+   * Le premier jet ne regardait que `.insert(`, et laissait donc passer la
+   * route de synchronisation des sessions, qui faisait un `.upsert(` avec
+   * le contenu des conversations. La promesse « rien n'est ecrit en base »
+   * n'etait vraie que parce que cette route echouait sur un nom de colonne
+   * inexistant — une verite par accident, qu'un correctif bien intentionne
+   * aurait annulee sans que personne le remarque.
+   */
+  it('aucune ecriture en base ne porte le contenu', () => {
     const fautes: string[] = []
     for (const f of sources) {
       const code = codeSeul(readFileSync(f, 'utf8'))
-      for (const m of code.matchAll(/\.insert\(\s*\{([\s\S]*?)\}\s*\)/g)) {
-        if (porteDuContenu(m[1])) fautes.push(`${f} → .insert(${m[1].slice(0, 70)}…)`)
+      for (const m of code.matchAll(/\.(insert|upsert|update)\(\s*\{([\s\S]*?)\}\s*[,)]/g)) {
+        if (porteDuContenu(m[2])) fautes.push(`${f} → .${m[1]}(${m[2].slice(0, 70)}…)`)
       }
     }
     expect(fautes, `contenu ecrit en base :\n${fautes.join('\n')}`).toEqual([])

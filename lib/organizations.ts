@@ -230,6 +230,21 @@ export async function joinOrgBySsoDomain(
     .maybeSingle()
   if (existing.data) return null
 
+  /*
+   * Deux verrous avant de rattacher qui que ce soit.
+   *
+   * Un domaine public d'abord : rattacher `gmail.com` verserait chaque
+   * nouvel inscrit Gmail dans cette organisation — son usage visible, sa
+   * politique de modeles appliquee, son siege compte. Une faute de frappe
+   * suffirait, sans aucune intention malveillante.
+   */
+  const { data: publicDomain } = await db
+    .from('public_email_domains')
+    .select('domain')
+    .eq('domain', domain)
+    .maybeSingle()
+  if (publicDomain) return null
+
   const { data: org } = await db
     .from('organizations')
     .select('id, seats, sso_default_role')
@@ -237,6 +252,29 @@ export async function joinOrgBySsoDomain(
     .eq('status', 'active')
     .maybeSingle()
   if (!org) return null
+
+  /*
+   * Ensuite la preuve de propriete. Tant que c'est un administrateur de la
+   * plateforme qui saisit `sso_domains` a la main, la verification c'est
+   * lui ; mais ce reglage a vocation a devenir libre-service avec le SAML,
+   * et ce jour-la l'absence de preuve laisserait revendiquer le domaine de
+   * n'importe quelle entreprise.
+   *
+   * Exiger la preuve DES MAINTENANT evite d'avoir a y penser au moment ou
+   * l'oubli deviendrait une faille.
+   */
+  const { data: claim } = await db
+    .from('org_domain_claims')
+    .select('verified_at')
+    .eq('organization_id', org.id)
+    .eq('domain', domain)
+    .maybeSingle()
+  if (!claim?.verified_at) {
+    console.warn(
+      `[org] rattachement refuse pour ${domain} : domaine non verifie par ${org.id}`,
+    )
+    return null
+  }
 
   if ((await countSeatsInUse(db, org.id)) >= org.seats) {
     console.warn('[org] sso join refused, no seat left', org.id)

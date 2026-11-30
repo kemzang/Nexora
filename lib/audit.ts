@@ -20,6 +20,8 @@ export type ActionAudit =
   | 'org.key_added'
   | 'org.key_removed'
   | 'key.ips_changed'
+  | 'org.domain_claimed'
+  | 'org.domain_verified'
 
 export interface EntreeAudit {
   action: ActionAudit

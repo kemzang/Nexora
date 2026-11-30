@@ -32,6 +32,14 @@ export interface UserOrg {
    * privee d'un modele ajoute apres coup.
    */
   allowedModels: string[] | null
+  /**
+   * Credits que CE membre peut consommer par mois. `null` = aucun plafond.
+   *
+   * A ne pas confondre avec `0`, qui coupe l'acces : les deux doivent rester
+   * distinguables, sinon on ne peut plus couper quelqu'un sans lui retirer
+   * son siege.
+   */
+  monthlyCreditCap: number | null
 }
 
 /**
@@ -111,7 +119,7 @@ export async function getUserOrg(
   const { data, error } = await db
     .from('organization_members')
     .select(
-      'role, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at, allowed_models)',
+      'role, monthly_credit_cap, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at, allowed_models)',
     )
     .eq('user_id', userId)
     .maybeSingle()
@@ -139,6 +147,8 @@ export async function getUserOrg(
     status: org.status,
     contractEndsAt: org.contract_ends_at ?? null,
     allowedModels: org.allowed_models ?? null,
+    monthlyCreditCap:
+      typeof data.monthly_credit_cap === 'number' ? data.monthly_credit_cap : null,
   }
 
   return isOrgActive(resolved) ? resolved : null

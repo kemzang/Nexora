@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     await Promise.all([
       db
         .from('organization_members')
-        .select('user_id, role, joined_at')
+        .select('user_id, role, joined_at, monthly_credit_cap')
         .eq('org_id', org.orgId)
         .order('joined_at'),
       db.rpc('organization_usage', { p_org_id: org.orgId }),
@@ -100,6 +100,13 @@ export async function GET(req: NextRequest) {
       avatarUrl: byId.get(m.user_id)?.avatar_url ?? null,
       isYou: m.user_id === userId,
       creditsUsed: perMember[m.user_id],
+      // Plafond mensuel individuel. `null` = aucun. Rendu a tout le monde et
+      // pas aux seuls responsables : un membre a le droit de savoir pourquoi
+      // il est coupe, sinon il croit a une panne.
+      cap:
+        typeof (m as { monthly_credit_cap?: number | null }).monthly_credit_cap === 'number'
+          ? (m as { monthly_credit_cap: number }).monthly_credit_cap
+          : null,
     })),
     invites: invites ?? [],
   })

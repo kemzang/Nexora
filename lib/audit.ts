@@ -16,6 +16,7 @@ export type ActionAudit =
   | 'key.created'
   | 'key.revoked'
   | 'org.models_changed'
+  | 'member.cap_changed'
 
 export interface EntreeAudit {
   action: ActionAudit

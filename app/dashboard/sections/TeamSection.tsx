@@ -30,6 +30,8 @@ type Member = {
   avatarUrl: string | null
   isYou: boolean
   creditsUsed?: number
+  /** Plafond mensuel individuel. `null` = aucun, `0` = acces coupe. */
+  cap?: number | null
 }
 
 type Invite = {
@@ -144,6 +146,19 @@ export function TeamSection() {
     if (!ok) setMessage((body.error as string) ?? 'Could not remove this member')
     void load()
   }
+
+  /** Fixe le plafond mensuel d'un membre. Champ vide = aucun plafond. */
+  async function changerPlafond(memberId: string, cap: number | null) {
+    setBusy(true)
+    const { ok, body } = await call('/api/organizations/members', {
+      method: 'PUT',
+      body: JSON.stringify({ memberId, cap }),
+    })
+    setBusy(false)
+    if (!ok) setMessage((body.error as string) ?? 'Could not save this limit')
+    void load()
+  }
+
 
   async function changeRole(memberId: string, next: Member['role']) {
     setBusy(true)
@@ -286,7 +301,34 @@ export function TeamSection() {
                 {m.creditsUsed !== undefined && (
                   <p className="text-xs text-muted-foreground font-mono">
                     {fmt(m.creditsUsed)} credits
+                    {m.cap != null && <> / {fmt(m.cap)} allowed</>}
                   </p>
+                )}
+                {/*
+                  Visible par tout le monde, modifiable par les responsables :
+                  un membre doit pouvoir comprendre pourquoi il est coupe. Le
+                  champ vide signifie « aucun plafond » — distinct de 0, qui
+                  coupe l'acces sans retirer le siege.
+                */}
+                {manager && (
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="number"
+                      min={0}
+                      step={100000}
+                      defaultValue={m.cap ?? ''}
+                      placeholder="no limit"
+                      aria-label={`Monthly credit limit for ${m.name ?? 'this member'}`}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim()
+                        const suivant = v === '' ? null : Number(v)
+                        if (suivant === (m.cap ?? null)) return
+                        void changerPlafond(m.id, suivant)
+                      }}
+                      className="w-28 bg-transparent border border-white/[0.08] rounded px-1.5 py-0.5 text-xs font-mono"
+                    />
+                    <span className="text-xs text-muted-foreground">credits / month</span>
+                  </div>
                 )}
               </div>
 

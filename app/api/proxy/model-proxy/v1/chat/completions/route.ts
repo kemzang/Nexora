@@ -431,22 +431,37 @@ async function checkMonthlyLimit(userId: string, plan: PlanId): Promise<string |
 
   if (planLimit <= 0) return null
 
-  const cached = usageCache.get(userId)
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.total >= planLimit ? planLimit.toString() : null
-  }
+  const usage = await usageMensuel(userId)
+  return usage >= planLimit ? planLimit.toString() : null
+}
 
-  const sharedTotal = await cacheGet<number>(`usage:${userId}`)
-  if (sharedTotal !== null) {
-    usageCache.set(userId, { total: sharedTotal, expiresAt: Date.now() + 60_000 })
-    return sharedTotal >= planLimit ? planLimit.toString() : null
+/**
+ * Credits consommes par ce compte depuis le debut de sa fenetre mensuelle.
+ *
+ * Extrait de checkMonthlyLimit pour que le plafond par siege lise EXACTEMENT
+ * le meme nombre que le quota personnel et que l'affichage du tableau de
+ * bord. Deux calculs paralleles finiraient par diverger, et un plafond qui ne
+ * correspond pas au chiffre affiche est pire qu'aucun plafond : l'utilisateur
+ * est coupe alors que son ecran lui dit qu'il lui reste des credits.
+ *
+ * Trois niveaux, du moins cher au plus cher : memoire du processus, cache
+ * partage, puis Supabase.
+ */
+async function usageMensuel(userId: string): Promise<number> {
+  const cached = usageCache.get(userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.total
+
+  const partage = await cacheGet<number>(`usage:${userId}`)
+  if (partage !== null) {
+    usageCache.set(userId, { total: partage, expiresAt: Date.now() + 60_000 })
+    return partage
   }
 
   const now = new Date()
   const usage = await sumMonthlyUsage(userId, (await getQuotaWindow(userId, now)).startIso)
   usageCache.set(userId, { total: usage, expiresAt: Date.now() + 60_000 })
   void cacheSet(`usage:${userId}`, usage, 60)
-  return usage >= planLimit ? planLimit.toString() : null
+  return usage
 }
 
 // ── Anthropic ─────────────────────────────────────────────────────────────────
@@ -854,6 +869,39 @@ export async function POST(req: NextRequest) {
           code: 'MONTHLY_LIMIT_REACHED', plan: userPlan, limit: Number(limitReached), retry_after: retryAfter },
         { status: 429, headers: { 'Retry-After': String(retryAfter) } }
       )
+    }
+
+    /*
+     * Plafond individuel du membre, dans une equipe.
+     *
+     * Les credits d'une organisation sont mutualises : dix sieges, un seul
+     * pot. Rien n'empechait donc un membre de le vider pour les dix — un
+     * agent laisse tourner sur un gros depot suffit, et l'equipe entiere est
+     * a l'arret le 8 du mois. L'administrateur voyait la consommation par
+     * personne sans pouvoir rien en faire.
+     *
+     * Lu via usageMensuel(), donc EXACTEMENT le meme nombre que celui affiche
+     * dans le tableau de bord. Un plafond qui ne correspond pas au chiffre
+     * affiche est pire qu'aucun plafond : l'utilisateur est coupe pendant que
+     * son ecran lui dit qu'il lui reste des credits.
+     */
+    if (org && org.monthlyCreditCap !== null) {
+      const consomme = await usageMensuel(userId)
+      if (consomme >= org.monthlyCreditCap) {
+        const retryAfter = (await getQuotaWindow(userId, new Date())).secondsUntilReset
+        return NextResponse.json(
+          {
+            error:
+              `You have used the ${org.monthlyCreditCap.toLocaleString('en-US')} credits ` +
+              `your team allows you each month. Ask an administrator of ${org.name} ` +
+              `to raise your limit.`,
+            code: 'SEAT_LIMIT_REACHED',
+            limit: org.monthlyCreditCap,
+            retry_after: retryAfter,
+          },
+          { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+        )
+      }
     }
 
     /*

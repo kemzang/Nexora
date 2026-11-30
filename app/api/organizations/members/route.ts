@@ -107,6 +107,64 @@ export async function PATCH(req: NextRequest) {
 }
 
 /**
+ * Fixer le plafond mensuel d'un membre.
+ *
+ * `null` retire le plafond, `0` coupe l'acces. Les deux sont des intentions
+ * legitimes et differentes : on doit pouvoir arreter quelqu'un sans lui
+ * retirer son siege.
+ */
+export async function PUT(req: NextRequest) {
+  const ctx = await context(req)
+  if (!ctx) return bad('Forbidden', 403)
+  const { db, org, userId } = ctx
+  if (!canManageMembers(org.role)) return bad('Forbidden', 403)
+
+  const body = await req.json().catch(() => null)
+  const memberId = String(body?.memberId ?? '')
+  if (!memberId) return bad('Missing memberId')
+
+  const brut = body?.cap
+  let cap: number | null = null
+  if (brut !== null && brut !== undefined) {
+    const n = Number(brut)
+    if (!Number.isFinite(n) || n < 0) return bad('Invalid cap')
+    cap = Math.floor(n)
+  }
+
+  const { data: cible } = await db
+    .from('organization_members')
+    .select('user_id, monthly_credit_cap')
+    .eq('org_id', org.orgId)
+    .eq('user_id', memberId)
+    .maybeSingle()
+  if (!cible) return bad('This person is not in your team', 404)
+
+  const { error } = await db
+    .from('organization_members')
+    .update({ monthly_credit_cap: cap })
+    .eq('org_id', org.orgId)
+    .eq('user_id', memberId)
+  if (error) return bad('Could not save the limit', 500)
+
+  void (async () => {
+    const [acteur, nomCible] = await Promise.all([
+      adresseUtilisateur(userId),
+      adresseUtilisateur(memberId),
+    ])
+    await enregistrerAudit({
+      action: 'member.cap_changed',
+      organizationId: org.orgId,
+      actorId: userId,
+      actorEmail: acteur,
+      target: nomCible ?? memberId,
+      metadata: { from: cible.monthly_credit_cap ?? 'no limit', to: cap ?? 'no limit' },
+    })
+  })()
+
+  return NextResponse.json({ success: true, cap })
+}
+
+/**
  * Retirer un membre, ou quitter l'equipe soi-meme. Les deux passent ici :
  * c'est la meme operation, seule l'autorisation differe.
  */

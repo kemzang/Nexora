@@ -54,7 +54,26 @@ sélecteur à la création d'une clef. L'extension n'a rien à changer.*
 
 ---
 
-## 3. SAML / SSO réel
+## 3. Plusieurs clefs pour un même fournisseur
+
+**Ce qui marche déjà** : une équipe configure une clef par fournisseur —
+Anthropic, Google, DeepSeek, OpenRouter. Si l'une est épuisée, le repli
+existant bascule vers un autre modèle, donc souvent un autre fournisseur,
+donc une autre clef. Les motifs « crédit épuisé » sont déjà reconnus comme
+dignes d'une nouvelle tentative (`OUT_OF_CREDIT` dans la route de chat).
+
+**Ce qui manque** : deux clefs pour le *même* fournisseur, avec bascule quand
+la première est épuisée. Un index unique partiel impose aujourd'hui une seule
+clef active par fournisseur, choix volontaire — « laquelle a servi ? » est la
+question qu'on ne veut pas se poser après un incident.
+
+Pour l'ajouter proprement il faudra un ordre explicite (priorité 1, 2, 3)
+plutôt que plusieurs clefs actives sans règle, et consigner dans l'audit
+laquelle a répondu.
+
+---
+
+## 4. SAML / SSO réel
 
 Dépend de **Supabase Pro** (25 $/mois) : le SAML 2.0 pour les projets y est
 inclus, plus 0,015 $ par utilisateur SSO actif.
@@ -68,7 +87,7 @@ Attention au vocabulaire de leur page tarifs : « SSO for Supabase Dashboard »
 
 ---
 
-## 4. Provisioning SCIM
+## 5. Provisioning SCIM
 
 Après le SAML. Crée et révoque les comptes depuis l'annuaire du client, sans
 intervention. C'est la question qui suit immédiatement le SSO chez un acheteur
@@ -76,7 +95,7 @@ entreprise.
 
 ---
 
-## 5. Cible `win32-arm64`
+## 6. Cible `win32-arm64`
 
 Jamais publiée. Les portables Windows ARM ne peuvent pas installer Nexora.
 
@@ -86,7 +105,7 @@ binaire apparaît, ou en compilant sqlite3 pour cette cible.
 
 ---
 
-## 6. Paliers à 100 et 200 $
+## 7. Paliers à 100 et 200 $
 
 Cursor vend Super à 100 $ et Ultra à 200 $. À ajouter quand le signal sera là :
 un utilisateur Pro qui atteint son plafond plusieurs mois de suite. La limite
@@ -94,7 +113,7 @@ journalière et le suivi d'usage permettent maintenant de le voir venir.
 
 ---
 
-## 7. Autres modèles OpenRouter
+## 8. Autres modèles OpenRouter
 
 Trois sont en place — GLM 5.3 Flash, Qwen 3.7 Flash, GPT-OSS 120B — sur les
 plans Pro, Business et Enterprise. Le catalogue en compte 476 ; chaque ajout

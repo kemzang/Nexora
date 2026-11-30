@@ -11,6 +11,7 @@ import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
 import { filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
+import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import { captureServerError } from '@/lib/sentry'
 import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
@@ -149,6 +150,15 @@ interface UsageContext {
   complexity: number
   downgraded: boolean
   /**
+   * L'appel est parti avec la clef de l'equipe, pas la notre.
+   *
+   * Les jetons sont alors factures chez le client, par son fournisseur. Lui
+   * decompter en plus des credits reviendrait a facturer deux fois le meme
+   * appel. La ligne d'usage est quand meme ecrite — l'equipe doit voir qui
+   * consomme quoi — mais a zero credit.
+   */
+  byok: boolean
+  /**
    * Consommation reelle rapportee par le fournisseur, remplie au vol pendant
    * la reponse. Elle prime sur `inputTokens`, qui n'est qu'une estimation a
    * quatre caracteres par jeton faite avant l'appel : c'est elle qui porte la
@@ -175,7 +185,12 @@ async function recordUsage(ctx: UsageContext, outputTokens: number): Promise<voi
     typeof ctx.upstream.outputTokens === 'number' && ctx.upstream.outputTokens > 0
       ? ctx.upstream.outputTokens
       : outputTokens
-  const credits = computeCreditsConsumed(ctx.modelId, inputTokens, outTokens, cachedInput)
+  // Zero credit quand l'equipe a paye ses jetons elle-meme. Les jetons sont
+  // tout de meme enregistres ci-dessous : c'est ce qui alimente le rapport
+  // par personne, que l'administrateur veut voir meme en BYOK.
+  const credits = ctx.byok
+    ? 0
+    : computeCreditsConsumed(ctx.modelId, inputTokens, outTokens, cachedInput)
   try {
     const { error } = await supabase.from('usage_sessions').insert({
       user_id: ctx.userId,
@@ -1131,13 +1146,30 @@ export async function POST(req: NextRequest) {
     let effectiveMessages: any[] = messages
     let lastFailure: { status: number; text: string; modelId: string } | null = null
     const attempted: string[] = []
+    // Vrai si l'appel retenu est parti avec la clef de l'equipe et non la
+    // notre. Decide ensuite si l'appel entame le pot commun.
+    let clefDuClient = false
 
     const tAvantModele = Date.now()
     for (const candidate of candidatsPermis.slice(0, MAX_ATTEMPTS)) {
       const candidateRoute = API_ROUTES[candidate.id]
       if (!candidateRoute) continue
 
-      const apiKey = process.env[candidateRoute.keyEnv]
+      /*
+       * La clef de l'equipe passe avant la notre.
+       *
+       * Une entreprise qui a deja un contrat Anthropic apporte sa clef : ses
+       * jetons sont factures chez elle, pas chez nous. Elle nous paie pour
+       * l'outil et les controles, pas pour revendre des jetons.
+       *
+       * Consequence voulue : l'appel n'entame alors PAS son pot de credits.
+       * Lui compter des credits pour des jetons qu'elle paie elle-meme
+       * reviendrait a facturer deux fois.
+       */
+      const clefEquipe = org
+        ? await clefFournisseurEquipe(supabase, org.orgId, candidate.provider)
+        : null
+      const apiKey = clefEquipe ?? process.env[candidateRoute.keyEnv]
       // Cle absente = modele non deployable : on passe au suivant plutot que
       // de renvoyer une erreur serveur alors qu'un autre modele repondrait.
       if (!apiKey) continue
@@ -1147,6 +1179,7 @@ export async function POST(req: NextRequest) {
       const resp = await sendUpstream(candidate, candidateRoute, apiKey, msgs)
 
       if (resp.ok) {
+        clefDuClient = clefEquipe !== null
         selectedModel = candidate
         route = candidateRoute
         upstreamResp = resp
@@ -1219,6 +1252,7 @@ export async function POST(req: NextRequest) {
     const inputTokens = estimateTokens(messages)
     const upstreamUsage: UpstreamUsage = {}
     const usageCtx: UsageContext = {
+      byok: clefDuClient,
       userId,
       plan: userPlan,
       modelId: selectedModel.id,

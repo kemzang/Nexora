@@ -29,28 +29,19 @@ recrée en deux minutes. Valeurs exactes à ressaisir :
 
 ---
 
-## 2. Équipes multiples pour un même compte
+## 2. Équipes multiples — fait le 30 novembre 2026
 
-**Aujourd'hui impossible**, et verrouillé en base :
+Un compte peut désormais appartenir à plusieurs équipes, et **c'est la clef
+API qui désigne celle à facturer**. L'extension n'envoie aucun identifiant
+d'équipe : la clef est la seule chose qui accompagne chaque appel.
 
-```sql
-create unique index organization_members_user_unique on organization_members(user_id);
-```
+Une clef « client A » et une clef « client B », configurées dans deux
+projets, et chaque appel sait quel pot payer, quelle politique de modèles
+appliquer, quel plafond vérifier. Rien à changer dans l'extension.
 
-Un patron avec deux équipes doit créer deux comptes Nexora, deux adresses.
-
-**Solution retenue : rattacher l'équipe à la clef API, pas au compte.**
-L'utilisateur crée une clef « équipe A » et une clef « équipe B », en configure
-une par projet. La clef accompagne déjà chaque requête et porte déjà des
-réglages — liste d'IP, échéance. Le proxy résoudrait l'organisation depuis la
-clef au lieu du compte.
-
-L'alternative — une « organisation active » choisie dans le tableau de bord —
-ne marche pas : elle est globale, donc inutilisable avec deux projets ouverts
-en même temps.
-
-*Travail : une colonne sur `api_keys`, un changement dans `resolveOrg`, un
-sélecteur à la création d'une clef. L'extension n'a rien à changer.*
+Reste à faire, si le besoin se présente : le sélecteur d'équipe n'existe que
+dans la section Équipe. Les autres écrans du tableau de bord — facturation,
+usage — montrent encore l'équipe par défaut.
 
 ---
 

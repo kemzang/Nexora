@@ -5,7 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
-import { adressesAutoriseesDeLaClef, verifyToken } from '@/lib/auth-verify'
+import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
@@ -400,16 +400,54 @@ async function sumMonthlyUsage(userId: string, since: string): Promise<number> {
  * consulte a chaque requete, et elle ne change qu'a une invitation ou un
  * retrait.
  */
-async function resolveOrg(userId: string): Promise<UserOrg | null> {
+/**
+ * L'equipe a facturer pour cet appel.
+ *
+ * C'est LA CLEF qui le dit, pas le compte. Depuis qu'un compte peut
+ * appartenir a plusieurs equipes, « l'equipe de l'utilisateur » ne veut plus
+ * rien dire : rien dans la requete n'indiquerait quel pot payer, quelle
+ * politique de modeles appliquer, quel plafond verifier. La clef, elle,
+ * accompagne chaque appel.
+ *
+ * Une clef sans equipe — le cas de toutes les clefs existantes — suit
+ * l'equipe par defaut de son porteur. Le comportement ne change donc pour
+ * personne.
+ *
+ * Le cache est indexe par clef ET par compte : deux clefs du meme porteur
+ * peuvent designer deux equipes differentes, et les confondre ferait
+ * facturer la mauvaise.
+ */
+async function resolveOrg(userId: string, token: string): Promise<UserOrg | null> {
+  const orgDeLaClef = await organisationDeLaClef(token)
+  const cle = `org:${userId}:${orgDeLaClef ?? '-'}`
+
   // cacheGet renvoie null aussi bien pour « absent du cache » que pour une
   // valeur nulle. On encapsule donc la reponse, sinon la grande majorite des
   // utilisateurs — ceux sans equipe — interrogeraient la base a chaque appel.
-  const cached = await cacheGet<{ org: UserOrg | null }>(`org:${userId}`)
+  const cached = await cacheGet<{ org: UserOrg | null }>(cle)
   if (cached) return cached.org
-  const org = await getUserOrg(supabase, userId)
-  void cacheSet(`org:${userId}`, { org }, 120)
+  const org = await getUserOrg(supabase, userId, orgDeLaClef)
+  void cacheSet(cle, { org }, 120)
   return org
 }
+
+/** L'equipe inscrite sur la clef, ou null pour une clef personnelle. */
+async function organisationDeLaClef(token: string): Promise<string | null> {
+  if (!token.startsWith('nxr_')) return null
+  const empreinte = await sha256(token)
+  const cached = await cacheGet<{ id: string | null }>(`keyorg:${empreinte}`)
+  if (cached) return cached.id
+  const { data } = await supabase
+    .from('api_keys')
+    .select('organization_id')
+    .eq('key_hash', empreinte)
+    .eq('is_active', true)
+    .maybeSingle()
+  const id = (data as { organization_id?: string | null } | null)?.organization_id ?? null
+  void cacheSet(`keyorg:${empreinte}`, { id }, 300)
+  return id
+}
+
 
 async function getRemainingCredits(userId: string, plan: PlanId): Promise<number> {
   const planLimit = getEffectiveTokenLimit(plan)
@@ -884,7 +922,7 @@ export async function POST(req: NextRequest) {
     // Membre d'une equipe : c'est le pot commun qui fait foi, pas le plan
     // personnel. Un membre sans abonnement propre doit pouvoir travailler
     // sur les credits de son organisation.
-    const org = await resolveOrg(userId)
+    const org = await resolveOrg(userId, token)
     const orgRemaining = org
       ? await getOrgRemainingCredits(supabase, org)
       : null

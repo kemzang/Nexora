@@ -55,6 +55,12 @@ const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
 
 export function TeamSection() {
   const [org, setOrg] = useState<Org | null>(null)
+  /**
+   * Un compte peut appartenir a plusieurs equipes. `equipeVue` dit laquelle
+   * on regarde ; vide = celle par defaut, c'est-a-dire la plus ancienne.
+   */
+  const [equipes, setEquipes] = useState<{ orgId: string; name: string }[]>([])
+  const [equipeVue, setEquipeVue] = useState('')
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [loading, setLoading] = useState(true)
@@ -75,11 +81,15 @@ export function TeamSection() {
     try {
       const t = await token()
       if (!t) return
-      const res = await fetch('/api/organizations/me', {
-        headers: { Authorization: `Bearer ${t}` },
-      })
+      const res = await fetch(
+        equipeVue
+          ? `/api/organizations/me?orgId=${encodeURIComponent(equipeVue)}`
+          : '/api/organizations/me',
+        { headers: { Authorization: `Bearer ${t}` } },
+      )
       const body = await res.json()
       setOrg(body.organization)
+      setEquipes(body.teams ?? [])
       setMembers(body.members ?? [])
       setInvites(body.invites ?? [])
     } finally {
@@ -213,6 +223,20 @@ export function TeamSection() {
   return (
     <div className="space-y-4">
       <GlassCard className="p-6">
+        {equipes.length > 1 && (
+          // Affiche seulement s'il y a un choix a faire : un selecteur a une
+          // seule option n'est pas une option, c'est du bruit.
+          <select
+            value={equipeVue || equipes[0].orgId}
+            onChange={e => setEquipeVue(e.target.value)}
+            aria-label="Team to manage"
+            className="mb-4 bg-transparent border border-white/[0.08] rounded px-2 py-1 text-sm"
+          >
+            {equipes.map(t => (
+              <option key={t.orgId} value={t.orgId} className="bg-background">{t.name}</option>
+            ))}
+          </select>
+        )}
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h2 className="text-lg font-bold">{org.name}</h2>

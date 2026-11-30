@@ -79,7 +79,15 @@ async function adresseConfirmee(userId: string): Promise<boolean> {
   return ok
 }
 
-async function sha256(text: string): Promise<string> {
+/**
+ * Empreinte d'un jeton, telle qu'elle est stockee dans `api_keys.key_hash`.
+ *
+ * Exportee pour que personne n'en reecrive une seconde : deux
+ * implementations qui divergent feraient echouer la correspondance en
+ * silence, et une clef cesserait d'etre reconnue sans qu'aucune erreur ne
+ * soit levee.
+ */
+export async function sha256(text: string): Promise<string> {
   const encoder = new TextEncoder()
   const data = encoder.encode(text)
   const hashBuffer = await crypto.subtle.digest('SHA-256', data)

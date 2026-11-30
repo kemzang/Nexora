@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { listUserOrgs, serviceClient } from '@/lib/organizations'
 import { verifyToken } from '@/lib/auth-verify'
 import { adresseUtilisateur, enregistrerAudit } from '@/lib/audit'
 import { generateApiKey, apiKeyExpiresAt } from '@/lib/api-keys'
@@ -44,6 +45,32 @@ export async function POST(req: NextRequest) {
     }
     const { name } = parsed.data
 
+    /*
+     * Equipe a laquelle rattacher la clef.
+     *
+     * C'est ce qui rend utilisable l'appartenance a plusieurs equipes :
+     * l'extension n'envoie aucun identifiant d'equipe, donc c'est la clef
+     * qui doit le porter. Une clef « client A » et une clef « client B »,
+     * configurees dans deux projets, et chaque appel sait quel pot payer.
+     *
+     * L'appartenance est verifiee ici : sans ce controle, il suffirait de
+     * deviner un identifiant pour faire payer l'equipe de quelqu'un
+     * d'autre.
+     */
+    const organizationId =
+      typeof body?.organizationId === 'string' && body.organizationId
+        ? body.organizationId
+        : null
+    if (organizationId) {
+      const equipes = await listUserOrgs(serviceClient(), userId)
+      if (!equipes.some((e) => e.orgId === organizationId)) {
+        return NextResponse.json(
+          { error: 'You are not a member of that team' },
+          { status: 403 },
+        )
+      }
+    }
+
     // Génération sécurisée (CSPRNG) + expiration, côté serveur.
     const token = generateApiKey()
 
@@ -58,6 +85,7 @@ export async function POST(req: NextRequest) {
         rate_limit_per_minute: 60,
         is_active: true,
         expires_at: apiKeyExpiresAt(),
+        organization_id: organizationId,
       })
       .select(
         'id, name, key_prefix, is_active, last_used_at, created_at, rate_limit_per_minute, expires_at, permissions'

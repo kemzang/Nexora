@@ -8,11 +8,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
-import {
-  canManageMembers,
-  getUserOrg,
-  serviceClient,
-} from '@/lib/organizations'
+import { canManageMembers, getUserOrg, orgIdDemande, serviceClient } from '@/lib/organizations'
 import { adresseUtilisateur, enregistrerAudit } from '@/lib/audit'
 
 export const runtime = 'nodejs'
@@ -25,7 +21,7 @@ async function context(req: NextRequest) {
   const userId = token ? await verifyToken(token) : null
   if (!userId) return null
   const db = serviceClient()
-  const org = await getUserOrg(db, userId)
+  const org = await getUserOrg(db, userId, orgIdDemande(req))
   if (!org) return null
   return { db, org, userId }
 }

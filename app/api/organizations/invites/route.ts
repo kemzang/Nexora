@@ -7,14 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
-import {
-  canManageMembers,
-  countSeatsInUse,
-  getUserOrg,
-  INVITE_TTL_DAYS,
-  newInviteToken,
-  serviceClient,
-} from '@/lib/organizations'
+import { INVITE_TTL_DAYS, canManageMembers, countSeatsInUse, getUserOrg, newInviteToken, orgIdDemande, serviceClient } from '@/lib/organizations'
 import { adresseUtilisateur, enregistrerAudit } from '@/lib/audit'
 import { sendOrgInvite } from '@/lib/orgEmails'
 
@@ -28,7 +21,7 @@ async function requireManager(req: NextRequest) {
   const userId = token ? await verifyToken(token) : null
   if (!userId) return null
   const db = serviceClient()
-  const org = await getUserOrg(db, userId)
+  const org = await getUserOrg(db, userId, orgIdDemande(req))
   if (!org || !canManageMembers(org.role)) return null
   return { db, org, userId }
 }

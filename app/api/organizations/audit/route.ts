@@ -7,7 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
-import { canManageMembers, getUserOrg, serviceClient } from '@/lib/organizations'
+import { canManageMembers, getUserOrg, orgIdDemande, serviceClient } from '@/lib/organizations'
 
 export const runtime = 'nodejs'
 
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
   const db = serviceClient()
-  const org = await getUserOrg(db, userId)
+  const org = await getUserOrg(db, userId, orgIdDemande(req))
   if (!org) return NextResponse.json({ error: 'No team' }, { status: 404 })
   if (!canManageMembers(org.role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

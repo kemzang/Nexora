@@ -4,6 +4,7 @@ import {
   countSeatsInUse,
   getOrgRemainingCredits,
   getUserOrg,
+  listUserOrgs,
   orgCreditLimit,
   type UserOrg,
 } from './organizations'
@@ -109,7 +110,7 @@ describe('pot commun', () => {
 describe('organisation d un utilisateur', () => {
   function clientMembre(ligne: unknown) {
     const chaine: Record<string, unknown> = {}
-    for (const m of ['select', 'eq']) chaine[m] = vi.fn(() => chaine)
+    for (const m of ['select', 'eq', 'order', 'limit']) chaine[m] = vi.fn(() => chaine)
     chaine.maybeSingle = vi.fn(async () => ({ data: ligne, error: null }))
     return { from: vi.fn(() => chaine) } as never
   }
@@ -152,5 +153,73 @@ describe('organisation d un utilisateur', () => {
     expect(
       await getUserOrg(clientMembre(ligne({ status: 'suspended' })), 'u1'),
     ).toBeNull()
+  })
+})
+
+describe('plusieurs equipes pour un compte', () => {
+  /** Faux client qui note les filtres poses et rend les lignes fournies. */
+  function client(lignes: unknown[]) {
+    const filtres: Array<[string, unknown]> = []
+    const chaine: Record<string, unknown> = {}
+    for (const m of ['select', 'order', 'limit']) chaine[m] = vi.fn(() => chaine)
+    chaine.eq = vi.fn((c: string, v: unknown) => {
+      filtres.push([c, v])
+      return chaine
+    })
+    chaine.maybeSingle = vi.fn(async () => ({ data: lignes[0] ?? null, error: null }))
+    chaine.then = (r: (v: unknown) => unknown) =>
+      Promise.resolve({ data: lignes, error: null }).then(r)
+    return { db: { from: vi.fn(() => chaine) } as never, filtres }
+  }
+
+  const membre = (orgId: string, sup: Record<string, unknown> = {}) => ({
+    role: 'member',
+    monthly_credit_cap: null,
+    organizations: {
+      id: orgId,
+      name: orgId,
+      slug: orgId,
+      seats: 3,
+      credits_per_seat: 40_000_000,
+      status: 'active',
+      contract_ends_at: null,
+      allowed_models: null,
+      ...sup,
+    },
+  })
+
+  it('filtre sur l equipe demandee', async () => {
+    const { db, filtres } = client([membre('org-2')])
+    await getUserOrg(db, 'u1', 'org-2')
+    expect(filtres).toContainEqual(['org_id', 'org-2'])
+  })
+
+  it('ne filtre pas quand aucune equipe n est demandee', async () => {
+    const { db, filtres } = client([membre('org-1')])
+    await getUserOrg(db, 'u1')
+    expect(filtres.some(([c]) => c === 'org_id')).toBe(false)
+  })
+
+  /**
+   * Le defaut doit etre STABLE. Rendre « la premiere que la base renvoie »
+   * ferait changer l'equipe facturee d'un appel a l'autre — bien pire qu'un
+   * mauvais defaut. D'ou le tri sur joined_at.
+   */
+  it('prend la plus ancienne comme defaut', async () => {
+    const { db } = client([membre('org-1')])
+    const chaine = (db as unknown as { from: () => Record<string, ReturnType<typeof vi.fn>> }).from()
+    await getUserOrg(db, 'u1')
+    expect(chaine.order).toHaveBeenCalledWith('joined_at', { ascending: true })
+  })
+
+  it('ecarte les equipes suspendues ou echues de la liste', async () => {
+    const hier = new Date(Date.now() - 86_400_000).toISOString()
+    const { db } = client([
+      membre('ok'),
+      membre('suspendue', { status: 'suspended' }),
+      membre('echue', { contract_ends_at: hier }),
+    ])
+    const liste = await listUserOrgs(db, 'u1')
+    expect(liste.map((o) => o.orgId)).toEqual(['ok'])
   })
 })

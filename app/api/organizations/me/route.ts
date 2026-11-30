@@ -7,13 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
-import {
-  canManageMembers,
-  getUserOrg,
-  joinOrgBySsoDomain,
-  orgCreditLimit,
-  serviceClient,
-} from '@/lib/organizations'
+import { canManageMembers, getUserOrg, joinOrgBySsoDomain, listUserOrgs, orgCreditLimit, orgIdDemande, serviceClient } from '@/lib/organizations'
 
 export const runtime = 'nodejs'
 
@@ -25,7 +19,7 @@ export async function GET(req: NextRequest) {
   }
 
   const db = serviceClient()
-  let org = await getUserOrg(db, userId)
+  let org = await getUserOrg(db, userId, orgIdDemande(req))
 
   // Rattachement par domaine (SSO). On le tente ici plutot que sur le chemin
   // critique du proxy : cette route n'est appelee qu'a l'ouverture du tableau
@@ -34,7 +28,7 @@ export async function GET(req: NextRequest) {
     const { data: auth } = await db.auth.getUser(token!)
     const email = auth.user?.email
     if (email && (await joinOrgBySsoDomain(db, userId, email))) {
-      org = await getUserOrg(db, userId)
+      org = await getUserOrg(db, userId, orgIdDemande(req))
     }
   }
 
@@ -92,6 +86,9 @@ export async function GET(req: NextRequest) {
       role: org.role,
       credits: { used, limit, remaining: Math.max(0, limit - used) },
     },
+    // Toutes les equipes du compte, pour le selecteur. Un seul element
+    // signifie « pas de choix a faire » et l'interface n'affiche rien.
+    teams: await listUserOrgs(db, userId),
     members: (members ?? []).map((m) => ({
       id: m.user_id,
       role: m.role,

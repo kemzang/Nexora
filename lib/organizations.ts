@@ -107,21 +107,36 @@ export function slugify(name: string): string {
   return `${base || 'team'}-${randomBytes(3).toString('hex')}`
 }
 
+const CHAMPS_ORG =
+  'role, monthly_credit_cap, joined_at, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at, allowed_models)'
+
 /**
- * L'organisation de l'utilisateur, ou null s'il n'en a pas. Une organisation
- * suspendue ou resiliee ne compte pas : ses membres retombent sur leur plan
- * personnel plutot que de se retrouver sans acces du tout.
+ * Une organisation de l'utilisateur, ou null s'il n'en a aucune. Une
+ * organisation suspendue ou resiliee ne compte pas : ses membres retombent
+ * sur leur plan personnel plutot que de se retrouver sans acces du tout.
+ *
+ * `orgId` designe laquelle, depuis qu'un compte peut appartenir a plusieurs
+ * equipes. Sans lui, on rend la plus ancienne — un choix arbitraire mais
+ * STABLE : rendre « la premiere que la base renvoie » ferait changer
+ * l'equipe facturee d'un appel a l'autre, ce qui est bien pire qu'un
+ * mauvais defaut.
+ *
+ * Si `orgId` est fourni mais que l'utilisateur n'en est pas membre, on rend
+ * null plutot que de retomber sur une autre : agir sur l'equipe de quelqu'un
+ * d'autre parce qu'on s'est trompe d'identifiant serait la pire des
+ * tolerances.
  */
 export async function getUserOrg(
   db: SupabaseClient,
   userId: string,
+  orgId?: string | null,
 ): Promise<UserOrg | null> {
-  const { data, error } = await db
-    .from('organization_members')
-    .select(
-      'role, monthly_credit_cap, organizations!inner(id, name, slug, seats, credits_per_seat, status, contract_ends_at, allowed_models)',
-    )
-    .eq('user_id', userId)
+  let requete = db.from('organization_members').select(CHAMPS_ORG).eq('user_id', userId)
+  if (orgId) requete = requete.eq('org_id', orgId)
+
+  const { data, error } = await requete
+    .order('joined_at', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   if (error || !data) return null
@@ -152,6 +167,51 @@ export async function getUserOrg(
   }
 
   return isOrgActive(resolved) ? resolved : null
+}
+
+/**
+ * L'equipe demandee par le client, le cas echeant.
+ *
+ * Lue dans la chaine de requete et non dans le corps : toutes les methodes
+ * en ont une, y compris DELETE, et une seule facon de la lire vaut mieux que
+ * deux selon le verbe.
+ *
+ * Absente = l'equipe par defaut. getUserOrg verifie de toute facon que le
+ * demandeur en est membre.
+ */
+export function orgIdDemande(req: { url: string }): string | null {
+  return new URL(req.url).searchParams.get('orgId')
+}
+
+/**
+ * Toutes les equipes actives de l'utilisateur, la plus ancienne d'abord.
+ *
+ * Sert au selecteur du tableau de bord et a valider un `orgId` recu d'un
+ * client. Les equipes suspendues ou echues sont ecartees comme ailleurs.
+ */
+export async function listUserOrgs(
+  db: SupabaseClient,
+  userId: string,
+): Promise<{ orgId: string; name: string; role: OrgRole }[]> {
+  const { data } = await db
+    .from('organization_members')
+    .select('role, organizations!inner(id, name, status, contract_ends_at)')
+    .eq('user_id', userId)
+    .order('joined_at', { ascending: true })
+
+  return ((data ?? []) as unknown as {
+    role: OrgRole
+    organizations: {
+      id: string
+      name: string
+      status: UserOrg['status']
+      contract_ends_at: string | null
+    }
+  }[])
+    .filter((l) =>
+      isOrgActive({ status: l.organizations.status, contractEndsAt: l.organizations.contract_ends_at }),
+    )
+    .map((l) => ({ orgId: l.organizations.id, name: l.organizations.name, role: l.role }))
 }
 
 /** Plafond du pot commun : sieges payes x credits par siege. */

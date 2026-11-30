@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ScrollText, Loader2, RefreshCw } from 'lucide-react'
+import { ScrollText, Loader2, RefreshCw, Download } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Button } from '@/components/ui/button'
@@ -98,6 +98,29 @@ export function AuditSection() {
     }
   }, [])
 
+  /**
+   * Telechargement du journal.
+   *
+   * Passe par fetch et non par un lien direct : la route exige un en-tete
+   * Authorization, qu'un `<a href>` ne peut pas porter.
+   */
+  const telecharger = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const t = session?.access_token
+    if (!t) return
+    const res = await fetch('/api/organizations/audit?format=csv', {
+      headers: { Authorization: `Bearer ${t}` },
+    })
+    if (!res.ok) { setRefus('Could not export the log.'); return }
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `nexora-audit-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [])
+
   useEffect(() => {
     void charger()
   }, [charger])
@@ -155,10 +178,16 @@ export function AuditSection() {
             </p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => void charger()}>
-          <RefreshCw className="w-3.5 h-3.5" />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => void telecharger()}>
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void charger()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {entrees.length === 0 ? (

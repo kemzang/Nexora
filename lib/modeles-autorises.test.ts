@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cacheReadFactor, computeCreditsConsumed, filtrerModelesAutorises, MODELS } from './models'
+import { cacheReadFactor, computeCreditsConsumed, filtrerModelesAutorises, getModelsForPlan, MODELS } from './models'
 
 const tous = Object.values(MODELS)
 const ids = (liste: typeof tous) => liste.map((m) => m.id)
@@ -87,5 +87,41 @@ describe('remise de cache', () => {
     const sansCache = computeCreditsConsumed('deepseek-chat', 1500, 20, 0)
     const avecCache = computeCreditsConsumed('deepseek-chat', 1500, 20, 1200)
     expect(avecCache).toBeLessThan(sansCache)
+  })
+})
+
+describe('GLM via OpenRouter', () => {
+  const glm = MODELS['glm-flash']
+
+  it('tient tres largement sous le plafond de 0,600 $/Mcr', () => {
+    // Regle du depot : aucun modele ne doit couter plus de 0,600 $ par
+    // million de credits, plafond fixe par DeepSeek Flash. Teste au pire
+    // cas — 100 % de sortie — et non a 50/50.
+    const parMcr = (glm.outputCostPer1K * 1000) / glm.creditMultiplier
+    expect(parMcr).toBeLessThan(0.6)
+  })
+
+  it('rend l’economie a l’utilisateur au lieu de l’encaisser', () => {
+    // A multiplicateur 1 il couterait 0,31 $/Mcr quand DeepSeek en coute
+    // 0,60 : le laisser a 1 reviendrait a encaisser cinq fois son cout et a
+    // casser la regle « un million de credits coute le meme prix quel que
+    // soit le modele ».
+    expect(glm.creditMultiplier).toBeLessThan(1)
+  })
+
+  it('offre bien le contexte qui justifie sa presence', () => {
+    // Sa raison d'etre : un million de jetons pour un vingtieme du prix de
+    // Gemini Flash. Sans le contexte, il n'apporte rien au catalogue.
+    expect(glm.contextWindow).toBeGreaterThanOrEqual(1_000_000)
+    expect(glm.outputCostPer1K).toBeLessThan(MODELS['gemini-flash'].outputCostPer1K / 10)
+  })
+
+  it('n’est le modele par defaut d’aucun plan', () => {
+    // `list-assistants` sert la meme liste a tout le monde et seul l'ORDRE
+    // designe le defaut. GLM est volontairement en fin de liste : c'est une
+    // option, pas un changement impose a tous les utilisateurs.
+    for (const id of ['free', 'starter', 'pro', 'business', 'enterprise'] as const) {
+      expect(getModelsForPlan(id)[0]).not.toBe('glm-flash')
+    }
   })
 })

@@ -1,4 +1,4 @@
-export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus'
+export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
 
@@ -176,6 +176,35 @@ export const MODELS: Record<ModelId, AIModel> = {
     supportsVision: true,
     creditMultiplier: 11,
   },
+  'glm-flash': {
+    id: 'glm-flash',
+    name: 'GLM 5.3 Flash',
+    provider: 'OpenRouter',
+    // Servi par OpenRouter, pas en direct : c'est une seule integration pour
+    // des centaines de modeles, la ou chaque fournisseur direct en apporte un.
+    // Leur point d'entree est compatible OpenAI, donc aucun adaptateur.
+    apiIdentifier: 'z-ai/glm-5.3-flash',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // Releve sur le catalogue OpenRouter le 30 novembre 2026 : 0,036 $ et
+    // 0,081 $ par million. Majore ici des 5,5 % qu'OpenRouter preleve a
+    // l'achat de credits — une grille qui ignore la commission ferait croire
+    // a une marge qu'on n'a pas.
+    inputCostPer1K: 0.000038,
+    outputCostPer1K: 0.000086,
+    // Un million de jetons de contexte pour un vingtieme du prix de Gemini
+    // Flash. C'est la raison d'etre de ce modele dans le catalogue : ni
+    // Cursor ni Copilot ne proposent ca.
+    contextWindow: 1048000,
+    capability: 2,
+    sortOrder: 7,
+    supportsVision: false,
+    // 0,2 et non 1 : a 50/50 ce modele coute 0,062 $/Mtok, soit 0,31 $/Mcr a
+    // multiplicateur 1 — tres loin sous le plafond de 0,600. Le laisser a 1
+    // reviendrait a encaisser cinq fois son cout au lieu de rendre l'economie
+    // a l'utilisateur, et casserait la regle du fichier : un million de
+    // credits coute le meme prix quel que soit le modele.
+    creditMultiplier: 0.2,
+  },
   'claude-opus': {
     id: 'claude-opus',
     name: 'Claude Opus 5.5',
@@ -267,6 +296,7 @@ export const PLANS: Record<PlanId, Plan> = {
       'gemini-pro',
       'claude-sonnet',
       'claude-opus',
+      'glm-flash',
     ],
     modelsLabel: 'DeepSeek, Gemini, Claude Haiku, Sonnet & Opus',
     features: [
@@ -296,6 +326,7 @@ export const PLANS: Record<PlanId, Plan> = {
       'gemini-pro',
       'claude-sonnet',
       'claude-opus',
+      'glm-flash',
     ],
     features: [
       '40M credits/month',
@@ -335,6 +366,7 @@ export const PLANS: Record<PlanId, Plan> = {
       'gemini-pro',
       'claude-sonnet',
       'claude-opus',
+      'glm-flash',
     ],
     features: [
       '40M credits per seat, pooled',

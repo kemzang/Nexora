@@ -130,6 +130,10 @@ const API_ROUTES: Record<string, { baseUrl: string; keyEnv: string; format: 'ope
   'claude-haiku':     { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
   'claude-sonnet':    { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
   'claude-opus':      { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
+  // OpenRouter : une seule entree pour des centaines de modeles. Leur point
+  // d'entree est compatible OpenAI, donc `format: 'openai'` suffit — aucun
+  // adaptateur a ecrire, contrairement a Gemini ou Anthropic.
+  'glm-flash':        { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
 }
 
 // ── Usage tracking ───────────────────────────────────────────────────────────

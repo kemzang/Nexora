@@ -75,6 +75,10 @@ function buildModels(plan: PlanId, token: string) {
   const haiku       = m('Claude Haiku 5.5',  'claude-haiku',    true)
   const sonnet      = m('Claude Sonnet 5.5', 'claude-sonnet',   true)
   const opus        = m('Claude Opus 5.5',   'claude-opus',     true)
+  // Servi par OpenRouter. Un million de jetons de contexte pour un vingtieme
+  // du prix de Gemini Flash — c'est sa raison d'etre dans le catalogue. Pas
+  // de vision.
+  const glm         = m('GLM 5.3 Flash',     'glm-flash',       false)
 
   // Tous les modèles sont toujours visibles et sélectionnables, quel que soit
   // le plan : selectBestModel() (lib/models.ts, appelé par
@@ -89,21 +93,21 @@ function buildModels(plan: PlanId, token: string) {
     case 'starter':
       // Haiku 5.5 par défaut : multiplicateur ×1, donc 4x moins de crédits
       // par jeton que Gemini Flash, pour un modèle plus fort sur le code.
-      return { models: [haiku, sonnet, geminiPro, geminiFlash, deepseek, opus], autocomplete: deepseek }
+      return { models: [haiku, sonnet, geminiPro, geminiFlash, deepseek, opus, glm], autocomplete: deepseek }
     case 'pro':
       // Claude Sonnet par défaut (excellent pour l'agent / le code)
-      return { models: [sonnet, geminiPro, haiku, geminiFlash, deepseek, opus], autocomplete: deepseek }
+      return { models: [sonnet, geminiPro, haiku, geminiFlash, deepseek, opus, glm], autocomplete: deepseek }
     case 'business':
       // Claude Sonnet par défaut ; Opus disponible pour le maximum
-      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek], autocomplete: deepseek }
+      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek, glm], autocomplete: deepseek }
     case 'enterprise':
       // Claude Sonnet par défaut ; Opus disponible pour le maximum
-      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek], autocomplete: deepseek }
+      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek, glm], autocomplete: deepseek }
     default: // free
       // Haiku 5.5 par défaut : le moins cher du catalogue (×1) et le plus
       // convaincant en première impression. Le quota gratuit dure 4x plus
       // longtemps qu'avec Gemini Flash.
-      return { models: [haiku, deepseek, geminiFlash, sonnet, geminiPro, opus], autocomplete: deepseek }
+      return { models: [haiku, deepseek, geminiFlash, sonnet, geminiPro, opus, glm], autocomplete: deepseek }
   }
 }
 

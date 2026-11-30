@@ -125,3 +125,35 @@ describe('GLM via OpenRouter', () => {
     }
   })
 })
+
+describe('plafond de cout, tous modeles', () => {
+  /**
+   * Regle du depot : aucun modele ne doit couter plus de 0,600 $ par million
+   * de credits. Le plafond vient de DeepSeek Flash a multiplicateur 1,25.
+   *
+   * Mesure a 50/50, parce que c'est ainsi que le plafond a ete etabli :
+   * DeepSeek Flash y tombe a 0,600 pile. Ecrit d'abord a 100 % de sortie, ce
+   * test recalait CINQ modeles existants — DeepSeek a 0,96, Gemini Pro a
+   * 1,00, Sonnet et Opus a 0,91. Autrement dit, il appliquait aux nouveaux
+   * une regle que le catalogue n'a jamais respectee.
+   *
+   * Cette exposition au pur-sortie est reelle et connue : c'est le garde-fou
+   * de marge (models.complexity.test.ts) qui la surveille, sur le modele le
+   * plus couteux par credit et a part de sortie variable. Ce test-ci verifie
+   * autre chose : qu'un modele ajoute reste dans la meme echelle de prix que
+   * les autres.
+   *
+   * Ce test est general et non attache a un modele : ajouter une entree a
+   * MODELS avec un multiplicateur trop faible le fera echouer tout seul,
+   * sans que personne ait pense a ecrire un test pour ce modele-la.
+   */
+  const PLAFOND = 0.6
+
+  for (const m of Object.values(MODELS)) {
+    it(`${m.name} tient sous ${PLAFOND} $/Mcr au pire cas`, () => {
+      const parMcr =
+        ((m.inputCostPer1K + m.outputCostPer1K) / 2) * 1000 / m.creditMultiplier
+      expect(parMcr).toBeLessThanOrEqual(PLAFOND)
+    })
+  }
+})

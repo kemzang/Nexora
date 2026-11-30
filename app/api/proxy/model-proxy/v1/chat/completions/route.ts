@@ -134,6 +134,8 @@ const API_ROUTES: Record<string, { baseUrl: string; keyEnv: string; format: 'ope
   // d'entree est compatible OpenAI, donc `format: 'openai'` suffit — aucun
   // adaptateur a ecrire, contrairement a Gemini ou Anthropic.
   'glm-flash':        { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
+  'qwen-flash':       { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
+  'gpt-oss':          { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
 }
 
 // ── Usage tracking ───────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash'
+export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'qwen-flash' | 'gpt-oss'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
 
@@ -205,6 +205,49 @@ export const MODELS: Record<ModelId, AIModel> = {
     // credits coute le meme prix quel que soit le modele.
     creditMultiplier: 0.2,
   },
+  'qwen-flash': {
+    id: 'qwen-flash',
+    name: 'Qwen 3.7 Flash',
+    provider: 'OpenRouter',
+    apiIdentifier: 'qwen/qwen3.7-flash',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // Catalogue OpenRouter du 30 novembre 2026 : 0,030 $ / 0,130 $ le
+    // million, majores des 5,5 % de commission.
+    inputCostPer1K: 0.0000317,
+    outputCostPer1K: 0.000137,
+    // Second modele a un million de jetons de contexte. Ce n'est pas une
+    // redite de GLM : c'est le repli quand GLM tombe. Un seul fournisseur
+    // pour la seule capacite qui nous distingue serait un point unique de
+    // defaillance.
+    contextWindow: 1000000,
+    capability: 2,
+    sortOrder: 8,
+    supportsVision: false,
+    // 0,25 : a 50/50 il coute 0,085 $/Mtok, soit 0,34 $/Mcr — conforme a la
+    // regle du fichier. Au pire cas (100 % de sortie) il reste a 0,55 $/Mcr,
+    // sous le plafond de 0,600.
+    creditMultiplier: 0.25,
+  },
+  'gpt-oss': {
+    id: 'gpt-oss',
+    name: 'GPT-OSS 120B',
+    provider: 'OpenRouter',
+    apiIdentifier: 'openai/gpt-oss-120b',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // 0,050 $ / 0,250 $ le million, majores des 5,5 %.
+    inputCostPer1K: 0.0000528,
+    outputCostPer1K: 0.000264,
+    // Poids ouverts. L'argument n'est pas le prix mais la provenance : un
+    // modele OpenAI sans envoyer le code a OpenAI. C'est une reponse a une
+    // question que posent les equipes, pas une ligne de catalogue de plus.
+    contextWindow: 131000,
+    capability: 3,
+    sortOrder: 9,
+    supportsVision: false,
+    // 0,45 : 0,158 $/Mtok a 50/50 soit 0,35 $/Mcr. Au pire cas 0,59 $/Mcr,
+    // juste sous le plafond — a surveiller si OpenRouter remonte ses tarifs.
+    creditMultiplier: 0.45,
+  },
   'claude-opus': {
     id: 'claude-opus',
     name: 'Claude Opus 5.5',
@@ -297,6 +340,8 @@ export const PLANS: Record<PlanId, Plan> = {
       'claude-sonnet',
       'claude-opus',
       'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
     ],
     modelsLabel: 'DeepSeek, Gemini, Claude Haiku, Sonnet & Opus',
     features: [
@@ -327,6 +372,8 @@ export const PLANS: Record<PlanId, Plan> = {
       'claude-sonnet',
       'claude-opus',
       'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
     ],
     features: [
       '40M credits/month',
@@ -367,6 +414,8 @@ export const PLANS: Record<PlanId, Plan> = {
       'claude-sonnet',
       'claude-opus',
       'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
     ],
     features: [
       '40M credits per seat, pooled',

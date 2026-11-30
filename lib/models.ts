@@ -387,20 +387,32 @@ export const PLANS: Record<PlanId, Plan> = {
     id: 'enterprise',
     name: 'Enterprise',
     nameFr: 'Enterprise',
-    // Facture par siege : 35$/dev/mois, 10 sieges minimum = 350$ plancher.
-    // `price` reste le plancher par siege pour les calculs de quota existants.
-    // 30 $ par siege : au tarif precedent de 35 $, le credit revenait a
-    // 0,875 $ le million contre 0,800 $ pour dix comptes Pro — l'offre
-    // d'equipe coutait donc PLUS cher que des comptes individuels, et
-    // n'avait aucune raison d'etre signee. A 30 $, c'est le tarif Business
-    // exactement, et la mutualisation des credits devient le seul argument
-    // a faire valoir : elle suffit, puisqu'elle evite de perdre les quotas
-    // des membres peu actifs.
+    // Facture par siege, 10 sieges minimum = 300 $ plancher. `price` reste
+    // le plancher par siege pour les calculs de quota existants.
+    //
+    // 30 $ et non 35 : a 35 $ pour 40 M de credits, le credit revient a
+    // 0,875 $ le million contre 0,800 $ pour dix comptes Pro. L'offre
+    // d'equipe couterait donc PLUS cher que des comptes individuels, et un
+    // acheteur qui fait le calcul ne la signerait jamais. A 30 $ elle passe
+    // a 0,750 $, sous Pro et au niveau de Business.
+    //
+    // Revu le 30 novembre 2026 : rester sous les concurrents est un choix
+    // assume, les references du marche tournant autour de 35 a 40 $ le
+    // siege. La marge le permet — au pire cas realiste (50 % de sortie sur
+    // le modele le plus couteux) elle reste a +4 $ par siege, frais Paddle
+    // deduits.
+    //
+    // Ce commentaire disait que la mutualisation etait « le seul argument a
+    // faire valoir ». Ce n'est plus vrai : le journal d'audit inviolable, la
+    // politique de modeles, les plafonds par siege, les clefs fournisseur de
+    // l'equipe et la verification de domaine distinguent desormais ce plan
+    // de Business pour autre chose que le partage d'un pot commun.
     price: 30,
     priceLabel: 'from $30',
-    // 40M par siege, mis en commun pour l'equipe. A 35$/siege, un siege
-    // entierement consomme sur le modele le plus cher coute au pire 24$ :
-    // la marge reste positive. 100M/siege mettait le plan en perte de 27$.
+    // 40M par siege, mis en commun pour l'equipe. Un siege entierement
+    // consomme a 50 % de sortie sur le modele le plus couteux revient a 24 $
+    // pour 28 $ encaisses : la marge tient. 100M/siege mettait le plan en
+    // perte de 27 $.
     tokensPerMonth: 40000000,
     maxRequestsPerDay: 99999,
     webSearchesPerMonth: 99999,
@@ -419,8 +431,14 @@ export const PLANS: Record<PlanId, Plan> = {
     ],
     features: [
       '40M credits per seat, pooled',
-      'Unlimited requests',
-      'All models + team mode',
+      'All models, unlimited requests',
+      // Les quatre lignes suivantes decrivent ce qui existe reellement
+      // depuis le 30 novembre 2026. Avant, ce plan ne se distinguait de
+      // Business que par le pot commun — et annoncait un SSO SAML qui
+      // n'existait pas.
+      'Audit log + per-seat spend limits',
+      'Central model policy',
+      'Bring your own provider keys',
       '24/7 support + contractual SLA',
       '10 seats minimum',
     ],

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ShieldCheck, Users, FileText, Server, Headphones, Rocket } from 'lucide-react'
+import { FileText, Headphones, Key, Rocket, ScrollText, Server, ShieldCheck, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { GlassCard } from '@/components/ui/glass-card'
 import { SectionLayout } from '@/components/patterns/section-layout'
@@ -32,7 +32,11 @@ const CAPABILITIES = [
   { icon: Server, title: 'We never store your code',
     desc: 'Prompts pass through our proxy to reach the model and are never written to our database or our logs. There is no copy to retain, to leak, or to hand over. Tell us where your code may be processed and we will tell you honestly what we can do.' },
   { icon: Users, title: 'Team management',
-    desc: 'Shared quotas, per-team usage reporting and centralised model access.' },
+    desc: 'Pooled credits across seats, usage reporting per person, and a monthly spend limit you set for each member so one person cannot drain the team budget.' },
+  { icon: ScrollText, title: 'Audit log',
+    desc: 'Who invited, removed or changed the role of whom, and when a key was created or revoked. Append-only — entries cannot be edited or deleted, by anyone, including us. Exportable as CSV.' },
+  { icon: Key, title: 'Your own provider keys',
+    desc: 'Bring your Anthropic, Google, DeepSeek or OpenRouter key. Those calls are billed by your provider and do not use your Nexora credits. Keys are encrypted at rest and never shown again.' },
   { icon: Rocket, title: 'Onboarding',
     desc: 'We help your team set up, configure rules for your stack, and get productive.' },
 ]

@@ -23,6 +23,8 @@ interface ApiKeyRow {
   created_at: string
   rate_limit_per_minute: number
   expires_at: string | null
+  /** Adresses autorisees. `null` = aucune restriction. */
+  allowed_ips: string[] | null
   permissions: Record<string, unknown> | null
 }
 
@@ -88,7 +90,7 @@ export default function ApiKeysSection() {
 
   const fetchKeys = useCallback(async (userId: string) => {
     const { data } = await (supabase.from('api_keys') as any)
-      .select('id, name, key_prefix, is_active, last_used_at, created_at, rate_limit_per_minute, expires_at, permissions')
+      .select('id, name, key_prefix, is_active, last_used_at, created_at, rate_limit_per_minute, expires_at, permissions, allowed_ips')
       .eq('user_id', userId)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
@@ -193,6 +195,26 @@ export default function ApiKeysSection() {
    * peut simplement ne pas l'ecrire. Et c'est le serveur qui verifie que la
    * clef appartient bien au demandeur.
    */
+  /**
+   * Restreint une clef a certaines adresses. Champ vide = aucune
+   * restriction ; pour couper une clef, on la revoque.
+   */
+  const enregistrerIps = async (id: string, saisie: string) => {
+    const liste = saisie.split(',').map(x => x.trim()).filter(Boolean)
+    const { data: { session } } = await supabase.auth.getSession()
+    const t = session?.access_token
+    if (!t) { showToast('Session expired — sign in again and retry', 'error'); return }
+    const res = await fetch('/api/keys/ips', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+      body: JSON.stringify({ id, allowedIps: liste.length ? liste : null }),
+    })
+    const corps = await res.json().catch(() => null)
+    if (!res.ok) { showToast(corps?.error ?? 'Could not save', 'error'); return }
+    showToast(liste.length ? 'Key restricted' : 'Restriction removed', 'success')
+    setKeys(prev => prev.map(k => (k.id === id ? { ...k, allowed_ips: corps.allowedIps } : k)))
+  }
+
   const handleDelete = async (id: string) => {
     setDeleting(true)
     try {
@@ -414,6 +436,17 @@ export default function ApiKeysSection() {
                           : ` · renews itself while in use, expires in ${jours} days if left unused`
                       })()}
                     </p>
+                    <input
+                      defaultValue={(key.allowed_ips ?? []).join(", ")}
+                      placeholder="Allowed IPs — empty means anywhere"
+                      aria-label={`Allowed IP addresses for ${key.name}`}
+                      onBlur={e => {
+                        const avant = (key.allowed_ips ?? []).join(", ")
+                        if (e.target.value.trim() === avant) return
+                        void enregistrerIps(key.id, e.target.value)
+                      }}
+                      className="mt-1.5 w-full max-w-md bg-transparent border border-white/[0.08] rounded px-2 py-1 text-xs font-mono"
+                    />
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     {deleteConfirm === key.id ? (

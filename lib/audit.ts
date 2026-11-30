@@ -19,6 +19,7 @@ export type ActionAudit =
   | 'member.cap_changed'
   | 'org.key_added'
   | 'org.key_removed'
+  | 'key.ips_changed'
 
 export interface EntreeAudit {
   action: ActionAudit

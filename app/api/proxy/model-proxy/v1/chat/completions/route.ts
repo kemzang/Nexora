@@ -5,7 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyToken } from '@/lib/auth-verify'
+import { adressesAutoriseesDeLaClef, verifyToken } from '@/lib/auth-verify'
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
@@ -17,6 +17,7 @@ import { captureServerError } from '@/lib/sentry'
 import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
 import { quotaWindow } from '@/lib/billingWindow'
 import { buildAnthropicBody, buildAnthropicMessages } from '@/lib/anthropicMessages'
+import { adresseAutorisee, adresseDuClient } from '@/lib/ip-autorisees'
 
 export const runtime = 'nodejs'
 
@@ -829,6 +830,26 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split(' ')[1]
     const [userId, body] = await Promise.all([verifyToken(token), req.json()])
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    /*
+     * Liste d'adresses de la clef.
+     *
+     * Comparee a CHAQUE appel, meme quand le jeton vient du cache : sinon la
+     * restriction ne protegerait que la premiere requete des cinq minutes
+     * suivantes. Seule la liste est mise en cache, pas le verdict.
+     */
+    const ipsAutorisees = await adressesAutoriseesDeLaClef(token)
+    if (!adresseAutorisee(adresseDuClient(req.headers), ipsAutorisees)) {
+      return NextResponse.json(
+        {
+          error:
+            'This key is restricted to specific IP addresses, and this request ' +
+            'did not come from one of them.',
+          code: 'IP_NOT_ALLOWED',
+        },
+        { status: 403 },
+      )
+    }
     tAuth = Date.now() - t0
 
     // Validate messages

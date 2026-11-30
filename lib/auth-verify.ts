@@ -158,6 +158,56 @@ export async function marquerUtilisation(
   }
 }
 
+/**
+ * Adresses autorisees pour cette clef. `null` = aucune restriction.
+ *
+ * Fonction separee plutot qu'un parametre de verifyToken : celui-ci a
+ * quarante appelants, dont la plupart n'ont rien a voir avec le proxy.
+ *
+ * Seule la LISTE est mise en cache. L'adresse, elle, est comparee a chaque
+ * appel par l'appelant — sinon le cache de jeton de cinq minutes ferait
+ * passer n'importe quelle adresse des le deuxieme appel, et la restriction
+ * ne protegerait que la premiere requete.
+ */
+const ipCache = new Map<string, { ips: string[] | null; expiresAt: number }>()
+
+export async function adressesAutoriseesDeLaClef(
+  token: string,
+): Promise<string[] | null> {
+  // Les jetons Supabase natifs ne sont pas des clefs API : rien a restreindre.
+  if (!token.startsWith('nxr_')) return null
+
+  const empreinte = await sha256(token)
+  const cached = ipCache.get(empreinte)
+  if (cached && cached.expiresAt > Date.now()) return cached.ips
+
+  const partage = await cacheGet<string[] | null>(`ips:${empreinte}`)
+  if (partage !== null) {
+    const ips = Array.isArray(partage) && partage.length > 0 ? partage : null
+    ipCache.set(empreinte, { ips, expiresAt: Date.now() + 300_000 })
+    return ips
+  }
+
+  try {
+    const { data } = await supabase
+      .from('api_keys')
+      .select('allowed_ips')
+      .eq('key_hash', empreinte)
+      .eq('is_active', true)
+      .maybeSingle()
+    const brut = (data as { allowed_ips?: string[] | null } | null)?.allowed_ips
+    const ips = Array.isArray(brut) && brut.length > 0 ? brut : null
+    ipCache.set(empreinte, { ips, expiresAt: Date.now() + 300_000 })
+    void cacheSet(`ips:${empreinte}`, ips ?? [], 300)
+    return ips
+  } catch {
+    // Lecture impossible : on ne restreint pas. Une panne de base ne doit pas
+    // couper l'acces de clefs qui n'ont aucune restriction — c'est le cas de
+    // la quasi-totalite d'entre elles.
+    return null
+  }
+}
+
 export async function verifyToken(token: string): Promise<string | null> {
   const cached = tokenCache.get(token)
   if (cached && cached.expiresAt > Date.now()) {

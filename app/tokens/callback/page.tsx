@@ -3,9 +3,10 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { CheckCircle, AlertCircle, Loader2, ExternalLink, Sparkles, Copy, Check } from 'lucide-react'
+import { CheckCircle, AlertCircle, Loader2, ExternalLink, Copy, Check } from 'lucide-react'
 import Link from 'next/link'
 import { LoadingScreen } from '@/components/patterns/loading-screen'
+import { BrandLogo } from '@/components/patterns/brand-logo'
 
 type Status = 'loading' | 'success' | 'error'
 
@@ -77,14 +78,12 @@ function CallbackContent() {
           <div className="p-8 text-center space-y-6">
             {/* Logo */}
             <div className="flex justify-center">
-              <div className="relative w-16 h-16 rounded-2xl bg-primary flex items-center justify-center">
-                <Sparkles className="w-8 h-8 text-white" />
-              </div>
+              <BrandLogo size={64} />
             </div>
 
             <div>
               <h1 className="text-xl font-bold text-foreground mb-1">Nexora</h1>
-              <p className="text-sm text-muted-foreground">Connexion de ton IDE</p>
+              <p className="text-sm text-muted-foreground">Connecting your editor</p>
             </div>
 
             <AnimatePresence mode="wait">
@@ -94,7 +93,7 @@ function CallbackContent() {
                   <div className="flex justify-center">
                     <Loader2 className="w-10 h-10 text-foreground/70 animate-spin" />
                   </div>
-                  <p className="text-sm text-muted-foreground">Vérification de tes identifiants…</p>
+                  <p className="text-sm text-muted-foreground">Checking your credentials…</p>
                 </motion.div>
               )}
 
@@ -105,7 +104,7 @@ function CallbackContent() {
                     <CheckCircle className="w-12 h-12 text-emerald-400" />
                   </div>
                   <div>
-                    <p className="text-base font-semibold text-foreground">Connexion réussie !</p>
+                    <p className="text-base font-semibold text-foreground">You are signed in</p>
                     <p className="text-sm text-muted-foreground mt-1">
                       Copie ta clé Nexora et colle-la dans ton IDE (JetBrains, CLI, VS Code…).
                     </p>
@@ -113,7 +112,7 @@ function CallbackContent() {
 
                   {/* Clé copiable (universelle : JetBrains, CLI, VS Code) — action principale */}
                   <div className="text-left bg-white/[0.04] rounded-xl border border-white/[0.08] p-3">
-                    <p className="text-xs text-muted-foreground mb-1.5">Ta clé Nexora :</p>
+                    <p className="text-xs text-muted-foreground mb-1.5">Your Nexora key</p>
                     <div className="flex items-center gap-2">
                       <code className="flex-1 text-xs font-mono text-foreground/70 break-all bg-background/60 rounded-lg px-2.5 py-1.5 select-all">
                         {token}
@@ -134,7 +133,7 @@ function CallbackContent() {
                     className="inline-flex w-full items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-colors"
                   >
                     {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                    {copied ? 'Clé copiée !' : 'Copier la clé'}
+                    {copied ? 'Copied' : 'Copy key'}
                   </button>
 
                   {/* VS Code : option secondaire, clairement étiquetée */}

@@ -122,7 +122,7 @@ export default function HomePage() {
         <div className="orb orb-float-1 w-[700px] h-[700px] bg-foreground/[0.03] top-[5%] left-[-15%]" />
         <div className="orb orb-float-2 w-[500px] h-[500px] bg-foreground/[0.02] bottom-[10%] right-[-10%]" />
 
-        <div className="relative z-10 mx-auto px-5 lg:px-8 2xl:px-16">
+        <div className="relative z-10 max-w-7xl mx-auto px-5 lg:px-8">
           <div className="grid lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-14 items-center">
             <div>
               <Badge variant="primary" className="gap-2">
@@ -167,7 +167,7 @@ export default function HomePage() {
 
       {/* Des faits verifiables, pas un compteur d'installations. */}
       <div className="border-y border-border bg-muted/20">
-        <div className="mx-auto px-5 lg:px-8 2xl:px-16 py-8">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8 py-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             {t.hero.facts.map((fait, i) => (
               <div key={fait.label}>
@@ -227,7 +227,7 @@ export default function HomePage() {
       <PlatformsSection lang={lang} />
 
       <section className="relative py-16 border-y border-border overflow-hidden">
-        <div className="mx-auto px-5 lg:px-8 2xl:px-16 relative z-10 text-center">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8 relative z-10 text-center">
           <p className="text-sm uppercase tracking-widest text-muted-foreground mb-6">{t.statsSection.poweredBy}</p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {['Anthropic Claude', 'Google Gemini', 'DeepSeek'].map(name => (

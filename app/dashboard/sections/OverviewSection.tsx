@@ -8,6 +8,7 @@ import { Zap, Key, BarChart3, Star, ArrowRight, Bot, TrendingUp, Clock, CreditCa
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { PLANS } from '@/lib/models'
+import { quotaWindow } from '@/lib/billingWindow'
 import Link from 'next/link'
 import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
@@ -91,12 +92,27 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
   async function fetchStats(userId: string) {
     try {
 
-      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
+      /*
+       * La MEME fenetre que le serveur. Voir SubscriptionSection : compter
+       * depuis le 1er du mois pendant que le proxy compte depuis le debut
+       * de la periode de facturation faisait afficher un solde plein a un
+       * compte deja largement entame.
+       */
+      const subResult = await supabase
+        .from('user_subscriptions')
+        .select('current_period_start, current_period_end, subscription_plans(name, slug, tokens_per_month)')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .maybeSingle()
 
-      const [subResult, keysResult, sessionsResult, orgResult] = await Promise.all([
-        supabase.from('user_subscriptions').select('current_period_end, subscription_plans(name, slug, tokens_per_month)').eq('user_id', userId).eq('status', 'active').maybeSingle(),
+      const fenetre = quotaWindow({
+        periodStart: (subResult.data as any)?.current_period_start ?? null,
+        periodEnd: (subResult.data as any)?.current_period_end ?? null,
+      })
+
+      const [keysResult, sessionsResult, orgResult] = await Promise.all([
         supabase.from('api_keys').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true),
-        supabase.from('usage_sessions').select('tokens_total, tokens_input, started_at').eq('user_id', userId).gte('started_at', startOfMonth),
+        supabase.from('usage_sessions').select('tokens_total, tokens_input, started_at').eq('user_id', userId).gte('started_at', fenetre.start.toISOString()),
         // Le pot commun prime sur le plan personnel, comme cote serveur.
         //
         // Passe par /api/organizations/me et PAS par une lecture directe des

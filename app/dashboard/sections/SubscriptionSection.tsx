@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { MODELS, PLANS, type PlanId } from '@/lib/models'
+import { quotaWindow } from '@/lib/billingWindow'
 import Link from 'next/link'
 import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
@@ -194,21 +195,39 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
 
   async function fetchSubscription(userId: string) {
     try {
-      const now = new Date()
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+      /*
+       * La MEME fenetre que le serveur, et non le mois civil.
+       *
+       * Cet ecran comptait depuis le 1er du mois pendant que le proxy
+       * comptait depuis le debut de la periode de facturation
+       * (`getQuotaWindow` -> `quotaWindow`). Pour un abonnement du 8 au 8,
+       * le tableau de bord affichait donc « 0 credit consomme » le 1er du
+       * mois alors que le serveur en avait deja decompte trois semaines.
+       * L'utilisateur voyait un solde plein et se faisait refuser.
+       *
+       * L'abonnement doit donc etre lu AVANT la consommation : c'est lui
+       * qui donne les bornes. Un aller-retour de plus, sur un ecran qu'on
+       * ouvre rarement.
+       */
+      const subResult = (await supabase
+        .from('user_subscriptions')
+        .select('status, current_period_start, current_period_end, cancel_at_period_end, subscription_plans(name, slug, price, tokens_per_month, features)')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .maybeSingle()) as any
 
-      const [subResult, sessionsResult, orgResult] = await Promise.all([
-        supabase
-          .from('user_subscriptions')
-          .select('status, current_period_end, cancel_at_period_end, subscription_plans(name, slug, price, tokens_per_month, features)')
-          .eq('user_id', userId)
-          .eq('status', 'active')
-          .maybeSingle() as any,
+      const data = subResult.data
+      const fenetre = quotaWindow({
+        periodStart: data?.current_period_start ?? null,
+        periodEnd: data?.current_period_end ?? null,
+      })
+
+      const [sessionsResult, orgResult] = await Promise.all([
         supabase
           .from('usage_sessions')
           .select('tokens_total, tokens_input')
           .eq('user_id', userId)
-          .gte('started_at', startOfMonth),
+          .gte('started_at', fenetre.start.toISOString()),
         // Le pot commun prime sur le plan personnel, comme cote serveur.
         //
         // Passe par /api/organizations/me et PAS par une lecture directe des
@@ -216,8 +235,6 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
         // conception — le navigateur ne peut rien y lire.
         fetchOrganization(),
       ])
-
-      const data = subResult.data
       const sessions = (sessionsResult.data ?? []) as { tokens_total: number | null; tokens_input: number | null }[]
       const tokensUsed = sessions.reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
 

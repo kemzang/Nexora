@@ -1,6 +1,6 @@
 # À faire
 
-Tenue au 1er décembre 2026. Ce qui est fait n'y figure pas : le dépôt en porte
+Tenue au 1er décembre 2026, au soir. Ce qui est fait n'y figure pas : le dépôt en porte
 la trace.
 
 **Principe retenu par Bryan** : on construit une fonctionnalité intéressante
@@ -64,7 +64,30 @@ la question qui suit immédiatement le SSO chez un acheteur entreprise.
 
 ---
 
-## 5. Paliers à 100 et 200 $
+## 5. Deux défauts vus dans Sentry, pas urgents
+
+Relevés le 1er décembre 2026 en lisant la liste des incidents. Faibles
+volumes, donc pas prioritaires — mais ils ne doivent pas se perdre dans une
+conversation.
+
+**`SideEffectGuard$SideEffectNotAllowedException: INVOKE_LATER`** — 6
+événements, greffon JetBrains. On appelle `invokeLater` dans un contexte où
+la plateforme IntelliJ l'interdit. C'est un vrai défaut de notre code, pas
+du bruit : la pile pointe `com.intellij.model.SideEffectGuard` dans
+`checkSideEffectAllowed`. À chercher du côté des écritures de document
+déclenchées pendant une lecture.
+
+**`NoSuchFileException` sur un chemin `.../codeium/...`** — 1 événement.
+Ce n'est pas notre fichier : on remonte l'erreur d'un **autre** greffon.
+Deux explications possibles, et il faut trancher avant de toucher quoi que
+ce soit : ou notre gestionnaire d'erreurs est trop large et avale ce qui ne
+le regarde pas, ou Android Studio nous transmet les exceptions de tous les
+greffons. Le second cas ne se corrige pas chez nous, mais il fausse nos
+statistiques — et pollue un quota Sentry déjà étroit.
+
+---
+
+## 6. Paliers à 100 et 200 $
 
 Cursor vend Super à 100 $ et Ultra à 200 $. À ajouter quand le signal sera là :
 un utilisateur Pro qui atteint son plafond plusieurs mois de suite. La limite
@@ -72,7 +95,7 @@ journalière et le suivi d'usage permettent de le voir venir.
 
 ---
 
-## 6. Autres modèles OpenRouter
+## 7. Autres modèles OpenRouter
 
 Trois en place — GLM 5.3 Flash, Qwen 3.7 Flash, GPT-OSS 120B — sur Pro,
 Business et Enterprise. Le catalogue en compte 476 ; chaque ajout tient en
@@ -111,8 +134,13 @@ VS Code est à jour en 2.1.3. Les autres ne le sont pas :
 - **JetBrains** — 2.1.2. Demande la signature, dont le mot de passe n'existe
   que dans la tête de Bryan.
 
-Et la **2.1.4** reste à construire : elle porte le correctif de
-confidentialité — l'extension n'envoie plus le contenu des conversations.
+Et la **2.1.4** reste à construire. Elle porte tout ce qui a été corrigé le
+1er décembre : confidentialité, réponses tronquées, affichage agent compact,
+modèle choisi respecté, erreurs discrètes, collage épinglé, skills
+utilisables, textes repassés en anglais, et le `git` absent qui ne plante
+plus.
+
+Migrations : **029 appliquée** le 1er décembre 2026.
 
 ---
 

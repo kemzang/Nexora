@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
   // Le proxy garde le plan en cache cinq minutes : sans cette invalidation,
   // l'utilisateur resterait sur son ancien quota au moment precis ou il
   // verifie que son achat a pris effet.
-  await cacheDel(`plan:${userId}`, `usage:${userId}`, `created-at:${userId}`)
+  await cacheDel(`plan:${userId}`, `planwin:${userId}`, `usage:${userId}`, `created-at:${userId}`)
 
   return NextResponse.json({
     state: 'fixed',

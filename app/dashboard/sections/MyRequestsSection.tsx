@@ -42,7 +42,7 @@ interface Reponse {
 }
 
 const ETATS: Record<Ticket['status'], { label: string; classe: string }> = {
-  open: { label: 'Open', classe: 'text-amber-400 border-amber-400/40' },
+  open: { label: 'Open', classe: 'text-warning border-warning-border' },
   answered: { label: 'Answered', classe: 'text-emerald-400 border-emerald-400/40' },
   closed: { label: 'Closed', classe: 'text-muted-foreground border-border' },
 }
@@ -149,7 +149,7 @@ export default function MyRequestsSection() {
         </p>
       ) : erreur ? (
         <GlassCard className="p-6">
-          <p className="text-base text-amber-400">{erreur}</p>
+          <p className="text-base text-warning">{erreur}</p>
           <Button variant="outline" className="mt-4" onClick={() => void charger()}>
             Try again
           </Button>

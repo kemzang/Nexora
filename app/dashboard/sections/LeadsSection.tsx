@@ -30,7 +30,7 @@ function ContractLine({
     state.kind === 'expired'
       ? 'text-red-400'
       : state.kind === 'ending'
-        ? 'text-amber-400'
+        ? 'text-warning'
         : 'text-muted-foreground'
   return (
     <div className="mt-3 text-xs">
@@ -82,7 +82,7 @@ const fmt = (d: string) =>
 const STATUS_STYLE: Record<string, string> = {
   new: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
   pending: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
-  contacted: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  contacted: 'bg-warning-surface text-warning border-warning-border',
   approved: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
   won: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
   rejected: 'bg-red-500/10 text-red-400 border-red-500/20',

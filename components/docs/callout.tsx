@@ -23,7 +23,7 @@ import { AlertTriangle, Info, Lightbulb } from 'lucide-react'
  */
 const STYLES = {
   info: 'bg-sky-500/10 border-sky-500/25 text-sky-300',
-  warning: 'bg-amber-500/10 border-amber-500/25 text-amber-300',
+  warning: 'bg-warning-surface border-warning-border text-warning',
   tip: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300',
 } as const
 

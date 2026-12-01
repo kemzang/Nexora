@@ -51,7 +51,7 @@ function TerminalMockup() {
       <div className="relative glass-strong rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/30">
           <div className="w-3 h-3 rounded-full bg-red-400/70" />
-          <div className="w-3 h-3 rounded-full bg-amber-400/70" />
+          <div className="w-3 h-3 rounded-full bg-warning-surface" />
           <div className="w-3 h-3 rounded-full bg-emerald-400/70" />
           <span className="ml-3 text-sm text-muted-foreground font-mono">authService.ts</span>
           <div className="ml-auto flex items-center gap-1.5 px-2.5 py-1 rounded-md badge-primary">

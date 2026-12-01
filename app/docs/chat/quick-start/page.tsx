@@ -71,7 +71,7 @@ export default function ChatQuickStartPage() {
           {[
             { plan: 'Free',       models: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5', color: 'text-muted-foreground' },
             { plan: 'Starter',    models: '+ Claude Sonnet 5.5, Gemini 3.1 Pro', color: 'text-sky-400' },
-            { plan: 'Pro',        models: '+ Claude Opus 5.5', color: 'text-amber-400' },
+            { plan: 'Pro',        models: '+ Claude Opus 5.5', color: 'text-warning' },
             { plan: 'Business',   models: 'All models, no limits', color: 'text-emerald-400' },
             { plan: 'Enterprise', models: 'All models + team mode', color: 'text-foreground/70' },
           ].map(row => (

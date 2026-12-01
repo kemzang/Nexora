@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
           </CardHeader>
           <CardContent className="space-y-5 p-8 pt-4">
             {!sessionReady && (
-              <Alert className="bg-amber-500/10 border-amber-500/20 text-amber-300 rounded-xl">
+              <Alert className="bg-warning-surface border-warning-border text-warning rounded-xl">
                 <AlertDescription>Checking the link… If nothing happens, it may have expired.</AlertDescription>
               </Alert>
             )}

@@ -280,7 +280,7 @@ export default function SupportSection() {
                           {/* `email_sent` ne veut rien dire pour un message
                               entrant : il est arrive, par definition. */}
                           {!entrant && !r.email_sent && (
-                            <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-400">
+                            <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
                               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                               Not delivered
                               {r.email_error ? `: ${r.email_error}` : ''}
@@ -325,7 +325,7 @@ export default function SupportSection() {
                         </span>
                       </div>
                       {erreurEnvoi[t.id] && (
-                        <p className="flex items-start gap-1.5 text-xs text-amber-400">
+                        <p className="flex items-start gap-1.5 text-xs text-warning">
                           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                           {erreurEnvoi[t.id]}
                         </p>

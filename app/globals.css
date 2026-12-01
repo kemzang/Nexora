@@ -28,6 +28,14 @@
   --chart-3: oklch(0.5 0 0);
   --chart-4: oklch(0.4 0 0);
   --chart-5: oklch(0.3 0 0);
+  /* Avertissement : ambre LISIBLE sur fond clair.
+     Le tableau de bord etait ecrit pour le mode sombre seul — des
+     `text-amber-200` sur fond blanc, invisibles. Un jeton qui bascule avec
+     le theme evite de repeter `dark:` a 34 endroits et d'en oublier. */
+  --warning: oklch(0.47 0.12 75);
+  --warning-muted: oklch(0.49 0.10 72);
+  --warning-surface: oklch(0.97 0.035 85);
+  --warning-border: oklch(0.86 0.07 80);
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -76,6 +84,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -470,6 +482,11 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.27 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Sur fond sombre, l'ambre doit au contraire s'eclaircir. */
+  --warning: oklch(0.88 0.11 85);
+  --warning-muted: oklch(0.78 0.09 82);
+  --warning-surface: oklch(0.28 0.045 75);
+  --warning-border: oklch(0.42 0.06 78);
 }
 
 .dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
@@ -507,4 +524,9 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.27 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Sur fond sombre, l'ambre doit au contraire s'eclaircir. */
+  --warning: oklch(0.88 0.11 85);
+  --warning-muted: oklch(0.78 0.09 82);
+  --warning-surface: oklch(0.28 0.045 75);
+  --warning-border: oklch(0.42 0.06 78);
 }

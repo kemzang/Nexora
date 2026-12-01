@@ -74,11 +74,11 @@ const PLAN_STYLES: Record<
   },
   pro: {
     icon: Zap,
-    color: 'text-amber-400',
-    bg: 'from-amber-500/20 to-amber-500/5',
-    border: 'hover:border-amber-500/40',
-    activeBorder: 'border-amber-500/40',
-    badgeColor: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
+    color: 'text-warning',
+    bg: 'from-warning-surface to-warning-surface',
+    border: 'hover:border-warning',
+    activeBorder: 'border-warning-border',
+    badgeColor: 'bg-warning-surface text-warning border-warning-border',
     popular: true,
   },
   business: {
@@ -399,7 +399,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                   initial={{ width: 0 }}
                   animate={{ width: `${usagePercent}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
-                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-amber-500 to-red-500' : 'bg-primary'}`}
+                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
                 />
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -414,7 +414,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
             </div>
 
             {usagePercent > 80 && (
-              <div className="mt-4 flex items-center gap-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+              <div className="mt-4 flex items-center gap-2 text-xs text-warning bg-warning-surface border border-warning-border rounded-lg px-3 py-2">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 You are approaching your monthly limit. Consider upgrading.
               </div>
@@ -430,14 +430,14 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                   mise en forme plutot qu'a un bouton.
                 */}
                 {sub.cancelAtPeriodEnd ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-surface px-3.5 py-3">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 shrink-0 text-warning mt-0.5" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-amber-200">
+                        <p className="text-sm font-medium text-warning">
                           Automatic renewal is off
                         </p>
-                        <p className="text-xs text-amber-300/70 mt-0.5">
+                        <p className="text-xs text-warning mt-0.5">
                           Your {sub.planName} access ends on {formatRenewal(sub.renewalDate)}. You will not be charged.
                         </p>
                       </div>

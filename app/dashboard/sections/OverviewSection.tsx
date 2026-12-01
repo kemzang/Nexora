@@ -167,9 +167,9 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       value: `${Math.max(0, 100 - usagePercent)}%`,
       sub: `${stats.tokensRemaining.toLocaleString('en-US')} sur ${stats.tokensTotal.toLocaleString('en-US')} ce mois`,
       icon: Zap,
-      color: 'text-amber-400',
-      bg: 'from-amber-500/20 to-amber-500/5',
-      ring: 'ring-amber-500/20',
+      color: 'text-warning',
+      bg: 'from-warning-surface to-warning-surface',
+      ring: 'ring-warning-border',
     },
     {
       label: 'Active API keys',
@@ -267,7 +267,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
                   initial={{ width: 0 }}
                   animate={{ width: `${usagePercent}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
-                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-amber-500 to-red-500' : 'bg-primary'}`}
+                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-2">{usagePercent}% used this month</p>
@@ -299,9 +299,9 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
                     icon: CreditCard,
                     label: stats.planSlug === 'free' ? 'Upgrade to Pro' : 'Manage subscription',
                     desc: stats.planSlug === 'free' ? 'Unlock more credits' : 'See your plan',
-                    color: 'text-amber-400',
-                    bg: 'bg-amber-500/10',
-                    hover: 'hover:bg-amber-500/15 hover:border-amber-500/30',
+                    color: 'text-warning',
+                    bg: 'bg-warning-surface',
+                    hover: 'hover:bg-warning-surface hover:border-warning',
                     section: 'abonnement',
                   },
                   {

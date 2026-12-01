@@ -149,7 +149,7 @@ async function renewSubscription(
 
 /** Le proxy met plan et consommation en cache : a purger a chaque changement. */
 async function invalidateUser(userId: string): Promise<void> {
-  await cacheDel(`plan:${userId}`, `usage:${userId}`, `created-at:${userId}`)
+  await cacheDel(`plan:${userId}`, `planwin:${userId}`, `usage:${userId}`, `created-at:${userId}`)
 }
 
 async function deactivateSubscription(reference: string): Promise<void> {

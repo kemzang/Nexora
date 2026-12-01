@@ -23,8 +23,11 @@ export async function getUserPlan(userId: string): Promise<PlanId> {
   const cached = planCache.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.plan
 
+  // Garde de forme : cette clef a longtemps ete partagee avec la fenetre de
+  // plan de /chat/completions, qui y ecrivait un objet. Un objet lu ici
+  // donnerait `PLANS[objet]` — undefined — et la meme TypeError a l'envers.
   const shared = await cacheGet<PlanId>(`plan:${userId}`)
-  if (shared) {
+  if (shared && typeof shared === 'string') {
     planCache.set(userId, { plan: shared, expiresAt: Date.now() + 300_000 })
     return shared
   }

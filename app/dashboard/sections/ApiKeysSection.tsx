@@ -264,10 +264,10 @@ export default function ApiKeysSection() {
       </div>
 
       {/* Security note */}
-      <Card className="glass border-amber-500/20 bg-amber-500/5">
+      <Card className="glass border-warning-border bg-warning-surface">
         <CardContent className="p-4 flex gap-3">
-          <Shield className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-300/90 leading-relaxed">
+          <Shield className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+          <p className="text-xs text-warning leading-relaxed">
             Your API keys give full access to your Nexora credits. Never share them, and revoke any compromised key immediately.
           </p>
         </CardContent>
@@ -377,7 +377,7 @@ export default function ApiKeysSection() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   <span className="text-emerald-400 font-semibold text-sm">Key created</span>
                 </div>
-                <p className="text-xs text-amber-300 mb-3 flex items-center gap-1.5">
+                <p className="text-xs text-warning mb-3 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   Copy this key now — it will not be shown again.
                 </p>

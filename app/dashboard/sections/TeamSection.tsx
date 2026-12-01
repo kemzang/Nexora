@@ -304,7 +304,7 @@ export function TeamSection() {
             </Button>
           </div>
           {seatsUsed >= org.seats && (
-            <p className="text-xs text-amber-400 mt-2">
+            <p className="text-xs text-warning mt-2">
               All seats are taken. Remove a member or ask us to add seats.
             </p>
           )}

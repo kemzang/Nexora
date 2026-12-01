@@ -73,7 +73,7 @@ async function activateSubscription(
   // cette invalidation, quelqu'un qui vient de payer resterait bloque sur
   // son ancien quota le temps que le cache expire — au moment precis ou il
   // attend que son achat prenne effet.
-  await cacheDel(`plan:${userId}`, `usage:${userId}`, `created-at:${userId}`)
+  await cacheDel(`plan:${userId}`, `planwin:${userId}`, `usage:${userId}`, `created-at:${userId}`)
 
   return { activated: true }
 }

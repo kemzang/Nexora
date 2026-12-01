@@ -74,9 +74,9 @@ function VirtualCard({ holder, exp }: { holder: string; exp: string }) {
           <Wifi className="w-5 h-5 text-white/30 rotate-90" />
         </div>
 
-        <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-300/80 to-amber-500/60">
-          <div className="w-full h-full rounded-md border border-amber-200/40 grid grid-cols-2 gap-0.5 p-1">
-            {[0,1,2,3].map(i => <div key={i} className="bg-amber-100/20 rounded-sm" />)}
+        <div className="w-10 h-7 rounded-md bg-gradient-to-br from-warning-surface to-warning-surface">
+          <div className="w-full h-full rounded-md border border-warning-border grid grid-cols-2 gap-0.5 p-1">
+            {[0,1,2,3].map(i => <div key={i} className="bg-warning-surface rounded-sm" />)}
           </div>
         </div>
 

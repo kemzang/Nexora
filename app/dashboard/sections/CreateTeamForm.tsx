@@ -203,7 +203,7 @@ export function CreateTeamForm({
         credits, shared across the team.
       </p>
 
-      {error && <p className="text-[11px] text-amber-400 mb-2">{error}</p>}
+      {error && <p className="text-[11px] text-warning mb-2">{error}</p>}
 
       <div className="flex gap-2">
         <Button size="sm" onClick={() => void create()} disabled={busy}>

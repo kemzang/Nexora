@@ -277,8 +277,23 @@ async function getUserPlanWindow(userId: string): Promise<PlanWindow> {
   const cached = planCache.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.value
 
-  const shared = await cacheGet<PlanWindow>(`plan:${userId}`)
-  if (shared) {
+  /*
+   * Clef PROPRE a la fenetre, et pas `plan:` tout court.
+   *
+   * `lib/quota.ts` ecrit `plan:<user>` sous forme de CHAINE, et cette
+   * fonction y ecrivait un OBJET. Les deux se marchaient dessus : une
+   * requete d'autocompletion passait par quota.ts, posait la chaine, et la
+   * requete de chat suivante lisait « starter » comme si c'etait un objet.
+   * `shared.plan` valait alors undefined, et `PLANS[undefined]` levait une
+   * TypeError — tout /chat/completions en 500, sans que rien ne dise
+   * pourquoi. Observe en production le 1er decembre 2026.
+   *
+   * Le garde de forme en plus n'est pas redondant : il reste des valeurs de
+   * l'ancienne clef en circulation, et une forme inattendue doit couter un
+   * aller-retour en base, jamais une exception.
+   */
+  const shared = await cacheGet<PlanWindow>(`planwin:${userId}`)
+  if (shared && typeof shared === 'object' && typeof shared.plan === 'string') {
     planCache.set(userId, { value: shared, expiresAt: Date.now() + 300_000 })
     return shared
   }
@@ -298,7 +313,7 @@ async function getUserPlanWindow(userId: string): Promise<PlanWindow> {
     periodEnd: data?.current_period_end ?? undefined,
   }
   planCache.set(userId, { value, expiresAt: Date.now() + 300_000 })
-  void cacheSet(`plan:${userId}`, value, 300)
+  void cacheSet(`planwin:${userId}`, value, 300)
   return value
 }
 

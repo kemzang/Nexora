@@ -108,7 +108,7 @@ export default function InviteClient({ token }: { token: string }) {
             {done ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
             ) : error ? (
-              <AlertCircle className="w-5 h-5 text-amber-400" />
+              <AlertCircle className="w-5 h-5 text-warning" />
             ) : (
               <Users className="w-5 h-5 text-foreground/70" />
             )}
@@ -154,11 +154,11 @@ export default function InviteClient({ token }: { token: string }) {
               </p>
 
               {preview.used ? (
-                <p className="text-sm text-amber-400">
+                <p className="text-sm text-warning">
                   This invitation has already been used.
                 </p>
               ) : preview.expired ? (
-                <p className="text-sm text-amber-400">
+                <p className="text-sm text-warning">
                   This invitation has expired. Ask for a new one.
                 </p>
               ) : (

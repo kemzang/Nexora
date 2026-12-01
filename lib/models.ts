@@ -283,10 +283,31 @@ export const PLANS: Record<PlanId, Plan> = {
     webSearchesPerMonth: 30,
     webCrawlsPerMonth: 5,
     maxCollaborators: 1,
+    // GLM Flash a 0,2x et GPT-OSS a 0,45x, contre 1x pour Haiku et 1,25x
+    // pour DeepSeek. Le routeur prend deja le moins cher qui suffit a la
+    // complexite demandee, donc les ajouter baisse le cout d'un utilisateur
+    // gratuit sans rien lui retirer : les modeles plus capables restent la
+    // quand la question les merite.
+    //
+    // Ce ne sont PAS des modeles `:free`. Sur 951 points d'acces sans
+    // retention chez OpenRouter, deux seulement sont gratuits, et ce sont
+    // des modeles de routage Perplexity. Un vrai modele de code gratuit
+    // l'est parce que son fournisseur s'entraine sur ce qu'on lui envoie,
+    // ce que notre page de confidentialite exclut.
+    //
+    // L'ORDRE compte : `list-assistants` sert la meme liste a tout le monde
+    // et le premier element est le defaut affiche dans l'editeur. DeepSeek
+    // reste en tete pour qu'un utilisateur gratuit ne tombe pas par defaut
+    // sur un modele de capacite 2. Le choix reel passe par selectBestModel,
+    // qui trie par capacite suffisante puis par cout : les modeles bon
+    // marche sont donc bien retenus quand la question s'y prete.
     models: [
       'deepseek-chat',
       'gemini-flash',
       'claude-haiku',
+      'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
     ],
     features: [
       '500K credits/month',

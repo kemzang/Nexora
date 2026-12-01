@@ -87,15 +87,7 @@ statistiques — et pollue un quota Sentry déjà étroit.
 
 ---
 
-## 6. Paliers à 100 et 200 $
-
-Cursor vend Super à 100 $ et Ultra à 200 $. À ajouter quand le signal sera là :
-un utilisateur Pro qui atteint son plafond plusieurs mois de suite. La limite
-journalière et le suivi d'usage permettent de le voir venir.
-
----
-
-## 7. Autres modèles OpenRouter
+## 6. Autres modèles OpenRouter
 
 Trois en place — GLM 5.3 Flash, Qwen 3.7 Flash, GPT-OSS 120B — sur Pro,
 Business et Enterprise. Le catalogue en compte 476 ; chaque ajout tient en
@@ -104,6 +96,119 @@ trois lignes dans `MODELS`.
 **Piège vérifié** : certaines entrées portent un prix sentinelle de
 `-1000000` (vu sur `nvidia/switchyard`). Un tri naïf sur « le moins cher » les
 choisirait.
+
+---
+
+## 7. Mesurer avant de promettre
+
+Trois choses qu'on a construites ou envisagées sans les éprouver. Tant
+qu'elles ne sont pas mesurées, on ne les vend pas.
+
+**Les skills sur les modèles bon marché.** Une skill n'est chargée que si le
+modèle décide d'appeler `read_skill`. GLM et Qwen sont en capacité 2 et
+appellent les outils moins fidèlement que Sonnet. Une skill jamais chargée
+est pire qu'une règle toujours présente : elle donne l'illusion d'une
+consigne appliquée. À mesurer avant d'en faire un argument Pro.
+
+**Les skills venues de GitHub, avec leurs fichiers annexes.** `read_skill`
+rend le corps du `SKILL.md` puis la LISTE des chemins voisins, à charge pour
+le modèle de les ouvrir. Pour une skill dans le dépôt, ça marche. Pour une
+skill dans `~/.nexora/skills`, les fichiers sont hors de l'espace de travail
+et l'outil de lecture risque de refuser. Jamais testé — c'est une lecture du
+code, pas une mesure.
+
+**L'épinglage du collage.** La fonction est testée sur un vrai document
+ProseMirror, mais le serveur de développement du GUI ne démarre pas en
+autonome (`require is not defined`, défaut de bundling antérieur). La preuve
+finale sera au premier collage après installation de la 2.1.4.
+
+---
+
+## 8. Répartition de charge préventive
+
+Ce qui existe est RÉACTIF : on essaie, on attend l'échec, on passe au
+suivant — avec depuis le 1er décembre un disjoncteur qui écarte 60 secondes
+un fournisseur ayant échoué trois fois.
+
+Ce qui manque est PRÉVENTIF : répartir avant la saturation. Impossible
+aujourd'hui, parce qu'on ne mesure ni la latence par fournisseur ni le
+nombre de requêtes en vol. Sans ces mesures, « répartir » revient à tirer au
+sort. L'ordre est donc : instrumenter d'abord, router ensuite.
+
+---
+
+## 9. Ce qu'Anthropic a et que nous n'avons pas
+
+Relevé sur `claude.com/pricing` le 1er décembre 2026. À prendre par ordre de
+valeur pour un acheteur, pas dans l'ordre de la liste.
+
+- **Déploiement de skills à l'échelle de l'organisation.** Chez eux c'est au
+  niveau Team, pas Enterprise. C'est le manque le plus net : notre mécanique
+  de skills est locale, rien ne permet à une entreprise de les pousser à tous
+  ses postes.
+- **Instructions d'organisation** — un prompt système maison imposé à tous.
+- **API de conformité** : accès programmatique aux journaux, pour alimenter
+  le SIEM du client. C'est ce qui fait passer un journal d'audit du statut
+  d'affichage à celui d'outil.
+- **Rôles fins** (qui peut utiliser quel produit, quel connecteur, quel
+  budget) — nous n'avons que propriétaire / admin / membre.
+- **SCIM**, déjà au point 4.
+- Hors de portée tant qu'aucun client ne le demande : clés de chiffrement
+  gérées par le client, inférence localisée, HIPAA, contrôle d'accès réseau.
+
+Ce que nous avons DÉJÀ et qu'ils réservent à Enterprise, à 30 $ contre
+20 $ + usage chez eux : journal d'audit, plafonds par siège, liste blanche
+d'IP, vérification de domaine, politique centrale de modèles.
+
+---
+
+## 10. Paliers à 100 et 200 $ — quand, et avec quoi
+
+**Quand.** Cursor vend Super à 100 $ et Ultra à 200 $. On ajoute quand le
+signal sera là : un utilisateur Pro qui atteint son plafond plusieurs mois
+de suite. La limite journalière et le suivi d'usage permettent de le voir
+venir — donc on attend la donnée, on ne devine pas.
+
+**Avec quoi.** Chez Anthropic, le siège à 100 $ n'achète AUCUNE
+fonctionnalité de plus —
+seulement cinq fois plus d'usage. La gouvernance se joue à la frontière
+Team/Enterprise. Copier leur grille n'aurait donc aucun sens : à ce prix, ce
+qui se vend est du volume plus UNE chose qu'on ne trouve pas ailleurs.
+
+**Le rapport d'économie.** Nous routons vers le modèle le moins cher qui
+suffit — personne d'autre ne le fait, donc personne ne peut le mesurer. Un
+relevé mensuel « vos 40 M de crédits auraient coûté X sur Claude seul, ils
+vous ont coûté Y » transforme le routage en argument chiffré et vérifiable.
+C'est la meilleure des trois, et elle découle de ce qui est déjà construit.
+
+**BYOK à prix fixe.** « Apportez vos clés, payez l'outil et la gouvernance,
+zéro marge sur les jetons. » Le chiffrement et le stockage des clefs
+existent déjà. Anthropic ne peut structurellement pas répondre à ça.
+
+**Budgets par projet.** Les plafonds par siège existent ; par dépôt, non.
+« L'équipe mobile a 5 M, le monorepo 20 M » est la question que pose un
+directeur technique, et personne ne la traite.
+
+---
+
+## 11. Dettes connues, petites
+
+- **Features de plan dupliquées.** `PLANS.features` (anglais, vrai par
+  construction) et `translations.planFeatures` (quatre langues) disent la
+  même chose deux fois. La copie traduite a déjà dérivé deux fois : « 6
+  modèles » au lieu de 9, et un SSO promis qui n'existe pas. On ne peut pas
+  dériver l'une de l'autre sans perdre la traduction. Reste à écrire un test
+  qui compare les FAITS vérifiables — crédits, requêtes par jour, sièges,
+  fonctionnalités nommées — et refuse la divergence.
+- **`user_subscriptions.tokens_remaining`** est écrite à chaque paiement et
+  **lue nulle part**. Colonne morte. À supprimer, ou à utiliser.
+- **Images collées** : elles s'insèrent au curseur, alors que le texte collé
+  est désormais épinglé en tête. Incohérent.
+- **Icônes fusée** sur `/about` et le bas de `/pricing` : décoratives, pas
+  des logos. À trancher.
+- **Tests morts.** `core` n'exécute que `*.vitest.ts`. Deux fichiers
+  `*.test.ts` dormaient depuis leur écriture ; réveillés le 1er décembre.
+  Vérifier qu'il n'en reste pas ailleurs dans le dépôt.
 
 ---
 
@@ -120,8 +225,18 @@ choisirait.
   commercial.
 - **Sauvegardes Supabase.** Aucune sur le plan gratuit. À prendre avant de
   prospecter, pas après : le risque croît avec le nombre de clients.
-- **Solde OpenRouter.** Sans crédits, les trois modèles ne répondent pas — le
-  routeur les saute, sans casse.
+- **Solde OpenRouter.** Sans crédits, les modèles OpenRouter ne répondent
+  pas — le routeur les saute, sans casse. 10 $ couvrent une cinquantaine
+  d'utilisateurs gratuits allant au bout de leurs 500 000 crédits (0,155 $
+  l'un sur GLM Flash).
+- **Le `TypeError` sur `tokensPerMonth` s'est-il arrêté ?** Dernière
+  occurrence vue à ~12 h 15 le 1er décembre, correctif déployé à ~11 h 40.
+  Cohérent, mais non prouvé : Sentry arrondit. Rouvrir Issues et regarder la
+  date de *Last Seen*. S'il continue après le 1er décembre, la collision de
+  clefs de cache n'était pas la seule cause.
+- **Quota Sentry.** 5 000 événements par mois ; au-delà ils sont JETÉS. Le
+  `git` absent en produisait 312 par jour à lui seul. Après le filtre et le
+  correctif, la pente doit s'aplatir — à regarder sous trois jours.
 
 ---
 
@@ -155,6 +270,13 @@ Migrations : **029 appliquée** le 1er décembre 2026.
   processeur ARM. Marché petit, et bloqué faute de binaire sqlite3 pour cette
   cible — `scripts/package-all.js` le dit en commentaire. On reste à cinq
   cibles.
+- **Modèles OpenRouter `:free` : impasse.** Sur 951 points d'accès sans
+  rétention, DEUX sont gratuits, et ce sont des modèles de routage
+  Perplexity. Un modèle de code gratuit l'est parce que son fournisseur
+  s'entraîne dessus, et l'opt-out d'OpenRouter fonctionne par EXCLUSION : il
+  retire ces fournisseurs du routage au lieu de rendre les données privées.
+  On a mis à la place des modèles payants très bon marché sur le plan
+  gratuit — GLM ×0,2 et GPT-OSS ×0,45.
 - **Prix Enterprise : 30 $ et non 35.** À 35 $ pour 40 M de crédits, le crédit
   reviendrait à 0,875 $ le million contre 0,800 $ pour dix comptes Pro :
   l'offre d'équipe coûterait plus cher que des comptes individuels. Rester

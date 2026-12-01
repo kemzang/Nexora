@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,19 @@ export function SiteHeader() {
   const { t } = useTranslation()
   const { user, loading: authLoading } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const ici = usePathname()
+
+  /**
+   * La page courante se signale par une pastille.
+   *
+   * Rien ne distinguait le lien de la page ouverte des autres : on ne
+   * savait pas ou on se trouvait. `/docs` couvre aussi ses sous-pages,
+   * sinon l'onglet s'eteindrait des qu'on entre dans un guide.
+   */
+  const estActif = (href: string) => {
+    if (href.startsWith('/#')) return false
+    return ici === href || ici.startsWith(href + '/')
+  }
 
   const navLinks: [string, string][] = [
     ['/#features', t.nav.features],
@@ -37,21 +51,37 @@ export function SiteHeader() {
 
   return (
     <nav className="fixed top-0 inset-x-0 z-50 border-b border-border bg-background/70 backdrop-blur-xl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+      {/*
+        Pleine largeur, comme la documentation : le `max-w-7xl mx-auto`
+        laissait deux bandes vides sur un ecran large, et tassait la
+        navigation contre les boutons de compte a droite.
+      */}
+      <div className="px-5 lg:px-8">
+        <div className="grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-6">
           <Link href="/" className="flex items-center gap-3 group">
             <BrandLogo size={36} className="rounded-xl shadow-none" />
             <span className="text-xl font-bold tracking-tight gradient-text-strong">Nexora</span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden md:flex items-center justify-center gap-1">
             {navLinks.map(([href, label]) => (
-              <Link key={href} href={href} className="text-base text-foreground/75 hover:text-foreground transition-colors relative group">
+              <Link
+                key={href}
+                href={href}
+                aria-current={estActif(href) ? 'page' : undefined}
+                className={`rounded-full px-4 py-2 text-base transition-colors ${
+                  estActif(href)
+                    ? 'bg-foreground/[0.08] text-foreground font-medium'
+                    : 'text-foreground/75 hover:text-foreground hover:bg-foreground/[0.04]'
+                }`}
+              >
                 {label}
-                <span className="absolute -bottom-0.5 left-0 w-0 h-px bg-foreground transition-all group-hover:w-full" />
               </Link>
             ))}
-            <div className="flex items-center gap-2 pl-4 border-l border-border">
+          </div>
+
+          <div className="hidden md:flex items-center justify-end gap-2">
+            <div className="flex items-center gap-2">
               <LanguageSwitcher />
               <ThemeToggle />
               {!authLoading && (
@@ -78,7 +108,7 @@ export function SiteHeader() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="ml-auto flex items-center gap-2 md:hidden">
             <LanguageSwitcher compact />
             <ThemeToggle />
             <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Menu">

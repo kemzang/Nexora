@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { LayoutDashboard } from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -30,10 +31,22 @@ const SECTIONS: [string, string][] = [
 
 export function DocsHeader() {
   const { user, loading } = useAuth()
+  const ici = usePathname()
+
+  /**
+   * La section courante se signale par une pastille, comme sur le site.
+   * « Guides » couvre tout `/docs/guides/...`, sinon l'onglet s'eteindrait
+   * des qu'on passe d'un guide a l'autre.
+   */
+  const estActif = (href: string) => {
+    if (href === '/docs') return ici === '/docs'
+    const racine = href.split('/').slice(0, 3).join('/')
+    return ici.startsWith(racine)
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-      <div className="flex h-16 items-center gap-6 px-5 lg:px-8">
+      <div className="grid h-16 grid-cols-[auto_1fr_auto] items-center gap-6 px-5 lg:px-8">
         <Link href="/docs" className="flex items-center gap-2.5 shrink-0">
           <BrandLogo size={28} className="rounded-lg shadow-none" />
           <span className="text-base font-bold tracking-tight">
@@ -42,19 +55,24 @@ export function DocsHeader() {
           </span>
         </Link>
 
-        <nav className="mx-auto hidden items-center gap-7 lg:flex">
+        <nav className="hidden items-center justify-center gap-1 lg:flex">
           {SECTIONS.map(([href, label]) => (
             <Link
               key={href}
               href={href}
-              className="text-[15px] text-foreground/70 transition-colors hover:text-foreground"
+              aria-current={estActif(href) ? 'page' : undefined}
+              className={`rounded-full px-3.5 py-1.5 text-[15px] transition-colors ${
+                estActif(href)
+                  ? 'bg-foreground/[0.08] font-medium text-foreground'
+                  : 'text-foreground/70 hover:bg-foreground/[0.04] hover:text-foreground'
+              }`}
             >
               {label}
             </Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+        <div className="flex items-center justify-end gap-2">
           <Link
             href="/"
             className="hidden text-[15px] text-foreground/70 transition-colors hover:text-foreground sm:block"

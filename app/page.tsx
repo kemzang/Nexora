@@ -13,7 +13,7 @@ import { FeatureCard } from '@/components/patterns/feature-card'
 import { PricingCard } from '@/components/patterns/pricing-card'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
-import { PLANS } from '@/lib/models'
+import { MODELS, PLANS } from '@/lib/models'
 import {
   Sparkles, Zap, Code, TrendingUp, CheckCircle, ArrowRight,
   Rocket, Shield, Globe, Terminal, Cpu, Brain, Star, ChevronDown, Check, Minus,
@@ -123,7 +123,7 @@ export default function HomePage() {
         <div className="orb orb-float-1 w-[700px] h-[700px] bg-foreground/[0.03] top-[5%] left-[-15%]" />
         <div className="orb orb-float-2 w-[500px] h-[500px] bg-foreground/[0.02] bottom-[10%] right-[-10%]" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto px-5 lg:px-8 2xl:px-16">
           <div className="grid lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-14 items-center">
             <div>
               <Badge variant="primary" className="gap-2">
@@ -168,11 +168,20 @@ export default function HomePage() {
 
       {/* Des faits verifiables, pas un compteur d'installations. */}
       <div className="border-y border-border bg-muted/20">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mx-auto px-5 lg:px-8 2xl:px-16 py-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
-            {t.hero.facts.map(fait => (
+            {t.hero.facts.map((fait, i) => (
               <div key={fait.label}>
-                <div className="text-3xl font-bold tracking-tight">{fait.value}</div>
+                {/*
+                  Le nombre de modeles vient du catalogue, pas de la
+                  traduction. Il etait ecrit « 6 » en dur dans les QUATRE
+                  langues : on en a neuf depuis l'ajout des modeles
+                  OpenRouter, et la page d'accueil se sous-vendait d'un
+                  tiers sans que rien ne le signale.
+                */}
+                <div className="text-3xl font-bold tracking-tight">
+                  {i === 0 ? Object.keys(MODELS).length : fait.value}
+                </div>
                 <div className="mt-1 text-base text-muted-foreground">{fait.label}</div>
               </div>
             ))}
@@ -219,7 +228,7 @@ export default function HomePage() {
       <PlatformsSection lang={lang} />
 
       <section className="relative py-16 border-y border-border overflow-hidden">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+        <div className="mx-auto px-5 lg:px-8 2xl:px-16 relative z-10 text-center">
           <p className="text-sm uppercase tracking-widest text-muted-foreground mb-6">{t.statsSection.poweredBy}</p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {['Anthropic Claude', 'Google Gemini', 'DeepSeek'].map(name => (

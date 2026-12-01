@@ -291,7 +291,7 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '500K credits/month',
       '200 requests/day',
-      'DeepSeek Flash & Claude Haiku 5.5',
+      'DeepSeek, Gemini Flash & Claude Haiku 5.5',
       'AI chat + autocomplete',
       'Basic Agent mode',
     ],
@@ -378,7 +378,7 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '40M credits/month',
       '5,000 requests/day',
-      'All models, no limits',
+      'All models, including Claude Opus 5.5',
       'Team mode + direct API access',
       'Dedicated support',
     ],

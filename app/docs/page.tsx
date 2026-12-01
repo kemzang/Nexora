@@ -189,6 +189,20 @@ export default function DocsIndexPage() {
         <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
       </Link>
 
+        <Link
+          href="/docs/guides/skills"
+          className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-border/50 hover:bg-white/[0.045] hover:border-border transition-colors mb-10"
+        >
+          <div className="w-9 h-9 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0">
+            <BookOpen className="w-4 h-4 text-foreground/70" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-sm">Skills</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">Reusable instructions Nexora opens only when the task calls for them — so they cost you nothing on the messages that do not need them.</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+        </Link>
+
       <div className="h-px bg-border/50 my-10" />
 
       {/* Models */}

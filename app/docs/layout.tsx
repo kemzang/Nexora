@@ -43,6 +43,7 @@ const docLinks = [
     section: 'Guides',
     links: [
       { href: '/docs/guides/codebase-documentation-awareness', label: 'Project documentation' },
+      { href: '/docs/guides/skills', label: 'Skills' },
     ],
   },
 ]

@@ -106,6 +106,17 @@ export function ecarterMalades<T>(
   malades: Set<string>,
   fournisseur: (c: T) => string,
   multiplicateur: (c: T) => number,
+  /**
+   * Autorise-t-on a changer le modele de TETE ?
+   *
+   * Non quand l'utilisateur a nomme son modele : il a choisi, on ne lui
+   * repond pas avec un autre sans le dire. On reordonne alors seulement la
+   * suite, ce qui evite quand meme de gaspiller les tentatives 2 et 3 sur
+   * un fournisseur en panne.
+   *
+   * Oui en mode Auto, ou il nous a justement demande de choisir.
+   */
+  peutDegagerLaTete = true,
 ): T[] {
   if (malades.size === 0 || candidats.length < 2) return candidats
 
@@ -141,6 +152,14 @@ export function ecarterMalades<T>(
    */
   const tete = candidats[0]
   if (estMalade(tete)) {
+    // Choix explicite : la tete reste la tete, quoi qu'il arrive a son
+    // fournisseur. On reordonne la suite, qui ne sert qu'en cas d'echec.
+    if (!peutDegagerLaTete) {
+      const suite = candidats.slice(1)
+      const suiteSaine = suite.filter((c) => !estMalade(c))
+      const suiteMalade = suite.filter((c) => estMalade(c))
+      return [tete, ...suiteSaine, ...suiteMalade]
+    }
     if (multiplicateur(sains[0]) > multiplicateur(tete)) return candidats
   }
 

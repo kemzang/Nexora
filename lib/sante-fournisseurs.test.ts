@@ -15,12 +15,13 @@ const m = (id: string, provider: string, mult: number): M => ({
   creditMultiplier: mult,
 })
 
-const ecarter = (c: M[], malades: string[]) =>
+const ecarter = (c: M[], malades: string[], peutDegagerLaTete = true) =>
   ecarterMalades(
     c,
     new Set(malades),
     (x) => x.provider,
     (x) => x.creditMultiplier,
+    peutDegagerLaTete,
   ).map((x) => x.id)
 
 describe('ecarterMalades', () => {
@@ -84,5 +85,31 @@ describe('ecarterMalades', () => {
       m('s3', 'OpenRouter', 3),
     ]
     expect(ecarter(c, ['deepseek'])).toEqual(['s1', 's2', 's3', 'mal'])
+  })
+
+  describe('quand l utilisateur a nomme son modele', () => {
+    // Il a choisi. On ne lui repond pas avec un autre modele parce qu'un
+    // fournisseur tousse — meme moins cher, meme plus rapide. Ce qu'on
+    // peut faire, c'est ne pas gaspiller les tentatives SUIVANTES.
+    it('la tete ne bouge pas, meme si son fournisseur est malade', () => {
+      const c = [m('opus', 'Anthropic', 22), m('deepseek', 'DeepSeek', 1)]
+      expect(ecarter(c, ['anthropic'], false)).toEqual(['opus', 'deepseek'])
+    })
+
+    it('mais la suite est quand meme reordonnee', () => {
+      // Tentatives 2 et 3 : la, aucun choix de l'utilisateur n'est en jeu,
+      // et sauter un fournisseur en panne lui epargne une attente.
+      const c = [
+        m('opus', 'Anthropic', 22),
+        m('mal', 'DeepSeek', 1),
+        m('sain', 'Google', 4),
+      ]
+      expect(ecarter(c, ['deepseek'], false)).toEqual(['opus', 'sain', 'mal'])
+    })
+
+    it('une tete saine reste en tete, evidemment', () => {
+      const c = [m('opus', 'Anthropic', 22), m('mal', 'DeepSeek', 1)]
+      expect(ecarter(c, ['deepseek'], false)).toEqual(['opus', 'mal'])
+    })
   })
 })

@@ -908,6 +908,25 @@ export async function POST(req: NextRequest) {
 
     // Validate messages
     const { messages, model: preferredModel, stream = true, ...rest } = body
+
+    /*
+     * L'utilisateur a-t-il NOMME son modele, ou nous a-t-il delegue le choix ?
+     *
+     * L'extension envoie un modele concret dans les deux cas : en mode Auto
+     * elle en designe un elle-meme avant d'appeler. Sans cet en-tete, le
+     * serveur ne peut donc pas distinguer « je veux Opus » de « choisis pour
+     * moi » — et notre routage, pourtant mieux informe que le sien (sante des
+     * fournisseurs, solde restant, politique d'equipe, et les modeles bon
+     * marche qu'il ne connait pas), ne s'executait jamais.
+     *
+     * Absent = choix explicite. C'est le defaut sur : une extension ancienne
+     * n'envoie pas l'en-tete, et il vaut mieux honorer le modele demande que
+     * lui en substituer un autre en silence.
+     */
+    const choixModele =
+      req.headers.get('x-nexora-model-choice')?.toLowerCase() === 'auto'
+        ? 'auto'
+        : 'explicite'
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'messages must be a non-empty array' }, { status: 400 })
     }
@@ -1022,8 +1041,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // En mode Auto, on ignore volontairement le modele envoye : c'est un
+    // choix de repli fait par l'extension, et le serveur en sait plus
+    // qu'elle. En choix explicite, il est respecte — `selectBestModel`
+    // ne s'en ecarte que si le modele n'est pas dans le plan, ou s'il
+    // est aveugle alors que la demande porte une image.
     const { candidates, complexity, downgraded: plannedDowngrade } =
-      getFailoverCandidates(userPlan, preferredModel as ModelId, messages)
+      getFailoverCandidates(
+        userPlan,
+        choixModele === 'auto' ? undefined : (preferredModel as ModelId),
+        messages,
+      )
 
     /*
      * Controle centralise des modeles, promis par la page entreprise.
@@ -1244,6 +1272,9 @@ export async function POST(req: NextRequest) {
       malades,
       (c) => c.provider,
       (c) => c.creditMultiplier,
+   
+      // La tete ne bouge que si l'utilisateur nous a delegue le choix.
+      choixModele === 'auto',
     )
 
     const tAvantModele = Date.now()

@@ -41,21 +41,21 @@ export default function ChatQuickStartPage() {
         <span className="text-foreground">Quick start</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">AI chat — Quick start</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">AI chat — Quick start</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         Nexora&apos;s chat lets you talk to the best AI models (DeepSeek, Gemini, Claude) straight from VS Code, without leaving your editor.
       </p>
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Requirements</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Requirements</h2>
       <ul className="space-y-2 text-sm text-muted-foreground mb-8">
         <li className="flex items-start gap-2"><span className="text-foreground/70 mt-0.5">•</span>The Nexora extension installed in VS Code</li>
         <li className="flex items-start gap-2"><span className="text-foreground/70 mt-0.5">•</span>A Nexora account, created and verified at <a href="https://nexoracoding.com" className="text-foreground/70 hover:underline">nexoracoding.com</a></li>
         <li className="flex items-start gap-2"><span className="text-foreground/70 mt-0.5">•</span>The extension connected to your account (token configured)</li>
       </ul>
 
-      <h2 className="text-xl font-bold mb-4">Usage</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Usage</h2>
 
       <Step n={1} title="Open Nexora chat">
         <p>Open the command palette with <kbd className="px-1.5 py-0.5 bg-white/[0.08] border border-border/60 rounded text-xs text-foreground font-mono">Ctrl+Shift+P</kbd> (ou <kbd className="px-1.5 py-0.5 bg-white/[0.08] border border-border/60 rounded text-xs text-foreground font-mono">Cmd+Shift+P</kbd> on Mac), then type:</p>
@@ -96,7 +96,7 @@ export default function ChatQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Keyboard shortcuts</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Keyboard shortcuts</h2>
       <div className="rounded-xl border border-border/60 overflow-hidden text-sm">
         <div className="bg-white/[0.03] px-4 py-2.5 grid grid-cols-2 text-xs uppercase tracking-widest text-muted-foreground font-semibold">
           <span>Action</span>
@@ -118,8 +118,8 @@ export default function ChatQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Automatic model selection</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Automatic model selection</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         The model you pick at the top of the chat is always the one used, as long as your plan includes it — Nexora never swaps it on its own. Automatic complexity analysis only kicks in when you haven&apos;t made an explicit choice, or when the selected model is no longer part of your plan (it then falls back to the best model available to you).
       </p>
 

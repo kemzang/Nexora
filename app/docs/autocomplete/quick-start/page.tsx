@@ -31,7 +31,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 export default function AutocompleteQuickStartPage() {
   return (
-    <article className="max-w-2xl">
+    <article className="">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-8">
         <Link href="/docs" className="hover:text-foreground transition-colors">Docs</Link>
@@ -41,8 +41,8 @@ export default function AutocompleteQuickStartPage() {
         <span className="text-foreground">Quick start</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Autocomplete — Quick start</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Autocomplete — Quick start</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         Nexora autocomplete uses DeepSeek Flash in FIM (Fill-In-the-Middle) mode to suggest contextual code in real time. It runs automatically as you type, and is available from the <strong className="text-sky-400">Starter</strong> plan up.
       </p>
 
@@ -52,7 +52,7 @@ export default function AutocompleteQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Turning it on</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Turning it on</h2>
 
       <Step n={1} title="Check you are on Starter or above">
         <p>
@@ -101,7 +101,7 @@ export default function AutocompleteQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">How it works</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">How it works</h2>
 
       <div className="space-y-4 mb-8">
         <div className="p-4 rounded-xl bg-white/[0.03] border border-border/50">
@@ -130,8 +130,8 @@ export default function AutocompleteQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Turning it off temporarily</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Turning it off temporarily</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         Click the Nexora button in the VS Code status bar (bottom right) to toggle autocomplete on and off without touching the settings.
       </p>
 

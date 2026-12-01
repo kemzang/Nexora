@@ -23,7 +23,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 export default function AgentQuickStartPage() {
   return (
-    <article className="max-w-2xl">
+    <article className="">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-8">
         <Link href="/docs" className="hover:text-foreground transition-colors">Docs</Link>
@@ -33,14 +33,14 @@ export default function AgentQuickStartPage() {
         <span className="text-foreground">Quick start</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Agent mode — Quick start</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Agent mode — Quick start</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         Agent mode lets the AI work through a task on its own: reading your files, creating or editing several of them, running commands, and asking for your approval before anything sensitive.
       </p>
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Turning it on</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Turning it on</h2>
 
       <Step n={1} title="Select Agent mode">
         <p>
@@ -86,8 +86,8 @@ export default function AgentQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Choosing the model</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Choosing the model</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         The model you pick at the top of the chat applies to Agent mode too — see the <Link href="/docs/chat/quick-start" className="text-foreground/70 hover:underline">chat quick start</Link> for what each plan includes.
       </p>
 

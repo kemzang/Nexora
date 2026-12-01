@@ -26,7 +26,7 @@ function FileTree({ items }: { items: string[] }) {
 
 export default function CodebaseDocumentationAwarenessPage() {
   return (
-    <article className="max-w-2xl">
+    <article className="">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-8">
         <Link href="/docs" className="hover:text-foreground transition-colors">Docs</Link>
@@ -36,8 +36,8 @@ export default function CodebaseDocumentationAwarenessPage() {
         <span className="text-foreground">Project documentation</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Guide: Project documentation</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Guide: Project documentation</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         Nexora can draw on your project documentation — README, comments, configuration files — to give suggestions that match your architecture and your conventions.
       </p>
 
@@ -47,8 +47,8 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">How Nexora reads your project</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">How Nexora reads your project</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         When a workspace opens, Nexora indexes the documentation files it detects. That index is passed to the models as system context, so they understand your project before you even ask a question.
       </p>
 
@@ -72,9 +72,9 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Configuring documentation in VS Code</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Configuring documentation in VS Code</h2>
 
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         You can choose which files Nexora reads from the extension settings:
       </p>
 
@@ -95,8 +95,8 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Recommended project structure</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Recommended project structure</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         To get the most relevant suggestions, lay your documentation out like this:
       </p>
 
@@ -115,8 +115,8 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Using @doc in the chat</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Using @doc in the chat</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         In the chat panel you can reference a documentation file explicitly to pull it into your question:
       </p>
 
@@ -139,8 +139,8 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">A concrete example</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">A concrete example</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         With a README that states your stack and conventions, Nexora adapts its suggestions:
       </p>
 
@@ -159,8 +159,8 @@ export default function CodebaseDocumentationAwarenessPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">The .nexoraignore file</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">The .nexoraignore file</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         To keep files out of the index (secrets, large files, generated folders):
       </p>
 

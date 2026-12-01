@@ -89,14 +89,14 @@ export default function DocsIndexPage() {
 
   return (
     <article className="max-w-4xl">
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Nexora documentation</h1>
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Nexora documentation</h1>
       <p className="text-muted-foreground text-base mb-10 leading-relaxed max-w-2xl">
         Everything you need to install Nexora, connect your account and use AI chat,
         autocomplete and Agent mode — in your IDE or from the command line.
       </p>
 
       {/* Getting started */}
-      <h2 className="text-xl font-bold mb-1">Quick start</h2>
+      <h2 className="text-2xl font-bold mb-2">Quick start</h2>
       <p className="text-sm text-muted-foreground mb-5 leading-relaxed">Pick your environment to install Nexora.</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <InstallCard
@@ -140,7 +140,7 @@ export default function DocsIndexPage() {
       <div className="h-px bg-border/50 my-10" />
 
       {/* Features */}
-      <h2 className="text-xl font-bold mb-1">Features</h2>
+      <h2 className="text-2xl font-bold mb-2">Features</h2>
       <p className="text-sm text-muted-foreground mb-5 leading-relaxed">The four ways to work with the AI at the heart of Nexora.</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
         <FeatureDocCard
@@ -173,7 +173,7 @@ export default function DocsIndexPage() {
       <div className="h-px bg-border/50 my-10" />
 
       {/* Guides */}
-      <h2 className="text-xl font-bold mb-1">Guides</h2>
+      <h2 className="text-2xl font-bold mb-2">Guides</h2>
       <p className="text-sm text-muted-foreground mb-5 leading-relaxed">Go further with configuring Nexora.</p>
       <Link
         href="/docs/guides/codebase-documentation-awareness"
@@ -206,7 +206,7 @@ export default function DocsIndexPage() {
       <div className="h-px bg-border/50 my-10" />
 
       {/* Models */}
-      <h2 className="text-xl font-bold mb-1">Available AI models</h2>
+      <h2 className="text-2xl font-bold mb-2">Available AI models</h2>
       <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
         Nexora routes each request to the model that best fits the task&apos;s complexity and your plan.
         See <Link href="/pricing" className="text-foreground/70 hover:underline">which models each plan includes</Link>.
@@ -237,7 +237,7 @@ export default function DocsIndexPage() {
       <div className="h-px bg-border/50 my-10" />
 
       {/* Resources */}
-      <h2 className="text-xl font-bold mb-4">Resources</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Resources</h2>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Link href="/pricing" className="flex items-center gap-3 p-4 rounded-xl bg-white/[0.03] border border-border/50 hover:bg-white/[0.045] hover:border-border transition-colors">
           <CreditCard className="w-4 h-4 text-foreground/70 shrink-0" />

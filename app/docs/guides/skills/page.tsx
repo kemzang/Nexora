@@ -29,7 +29,7 @@ function FileTree({ items }: { items: string[] }) {
 
 export default function SkillsPage() {
   return (
-    <article className="max-w-2xl">
+    <article className="">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-8">
         <Link href="/docs" className="hover:text-foreground transition-colors">
           Docs
@@ -40,8 +40,8 @@ export default function SkillsPage() {
         <span className="text-foreground">Skills</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Guide: Skills</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Guide: Skills</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         A skill is a set of instructions Nexora keeps on the shelf and picks up
         only when the task calls for it — a review checklist, your API
         conventions, the steps of a release. Unlike a rule, it does not travel
@@ -55,14 +55,14 @@ export default function SkillsPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Why not just use a rule?</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Why not just use a rule?</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         A rule is added to <em>every</em> request. Ten rules of fifty lines are
         five hundred lines attached to “fix this typo” as much as to a
         refactor — paid for in credits each time, and competing for the
         model&apos;s attention with your actual question.
       </p>
-      <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
+      <p className="text-base text-muted-foreground mb-9 leading-[1.75]">
         A skill costs one line — its name and description — until the model
         decides it is relevant and opens it. Use a rule for something that is
         always true (“this project uses tabs”), a skill for something that
@@ -109,8 +109,8 @@ export default function SkillsPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Where to put them</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Where to put them</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         One folder per skill, each holding a <code>SKILL.md</code>. Nexora reads
         them from your project and from your home folder.
       </p>
@@ -137,8 +137,8 @@ export default function SkillsPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Writing one</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Writing one</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         The front matter needs two fields. The <code>description</code> is the
         only part the model sees before deciding to open the skill, so say{' '}
         <em>when</em> to use it, not just what it contains.
@@ -161,7 +161,7 @@ description: Use when reviewing code that touches authentication,
 See checklist.md for the full list.`}
       />
 
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         Other files sitting next to <code>SKILL.md</code> are listed for the
         model, which can read them if it needs the detail. Keep{' '}
         <code>SKILL.md</code> short and move the long material beside it.
@@ -169,8 +169,8 @@ See checklist.md for the full list.`}
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Checking it works</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Checking it works</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         Ask something a skill covers. In agent mode, you will see a{' '}
         <code>Read Skill</code> step before the answer. If it never appears,
         the description is probably too vague about <em>when</em> the skill

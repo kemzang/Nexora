@@ -23,7 +23,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 export default function EditQuickStartPage() {
   return (
-    <article className="max-w-2xl">
+    <article className="">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-8">
         <Link href="/docs" className="hover:text-foreground transition-colors">Docs</Link>
@@ -33,14 +33,14 @@ export default function EditQuickStartPage() {
         <span className="text-foreground">Quick start</span>
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight mb-3">Inline edit — Quick start</h1>
-      <p className="text-muted-foreground text-base mb-8 leading-relaxed">
+      <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Inline edit — Quick start</h1>
+      <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
         Inline edit rewrites a code selection right inside your file, without opening the chat panel — handy for a rename, a fix or a small local rewrite.
       </p>
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Usage</h2>
+      <h2 className="text-2xl font-bold mb-5 mt-2">Usage</h2>
 
       <Step n={1} title="Select the code to change">
         <p>
@@ -80,8 +80,8 @@ export default function EditQuickStartPage() {
 
       <div className="h-px bg-border/50 my-10" />
 
-      <h2 className="text-xl font-bold mb-4">Inline edit or Agent mode?</h2>
-      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+      <h2 className="text-2xl font-bold mb-5 mt-2">Inline edit or Agent mode?</h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         Inline edit stays within one file and one exchange — ideal for a quick, targeted change. For a task that spans several files, runs commands, or needs to explore the project, use <Link href="/docs/agent/quick-start" className="text-foreground/70 hover:underline">Agent mode</Link> instead.
       </p>
 

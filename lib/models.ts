@@ -291,7 +291,6 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '500K credits/month',
       '200 requests/day',
-      'DeepSeek, Gemini Flash & Claude Haiku 5.5',
       'AI chat + autocomplete',
       'Basic Agent mode',
     ],
@@ -316,7 +315,6 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '4M credits/month',
       '500 requests/day',
-      'DeepSeek, Gemini Flash & Claude Haiku 5.5',
       'Advanced autocomplete',
       'Full Agent mode',
     ],
@@ -347,7 +345,6 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '15M credits/month',
       '2,000 requests/day',
-      '+ Claude Opus 5.5',
       'Full codebase indexing',
       'Priority support',
     ],
@@ -378,7 +375,6 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '40M credits/month',
       '5,000 requests/day',
-      'All models, including Claude Opus 5.5',
       'Team mode + direct API access',
       'Dedicated support',
     ],
@@ -431,7 +427,7 @@ export const PLANS: Record<PlanId, Plan> = {
     ],
     features: [
       '40M credits per seat, pooled',
-      'All models, unlimited requests',
+      'Unlimited requests',
       // Les quatre lignes suivantes decrivent ce qui existe reellement
       // depuis le 30 novembre 2026. Avant, ce plan ne se distinguait de
       // Business que par le pot commun — et annoncait un SSO SAML qui

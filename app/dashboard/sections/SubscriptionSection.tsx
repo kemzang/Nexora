@@ -11,7 +11,7 @@ import {
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
-import { PLANS } from '@/lib/models'
+import { MODELS, PLANS, type PlanId } from '@/lib/models'
 import Link from 'next/link'
 import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
@@ -99,12 +99,24 @@ const PLAN_STYLES: Record<
   },
 }
 
+/**
+ * Les modeles d'un plan, en toutes lettres.
+ *
+ * Produits a partir du tableau `models`, jamais recopies dans `features` :
+ * la prose avait deja derive — le plan gratuit donnait trois modeles et
+ * n'en annoncait que deux. Une seule source, pas de divergence possible.
+ */
+function modelesDuPlan(slug: PlanId): string {
+  return PLANS[slug].models.map((m) => MODELS[m].name).join(', ')
+}
+
 const UPGRADE_PLANS = (['starter', 'pro', 'business', 'enterprise'] as const).map(
   (slug) => ({
     slug,
     name: PLANS[slug].name,
     price: PLANS[slug].priceLabel,
     features: PLANS[slug].features,
+    models: modelesDuPlan(slug),
     ...PLAN_STYLES[slug],
   }),
 )
@@ -529,6 +541,11 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                       <span className="text-2xl font-bold">{plan.price}</span>
                       <span className="text-sm text-muted-foreground">/month</span>
                     </div>
+                    {plan.models ? (
+                      <p className="text-[11px] text-muted-foreground/70 leading-relaxed mb-4">
+                        {plan.models}
+                      </p>
+                    ) : null}
                     <ul className="space-y-2 mb-5">
                       {plan.features.map(f => (
                         <li key={f} className="flex items-start gap-2 text-xs text-muted-foreground">

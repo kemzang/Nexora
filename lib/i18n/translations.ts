@@ -54,7 +54,6 @@ export type Translations = {
     period: string
     models: Record<string, string>
   }
-  cta: { title: string; subtitle: string; button: string }
   footer: {
     desc: string
     cols: { title: string; links: { label: string; href: string }[] }[]
@@ -215,13 +214,8 @@ const fr: Translations = {
       starter: ['4M crédits/mois', '500 requêtes/jour', '+ Claude Sonnet 5.5 & Gemini 3.1 Pro', 'Autocomplétion illimitée'],
       pro: ['15M crédits/mois', '2 000 requêtes/jour', '+ Claude Opus 5.5', 'Mode Agent', 'Support prioritaire'],
       business: ['40M crédits/mois', '5 000 requêtes/jour', 'Tous les modèles, sans limite', 'Mode équipe', 'Support prioritaire'],
-      enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', 'Tous les modèles', 'SSO + Support 24/7', '10 sièges minimum'],
+      enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', 'Tous les modèles', "Journal d'audit + plafonds par siège", 'Clés fournisseur de votre équipe', 'Support 24/7 + SLA contractuel', '10 sièges minimum'],
     },
-  },
-  cta: {
-    title: 'Prêt à transformer votre code ?',
-    subtitle: 'Installez Nexora, connectez-vous, codez. Aucune clé d\'API, aucune carte bancaire.',
-    button: 'Commencer gratuitement',
   },
   footer: {
     desc: "L'assistant IA pour VS Code, JetBrains et votre terminal. Les modèles sont inclus.",
@@ -400,13 +394,8 @@ const en: Translations = {
       starter: ['4M credits/mo', '500 requests/day', '+ Claude Sonnet 5.5 & Gemini 3.1 Pro', 'Unlimited autocomplete'],
       pro: ['15M credits/mo', '2,000 requests/day', '+ Claude Haiku & Sonnet', 'Agent Mode', 'Priority support'],
       business: ['40M credits/mo', '5,000 requests/day', '+ Claude Opus', 'Team mode', 'Priority support'],
-      enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'All models', 'SSO + 24/7 support', '10 seats minimum'],
+      enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'All models', 'Audit log + per-seat spend limits', 'Bring your own provider keys', '24/7 support + contractual SLA', '10 seats minimum'],
     },
-  },
-  cta: {
-    title: 'Ready to transform your code?',
-    subtitle: 'Install Nexora, sign in, start coding. No API key, no credit card.',
-    button: 'Start for free',
   },
   footer: {
     desc: 'The AI assistant for VS Code, JetBrains and your terminal. Models included.',
@@ -585,13 +574,8 @@ const es: Translations = {
       starter: ['4M créditos/mes', '500 solicitudes/día', '+ Claude Sonnet 5.5 y Gemini 3.1 Pro', 'Autocompletado ilimitado'],
       pro: ['15M créditos/mes', '2.000 solicitudes/día', '+ Claude Haiku & Sonnet', 'Modo Agente', 'Soporte prioritario'],
       business: ['40M créditos/mes', '5.000 solicitudes/día', '+ Claude Opus', 'Modo equipo', 'Soporte prioritario'],
-      enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Todos los modelos', 'SSO + Soporte 24/7', 'Mínimo 10 asientos'],
+      enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Todos los modelos', 'Registro de auditoría + límites por asiento', 'Tus propias claves de proveedor', 'Soporte 24/7 + SLA contractual', 'Mínimo 10 asientos'],
     },
-  },
-  cta: {
-    title: '¿Listo para transformar tu código?',
-    subtitle: 'Instala Nexora, inicia sesión y programa. Sin clave de API, sin tarjeta.',
-    button: 'Comenzar gratis',
   },
   footer: {
     desc: 'El asistente de IA para VS Code, JetBrains y tu terminal. Modelos incluidos.',
@@ -770,13 +754,8 @@ const pt: Translations = {
       starter: ['4M créditos/mês', '500 requisições/dia', '+ Claude Sonnet 5.5 e Gemini 3.1 Pro', 'Autocompletar ilimitado'],
       pro: ['15M créditos/mês', '2.000 requisições/dia', '+ Claude Haiku & Sonnet', 'Modo Agente', 'Suporte prioritário'],
       business: ['40M créditos/mês', '5.000 requisições/dia', '+ Claude Opus', 'Modo equipe', 'Suporte prioritário'],
-      enterprise: ['40M créditos por assento, compartilhados', 'Requisições ilimitadas', 'Todos os modelos', 'SSO + Suporte 24/7', 'Mínimo 10 assentos'],
+      enterprise: ['40M créditos por assento, compartilhados', 'Requisições ilimitadas', 'Todos os modelos', 'Registo de auditoria + limites por assento', 'As suas próprias chaves de fornecedor', 'Suporte 24/7 + SLA contratual', 'Mínimo 10 assentos'],
     },
-  },
-  cta: {
-    title: 'Pronto para transformar o seu código?',
-    subtitle: 'Instale o Nexora, inicie sessão e programe. Sem chave de API, sem cartão.',
-    button: 'Começar gratuitamente',
   },
   footer: {
     desc: 'O assistente de IA para VS Code, JetBrains e o seu terminal. Modelos incluídos.',

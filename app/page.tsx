@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { PlatformsSection } from '@/components/platforms-section'
 import { useTranslation } from '@/lib/i18n/context'
 import { GradientText } from '@/components/ui/gradient-text'
-import { GlassCard } from '@/components/ui/glass-card'
 import { Badge } from '@/components/ui/badge'
 import { SectionLayout } from '@/components/patterns/section-layout'
 import { FeatureCard } from '@/components/patterns/feature-card'
@@ -15,7 +14,7 @@ import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
 import { MODELS, PLANS } from '@/lib/models'
 import {
-  Sparkles, Zap, Code, TrendingUp, CheckCircle, ArrowRight,
+  Sparkles, Zap, Code, TrendingUp, CheckCircle,
   Rocket, Shield, Globe, Terminal, Cpu, Brain, Star, ChevronDown, Check, Minus,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -348,38 +347,6 @@ export default function HomePage() {
             </motion.div>
           ))}
         </div>
-      </SectionLayout>
-
-      <SectionLayout background="default">
-        <motion.div
-          initial={{ opacity: 1, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="max-w-3xl mx-auto"
-        >
-          <GlassCard variant="default" className="border-animated overflow-hidden">
-            <div className="h-px bg-gradient-to-r from-transparent via-foreground/30 to-transparent" />
-            <div className="py-16 px-8 sm:px-16 text-center">
-              <div className="flex justify-center mb-6">
-                <div className="relative w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-2xl">
-                  <Rocket className="w-7 h-7 text-primary-foreground relative z-10" />
-                </div>
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-balance">
-                {t.cta.title}
-              </h2>
-              <p className="text-muted-foreground text-xl mb-10 max-w-xl mx-auto">{t.cta.subtitle}</p>
-              <Link href="/auth/register">
-                <Button size="lg" variant="outline" className="px-10 h-12 text-base group">
-                  {t.cta.button}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-            <div className="h-px bg-gradient-to-r from-transparent via-foreground/20 to-transparent" />
-          </GlassCard>
-        </motion.div>
       </SectionLayout>
 
       <SiteFooter />

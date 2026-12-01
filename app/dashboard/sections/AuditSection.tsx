@@ -5,6 +5,7 @@ import { ScrollText, Loader2, RefreshCw, Download } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Button } from '@/components/ui/button'
+import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
 /**
  * Journal d'audit de l'equipe.
@@ -64,6 +65,8 @@ export function AuditSection() {
   const [entrees, setEntrees] = useState<Entree[]>([])
   const [loading, setLoading] = useState(true)
   const [refus, setRefus] = useState<string | null>(null)
+  // Le journal est celui d'une equipe donnee, pas du compte.
+  const [equipe] = useEquipeChoisie()
 
   const charger = useCallback(async () => {
     setLoading(true)
@@ -75,7 +78,7 @@ export function AuditSection() {
         setRefus('Your session has expired — sign in again.')
         return
       }
-      const res = await fetch('/api/organizations/audit?limit=100', {
+      const res = await fetch(avecEquipe('/api/organizations/audit?limit=100', equipe), {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (!res.ok) {
@@ -96,7 +99,7 @@ export function AuditSection() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [equipe])
 
   /**
    * Telechargement du journal.
@@ -108,7 +111,7 @@ export function AuditSection() {
     const { data: { session } } = await supabase.auth.getSession()
     const t = session?.access_token
     if (!t) return
-    const res = await fetch('/api/organizations/audit?format=csv', {
+    const res = await fetch(avecEquipe('/api/organizations/audit?format=csv', equipe), {
       headers: { Authorization: `Bearer ${t}` },
     })
     if (!res.ok) { setRefus('Could not export the log.'); return }
@@ -119,7 +122,7 @@ export function AuditSection() {
     a.download = `nexora-audit-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(url)
-  }, [])
+  }, [equipe])
 
   useEffect(() => {
     void charger()

@@ -1,6 +1,6 @@
 # À faire
 
-Tenue au 30 novembre 2026. Ce qui est fait n'y figure pas : le dépôt en porte
+Tenue au 1er décembre 2026. Ce qui est fait n'y figure pas : le dépôt en porte
 la trace.
 
 **Principe retenu par Bryan** : on construit une fonctionnalité intéressante
@@ -64,16 +64,7 @@ la question qui suit immédiatement le SSO chez un acheteur entreprise.
 
 ---
 
-## 5. Sélecteur d'équipe sur les autres écrans
-
-Un compte peut appartenir à plusieurs équipes, et la clef API désigne celle à
-facturer. Mais le sélecteur n'existe que dans la section Équipe : les écrans
-Facturation et Usage montrent encore l'équipe par défaut, c'est-à-dire la plus
-ancienne.
-
----
-
-## 6. Paliers à 100 et 200 $
+## 5. Paliers à 100 et 200 $
 
 Cursor vend Super à 100 $ et Ultra à 200 $. À ajouter quand le signal sera là :
 un utilisateur Pro qui atteint son plafond plusieurs mois de suite. La limite
@@ -81,7 +72,7 @@ journalière et le suivi d'usage permettent de le voir venir.
 
 ---
 
-## 7. Autres modèles OpenRouter
+## 6. Autres modèles OpenRouter
 
 Trois en place — GLM 5.3 Flash, Qwen 3.7 Flash, GPT-OSS 120B — sur Pro,
 Business et Enterprise. Le catalogue en compte 476 ; chaque ajout tient en
@@ -101,8 +92,9 @@ choisirait.
 - **Multiplicateur Gemini Flash.** Il bascule seul de ×4 à ×8 le
   1er janvier 2027, prix et multiplicateur ensemble. Vérifier début janvier
   que la bascule a bien eu lieu.
-- **Vercel Pro.** Hobby interdit l'usage commercial et plafonne les fonctions
-  à 60 s, alors que la route de chat déclare `maxDuration = 300`.
+- **Vercel Pro.** Hobby plafonne les fonctions à 300 s, donc `maxDuration = 300`
+  passe : ce n'était pas le motif. Le vrai est que Hobby interdit l'usage
+  commercial.
 - **Sauvegardes Supabase.** Aucune sur le plan gratuit. À prendre avant de
   prospecter, pas après : le risque croît avec le nombre de clients.
 - **Solde OpenRouter.** Sans crédits, les trois modèles ne répondent pas — le

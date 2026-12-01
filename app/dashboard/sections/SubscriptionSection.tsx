@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { PLANS } from '@/lib/models'
 import Link from 'next/link'
+import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
 interface SubscriptionData {
   planName: string
@@ -114,6 +115,9 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
   const { user, token } = useAuth()
   const [sub, setSub] = useState<SubscriptionData | null>(null)
   const [loading, setLoading] = useState(true)
+  // L'equipe que l'utilisateur regarde, choisie dans la section Equipe.
+  // Vide = son equipe par defaut.
+  const [equipe] = useEquipeChoisie()
   const { showToast } = useToast()
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -124,7 +128,8 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
 
   useEffect(() => {
     if (user?.id) fetchSubscription(user.id)
-  }, [user?.id])
+    // Voir OverviewSection : le choix d'equipe doit declencher un rechargement.
+  }, [user?.id, equipe])
 
   useEffect(() => {
     ;(async () => {
@@ -164,7 +169,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
         data: { session },
       } = await supabase.auth.getSession()
       if (!session) return null
-      const res = await fetch('/api/organizations/me', {
+      const res = await fetch(avecEquipe('/api/organizations/me', equipe), {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
       if (!res.ok) return null

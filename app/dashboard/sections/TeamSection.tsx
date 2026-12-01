@@ -13,6 +13,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Button } from '@/components/ui/button'
+import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
 /**
  * Gestion de l'equipe : membres, invitations, consommation du pot commun.
@@ -58,9 +59,13 @@ export function TeamSection() {
   /**
    * Un compte peut appartenir a plusieurs equipes. `equipeVue` dit laquelle
    * on regarde ; vide = celle par defaut, c'est-a-dire la plus ancienne.
+   *
+   * Le choix est partage avec l'Apercu et l'Abonnement : ces trois ecrans
+   * parlent de la meme equipe, sinon on lit les credits de l'une en croyant
+   * voir ceux de l'autre.
    */
   const [equipes, setEquipes] = useState<{ orgId: string; name: string }[]>([])
-  const [equipeVue, setEquipeVue] = useState('')
+  const [equipeVue, setEquipeVue] = useEquipeChoisie()
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [loading, setLoading] = useState(true)
@@ -81,12 +86,9 @@ export function TeamSection() {
     try {
       const t = await token()
       if (!t) return
-      const res = await fetch(
-        equipeVue
-          ? `/api/organizations/me?orgId=${encodeURIComponent(equipeVue)}`
-          : '/api/organizations/me',
-        { headers: { Authorization: `Bearer ${t}` } },
-      )
+      const res = await fetch(avecEquipe('/api/organizations/me', equipeVue), {
+        headers: { Authorization: `Bearer ${t}` },
+      })
       const body = await res.json()
       setOrg(body.organization)
       setEquipes(body.teams ?? [])
@@ -95,18 +97,25 @@ export function TeamSection() {
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, equipeVue])
 
   useEffect(() => {
     void load()
   }, [load])
 
+  /**
+   * Appel a l'API d'equipe.
+   *
+   * L'equipe regardee est ajoutee ICI et nulle part ailleurs : sinon un
+   * appel ecrit qui l'oublie agirait sur l'equipe par defaut alors que
+   * l'ecran en montre une autre — on inviterait dans la mauvaise.
+   */
   async function call(
     path: string,
     init: RequestInit,
   ): Promise<{ ok: boolean; body: Record<string, unknown> }> {
     const t = await token()
-    const res = await fetch(path, {
+    const res = await fetch(avecEquipe(path, equipeVue), {
       ...init,
       headers: {
         'Content-Type': 'application/json',
@@ -437,6 +446,9 @@ export function TeamSection() {
  * sinon il croit a une panne. L'API refuse de toute facon les autres.
  */
 function ModelesAutorises({ manager }: { manager: boolean }) {
+  // Meme equipe que celle choisie plus haut : la politique de modeles et
+  // les clefs appartiennent a une equipe precise, pas au compte.
+  const [equipe] = useEquipeChoisie()
   const [dispo, setDispo] = useState<{ id: string; name: string; provider: string }[]>([])
   const [choisis, setChoisis] = useState<string[] | null>(null)
   const [chargement, setChargement] = useState(true)
@@ -447,7 +459,7 @@ function ModelesAutorises({ manager }: { manager: boolean }) {
     const { data: { session } } = await supabase.auth.getSession()
     const t = session?.access_token
     if (!t) return
-    const res = await fetch('/api/organizations/models', {
+    const res = await fetch(avecEquipe('/api/organizations/models', equipe), {
       headers: { Authorization: `Bearer ${t}` },
     })
     if (res.ok) {
@@ -456,7 +468,7 @@ function ModelesAutorises({ manager }: { manager: boolean }) {
       setChoisis(c.allowed ?? null)
     }
     setChargement(false)
-  }, [])
+  }, [equipe])
 
   useEffect(() => { void charger() }, [charger])
 
@@ -467,7 +479,7 @@ function ModelesAutorises({ manager }: { manager: boolean }) {
       const { data: { session } } = await supabase.auth.getSession()
       const t = session?.access_token
       if (!t) return
-      const res = await fetch('/api/organizations/models', {
+      const res = await fetch(avecEquipe('/api/organizations/models', equipe), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
         body: JSON.stringify({ allowed }),
@@ -559,6 +571,9 @@ function ModelesAutorises({ manager }: { manager: boolean }) {
  * les quatre derniers caracteres.
  */
 function ClefsFournisseur() {
+  // Meme equipe que celle choisie plus haut : la politique de modeles et
+  // les clefs appartiennent a une equipe precise, pas au compte.
+  const [equipe] = useEquipeChoisie()
   const [fournisseurs, setFournisseurs] = useState<string[]>([])
   const [clefs, setClefs] = useState<
     { id: string; provider: string; label: string | null; last4: string }[]
@@ -573,7 +588,7 @@ function ClefsFournisseur() {
     const { data: { session } } = await supabase.auth.getSession()
     const t = session?.access_token
     if (!t) return
-    const res = await fetch('/api/organizations/provider-keys', {
+    const res = await fetch(avecEquipe('/api/organizations/provider-keys', equipe), {
       headers: { Authorization: `Bearer ${t}` },
     })
     if (!res.ok) return
@@ -581,7 +596,7 @@ function ClefsFournisseur() {
     setFournisseurs(c.providers ?? [])
     setClefs(c.keys ?? [])
     if (!choisi && c.providers?.length) setChoisi(c.providers[0])
-  }, [choisi])
+  }, [choisi, equipe])
 
   useEffect(() => { void charger() }, [charger])
 
@@ -592,10 +607,12 @@ function ClefsFournisseur() {
       const { data: { session } } = await supabase.auth.getSession()
       const t = session?.access_token
       if (!t) return
-      const url =
+      const url = avecEquipe(
         method === 'DELETE'
           ? `/api/organizations/provider-keys?provider=${encodeURIComponent(provider ?? '')}`
-          : '/api/organizations/provider-keys'
+          : '/api/organizations/provider-keys',
+        equipe,
+      )
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },

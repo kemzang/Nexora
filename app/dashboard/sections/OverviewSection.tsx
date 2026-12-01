@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { PLANS } from '@/lib/models'
 import Link from 'next/link'
+import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
 interface OverviewSectionProps {
   user: { firstName?: string; lastName?: string }
@@ -54,10 +55,16 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
     renewalDate: null,
   })
   const [loading, setLoading] = useState(true)
+  // L'equipe que l'utilisateur regarde, choisie dans la section Equipe.
+  // Vide = son equipe par defaut.
+  const [equipe] = useEquipeChoisie()
 
   useEffect(() => {
     if (authUser?.id) fetchStats(authUser.id)
-  }, [authUser?.id])
+    // `equipe` en dependance : changer d'equipe dans la section Equipe doit
+    // recharger ce qu'on lit ici, sinon l'ecran garde les credits de la
+    // precedente.
+  }, [authUser?.id, equipe])
 
   /** Pot commun de l'equipe, via la route serveur. Null si pas d'equipe. */
   async function fetchOrganization(): Promise<{
@@ -70,7 +77,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
         data: { session },
       } = await supabase.auth.getSession()
       if (!session) return null
-      const res = await fetch('/api/organizations/me', {
+      const res = await fetch(avecEquipe('/api/organizations/me', equipe), {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
       if (!res.ok) return null

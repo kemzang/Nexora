@@ -6,6 +6,7 @@ import {
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
 import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
+import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/lib/sante-fournisseurs'
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
@@ -1209,8 +1210,29 @@ export async function POST(req: NextRequest) {
     // notre. Decide ensuite si l'appel entame le pot commun.
     let clefDuClient = false
 
+    /*
+     * On n'essaie pas un fournisseur qui vient d'echouer trois fois.
+     *
+     * Le repli est reactif : il attend l'echec pour passer au suivant. Avec
+     * trois tentatives, une panne chez un fournisseur faisait attendre trois
+     * allers-retours — et bien plus quand l'echec part en expiration.
+     *
+     * Place APRES l'ajustement au solde, exactement pour ne rien changer au
+     * cout : `ecarterMalades` refuse de degager la tete si le remplacant
+     * coute plus cher, et ne retire jamais personne de la liste.
+     */
+    const malades = await fournisseursMalades(
+      candidatsPermis.map((c) => c.provider),
+    )
+    const ordreTentatives = ecarterMalades(
+      candidatsPermis,
+      malades,
+      (c) => c.provider,
+      (c) => c.creditMultiplier,
+    )
+
     const tAvantModele = Date.now()
-    for (const candidate of candidatsPermis.slice(0, MAX_ATTEMPTS)) {
+    for (const candidate of ordreTentatives.slice(0, MAX_ATTEMPTS)) {
       const candidateRoute = API_ROUTES[candidate.id]
       if (!candidateRoute) continue
 
@@ -1238,6 +1260,10 @@ export async function POST(req: NextRequest) {
       const resp = await sendUpstream(candidate, candidateRoute, apiKey, msgs)
 
       if (resp.ok) {
+        // Remet le compteur a zero : trois echecs isoles sur une journee ne
+        // sont pas une panne, et sans cela ils finiraient par ouvrir le
+        // disjoncteur sur un fournisseur qui repond.
+        void noterSucces(candidate.provider)
         clefDuClient = clefEquipe !== null
         selectedModel = candidate
         route = candidateRoute
@@ -1253,6 +1279,12 @@ export async function POST(req: NextRequest) {
       // Erreur imputable a la requete (400, 401, 403...) : reessayer ailleurs
       // donnerait le meme resultat.
       if (!worthRetrying(resp.status, errorText)) break
+
+      // Seuls les echecs imputables au FOURNISSEUR comptent pour le
+      // disjoncteur — c'est ce que `worthRetrying` vient d'etablir. Une
+      // requete malformee echouerait partout, et la compter ici ferait
+      // passer un fournisseur sain pour malade.
+      void noterEchec(candidate.provider)
     }
 
     if (!selectedModel || !route || !upstreamResp) {

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Key, Plus, Copy, Trash2, CheckCircle2, Loader2,
-  AlertTriangle, Clock, Shield
+  AlertTriangle, Clock, Shield, Terminal
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
@@ -253,7 +253,7 @@ export default function ApiKeysSection() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">API keys</h1>
-          <p className="text-muted-foreground text-sm mt-1">Manage your access keys for the VS Code extension</p>
+          <p className="text-muted-foreground text-sm mt-1">Manage your access keys for the extension and for any OpenAI-compatible tool</p>
         </div>
         <Button
           onClick={() => { setShowCreate(true); setNewKeyName('') }}
@@ -270,6 +270,51 @@ export default function ApiKeysSection() {
           <p className="text-xs text-amber-300/90 leading-relaxed">
             Your API keys give full access to your Nexora credits. Never share them, and revoke any compromised key immediately.
           </p>
+        </CardContent>
+      </Card>
+
+      {/* Compatible OpenAI */}
+      {/*
+        Pourquoi ce bloc : la clef marche deja dans n'importe quel outil
+        compatible OpenAI — `verifyToken` accepte `nxr_` sur toutes les
+        routes du proxy, et aucune ne filtre le client. Personne ne le
+        savait, parce que l'adresse de base n'etait ecrite nulle part. On la
+        donne donc ici, a cote de la clef qui s'en sert.
+      */}
+      <Card className="glass border-border">
+        <CardContent className="p-4">
+          <div className="flex items-start gap-3">
+            <Terminal className="w-4 h-4 text-foreground/60 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold mb-1">Works outside the editor</p>
+              <p className="text-xs text-muted-foreground leading-relaxed mb-3">
+                Your key is OpenAI-compatible. Point any tool that speaks the
+                OpenAI API at the base URL below and it will use your Nexora
+                credits — same models, same limits, same usage tracking.
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="text-xs font-mono bg-white/[0.04] border border-white/[0.06] rounded px-2 py-1 truncate">
+                  https://nexoracoding.com/api/proxy/model-proxy/v1
+                </code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(
+                      'https://nexoracoding.com/api/proxy/model-proxy/v1',
+                    )
+                    showToast('Base URL copied', 'success')
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground/60 mt-2">
+                Run <code className="font-mono">GET /models</code> with your key to list
+                the models your plan allows.
+              </p>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

@@ -81,7 +81,7 @@ export const GEMINI_FLASH_DOUBLEMENT = Date.parse('2027-01-01T00:00:00Z')
 export const MODELS: Record<ModelId, AIModel> = {
   'deepseek-chat': {
     id: 'deepseek-chat',
-    name: 'DeepSeek V3',
+    name: 'DeepSeek Flash',
     provider: 'DeepSeek',
     apiIdentifier: 'deepseek-flash',
     apiBaseUrl: 'https://api.deepseek.com/v1/chat/completions',
@@ -101,7 +101,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'gemini-flash': {
     id: 'gemini-flash',
-    name: 'Gemini 2.5 Flash',
+    name: 'Gemini 3.8 Flash',
     provider: 'Google',
     // gemini-2.0-flash a été arrêté par Google le 1er juin 2026 (404 sur
     // generateContent) - gemini-3.8-flash est le modèle Flash stable actuel.
@@ -130,7 +130,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'gemini-pro': {
     id: 'gemini-pro',
-    name: 'Gemini 2.5 Pro',
+    name: 'Gemini 3.1 Pro',
     provider: 'Google',
     // gemini-2.0-pro puis gemini-2.5-pro (fix précédent) n'existent plus -
     // Google renvoie désormais lui-même dans son erreur 404 le nom du
@@ -150,7 +150,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'claude-haiku': {
     id: 'claude-haiku',
-    name: 'Claude Haiku 3.5',
+    name: 'Claude Haiku 5.5',
     provider: 'Anthropic',
     apiIdentifier: 'claude-haiku-5-5',
     apiBaseUrl: 'https://api.anthropic.com/v1/messages',
@@ -164,7 +164,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'claude-sonnet': {
     id: 'claude-sonnet',
-    name: 'Claude Sonnet 4.5',
+    name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
     apiIdentifier: 'claude-sonnet-5-5',
     apiBaseUrl: 'https://api.anthropic.com/v1/messages',
@@ -178,7 +178,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'glm-flash': {
     id: 'glm-flash',
-    name: 'GLM-4 Flash',
+    name: 'GLM 5.3 Flash',
     provider: 'OpenRouter',
     // Servi par OpenRouter, pas en direct : c'est une seule integration pour
     // des centaines de modeles, la ou chaque fournisseur direct en apporte un.
@@ -207,7 +207,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'qwen-flash': {
     id: 'qwen-flash',
-    name: 'Qwen3 Coder',
+    name: 'Qwen 3.7 Flash',
     provider: 'OpenRouter',
     apiIdentifier: 'qwen/qwen3.7-flash',
     apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
@@ -250,7 +250,7 @@ export const MODELS: Record<ModelId, AIModel> = {
   },
   'claude-opus': {
     id: 'claude-opus',
-    name: 'Claude Opus 4.5',
+    name: 'Claude Opus 5.5',
     provider: 'Anthropic',
     apiIdentifier: 'claude-opus-5-5',
     apiBaseUrl: 'https://api.anthropic.com/v1/messages',

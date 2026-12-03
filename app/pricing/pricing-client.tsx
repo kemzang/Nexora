@@ -1,4 +1,5 @@
 'use client'
+'use client'
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -10,20 +11,13 @@ import { PageHeader } from '@/components/patterns/page-header'
 import { PricingSection, type PricingPlanView } from '@/components/patterns/pricing-section'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
-import { PLANS, MODELS, type PlanId } from '@/lib/models'
+import { PLANS, type PlanId } from '@/lib/models'
+import { useTranslation } from '@/lib/i18n/context'
 
 const PLAN_ORDER: PlanId[] = ['free', 'starter', 'pro', 'business', 'enterprise']
 
 /** Offres de la vue Individuelle : Enterprise a son propre onglet. */
 const INDIVIDUAL: PlanId[] = ['free', 'starter', 'pro', 'business']
-
-const CTA_TEXT: Record<PlanId, string> = {
-  free: 'Get started free',
-  starter: 'Choose Starter',
-  pro: 'Choose Pro',
-  business: 'Choose Business',
-  enterprise: 'Contact the team',
-}
 
 function formatCredits(n: number): string {
   if (n >= 1_000_000) return `${n / 1_000_000}M`
@@ -31,52 +25,13 @@ function formatCredits(n: number): string {
   return String(n)
 }
 
-function formatRequests(n: number): string {
-  return n >= 99_999 ? 'Unlimited' : n.toLocaleString('en-US')
+function formatRequests(n: number, unlimited: string): string {
+  return n >= 99_999 ? unlimited : n.toLocaleString('en-US')
 }
 
-function formatCollaborators(n: number): string {
-  return n >= 99_999 ? 'Unlimited' : String(n)
+function formatCollaborators(n: number, unlimited: string): string {
+  return n >= 99_999 ? unlimited : String(n)
 }
-
-function modelsForPlan(id: PlanId): string {
-  return PLANS[id].models.map(m => MODELS[m].name).join(', ')
-}
-
-const FAQ: { q: string; a: string }[] = [
-  {
-    q: 'What happens if I exceed my credit allowance?',
-    a: "AI requests are temporarily blocked until your billing period renews. You can upgrade at any time from your dashboard to carry on straight away, without waiting for the renewal.",
-  },
-  {
-    q: 'Can I change plan at any time?',
-    a: "Yes. Go to the Subscription section of your dashboard to upgrade whenever you like. To cancel, email our support — see the Contact page.",
-  },
-  {
-    q: 'Do unused credits roll over to the next month?',
-    a: "No. Credits reset at each monthly renewal and do not accumulate from one month to the next.",
-  },
-  {
-    q: "What exactly is a credit?",
-    a: "A credit corresponds to one token consumed, weighted by the relative cost of the model used: a more powerful model (such as Claude Opus) consumes more credits per token than a lighter one (such as DeepSeek V3). Your detailed consumption is visible in your dashboard.",
-  },
-  {
-    q: 'Which payment methods do you accept?',
-    a: "Card payments (Visa, Mastercard) through our payment partner Paddle, available worldwide.",
-  },
-  {
-    q: 'Does the Free plan expire?',
-    a: "No — the Free plan stays available for as long as you want, with 500,000 credits every month.",
-  },
-  {
-    q: 'Can I collaborate with my team?',
-    a: "Yes, from the Starter plan onwards (2 people in a session). Higher plans allow more collaborators: 5 on Pro, 20 on Business, and an unlimited number on Enterprise.",
-  },
-  {
-    q: 'Does the Enterprise plan include an SLA?',
-    a: "The Enterprise plan includes 24/7 support, a contractual SLA, invoice billing and pooled credits across seats — contact our team for the exact terms.",
-  },
-]
 
 function FaqItem({ item }: { item: { q: string; a: string } }) {
   const [open, setOpen] = useState(false)
@@ -107,28 +62,68 @@ function FaqItem({ item }: { item: { q: string; a: string } }) {
 }
 
 export default function PricingPageClient() {
+  const { t } = useTranslation()
+
   const individualPlans: PricingPlanView[] = INDIVIDUAL.map((key) => ({
     key,
     name: PLANS[key].name,
     price: PLANS[key].priceLabel,
-    period: PLANS[key].price > 0 ? '/month' : undefined,
-    features: PLANS[key].features,
-    models: modelsForPlan(key),
+    period: PLANS[key].price > 0 ? t.pricing.period : undefined,
+    features: t.pricing.planFeatures[key] ?? PLANS[key].features,
+    models: t.pricing.models[key] ?? '',
     href: `/checkout?plan=${key}`,
     popular: PLANS[key].popular,
-    ctaText: CTA_TEXT[key],
+    ctaText: t.pricing.cta[key] ?? PLANS[key].name,
   }))
 
   const enterprisePlan: PricingPlanView = {
     key: 'enterprise',
     name: PLANS.enterprise.name,
     price: PLANS.enterprise.priceLabel,
-    period: '/month',
-    features: PLANS.enterprise.features,
-    models: modelsForPlan('enterprise'),
+    period: t.pricing.period,
+    features: t.pricing.planFeatures.enterprise ?? PLANS.enterprise.features,
+    models: t.pricing.models.enterprise ?? '',
     href: '/enterprise',
-    ctaText: CTA_TEXT.enterprise,
+    ctaText: t.pricing.cta.enterprise,
   }
+
+  // La FAQ reste en anglais (contenu technique long, pas encore traduit).
+  const FAQ: { q: string; a: string }[] = [
+    {
+      q: 'What happens if I exceed my credit allowance?',
+      a: "AI requests are temporarily blocked until your billing period renews. You can upgrade at any time from your dashboard to carry on straight away, without waiting for the renewal.",
+    },
+    {
+      q: 'Can I change plan at any time?',
+      a: "Yes. Go to the Subscription section of your dashboard to upgrade whenever you like. To cancel, email our support — see the Contact page.",
+    },
+    {
+      q: 'Do unused credits roll over to the next month?',
+      a: "No. Credits reset at each monthly renewal and do not accumulate from one month to the next.",
+    },
+    {
+      q: 'What exactly is a credit?',
+      a: "A credit corresponds to one token consumed, weighted by the relative cost of the model used: a more powerful model (such as Claude Opus) consumes more credits per token than a lighter one (such as DeepSeek V3). Your detailed consumption is visible in your dashboard.",
+    },
+    {
+      q: 'Which payment methods do you accept?',
+      a: "Card payments (Visa, Mastercard) through our payment partner Paddle, available worldwide.",
+    },
+    {
+      q: 'Does the Free plan expire?',
+      a: "No — the Free plan stays available for as long as you want, with 500,000 credits every month.",
+    },
+    {
+      q: 'Can I collaborate with my team?',
+      a: "Yes, from the Starter plan onwards (2 people in a session). Higher plans allow more collaborators: 5 on Pro, 20 on Business, and an unlimited number on Enterprise.",
+    },
+    {
+      q: 'Does the Enterprise plan include an SLA?',
+      a: "The Enterprise plan includes 24/7 support, a contractual SLA, invoice billing and pooled credits across seats — contact our team for the exact terms.",
+    },
+  ]
+
+  const unlimited = 'Unlimited'
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
@@ -141,13 +136,13 @@ export default function PricingPageClient() {
           <motion.div initial={{ opacity: 1, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <Badge variant="primary" className="mb-5">
               <Sparkles className="w-3 h-3" />
-              Pricing
+              {t.pricing.badge}
             </Badge>
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight mb-4 text-balance">
-              Simple pricing, no surprises
+              {t.pricing.title}
             </h1>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Start free, no card required. Upgrade when you need to — change or cancel at any time.
+              {t.pricing.subtitle}
             </p>
           </motion.div>
         </div>
@@ -158,10 +153,10 @@ export default function PricingPageClient() {
           individualPlans={individualPlans}
           enterprisePlan={enterprisePlan}
           labels={{
-            individual: 'Individual',
-            team: 'Team & Enterprise',
-            popular: 'Most popular',
-            teamDesc: 'A per-seat offer, billed at scale. 10 seats minimum, pooled credits and enterprise controls.',
+            individual: t.pricing.tabs.individual,
+            team: t.pricing.tabs.team,
+            popular: t.pricing.popular,
+            teamDesc: t.pricing.teamDesc,
           }}
           layoutId="pricing-pill-page"
         />
@@ -188,11 +183,11 @@ export default function PricingPageClient() {
             </thead>
             <tbody>
               {[
-                { label: 'Price', render: (k: PlanId) => PLANS[k].price > 0 ? `${PLANS[k].priceLabel}/month` : 'Free' },
+                { label: 'Price', render: (k: PlanId) => PLANS[k].price > 0 ? `${PLANS[k].priceLabel}${t.pricing.period}` : 'Free' },
                 { label: 'Credits / month', render: (k: PlanId) => formatCredits(PLANS[k].tokensPerMonth) },
-                { label: 'Chat requests / day', render: (k: PlanId) => formatRequests(PLANS[k].maxRequestsPerDay) },
-                { label: 'Max collaborators', render: (k: PlanId) => formatCollaborators(PLANS[k].maxCollaborators) },
-                { label: 'Models included', render: (k: PlanId) => modelsForPlan(k) },
+                { label: 'Chat requests / day', render: (k: PlanId) => formatRequests(PLANS[k].maxRequestsPerDay, unlimited) },
+                { label: 'Max collaborators', render: (k: PlanId) => formatCollaborators(PLANS[k].maxCollaborators, unlimited) },
+                { label: 'Models included', render: (k: PlanId) => t.pricing.models[k] ?? '' },
               ].map((row, ri) => (
                 <tr key={row.label} className={ri % 2 === 0 ? 'bg-white/[0.02]' : ''}>
                   <td className="px-4 py-3 text-muted-foreground border-t border-border/50">{row.label}</td>
@@ -205,7 +200,7 @@ export default function PricingPageClient() {
           </table>
         </div>
         <p className="text-center text-xs text-muted-foreground/70 mt-6 max-w-2xl mx-auto">
-          Autocomplete requires the Starter plan or above. The Free plan includes 500,000 credits every month.
+          The Free plan includes 500,000 credits every month. Unlimited autocomplete and advanced models require the Starter plan or above.
         </p>
       </SectionLayout>
 
@@ -223,7 +218,6 @@ export default function PricingPageClient() {
           Any other questions? <Link href="/contact" className="text-foreground/80 hover:text-foreground underline underline-offset-4">Contact us</Link> or browse the <Link href="/docs" className="text-foreground/80 hover:text-foreground underline underline-offset-4">documentation</Link>.
         </p>
       </SectionLayout>
-
 
       <SiteFooter />
     </div>

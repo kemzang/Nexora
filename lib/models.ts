@@ -312,7 +312,7 @@ export const PLANS: Record<PlanId, Plan> = {
     features: [
       '500K credits/month',
       '200 requests/day',
-      'AI chat + autocomplete',
+      'AI chat + basic autocomplete',
       'Basic Agent mode',
     ],
   },

@@ -36,13 +36,14 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <SiteHeader />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
-        <div className="max-w-3xl">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-brand-radial" />
+        <div className="relative max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">Privacy Policy</h1>
           <p className="text-sm text-muted-foreground mb-8">Last updated: 3 October 2026</p>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-12">
+        <div className="relative flex flex-col lg:flex-row gap-12">
           <aside className="hidden lg:block w-56 shrink-0">
             <nav className="space-y-1 sticky top-24">
               {SECTIONS.map(s => (

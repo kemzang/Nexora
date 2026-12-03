@@ -20,6 +20,7 @@ export default function SupportPage() {
       <SiteHeader />
 
       <section className="relative overflow-hidden pb-16 pt-40">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
         <div className="orb orb-float-2 bg-foreground/[0.03] top-[-10%] right-[-10%] h-[600px] w-[600px]" />
         <div className="relative z-10 mx-auto max-w-2xl px-4 text-center sm:px-6 lg:px-8">
           <Badge variant="primary" className="mb-5">

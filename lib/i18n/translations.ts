@@ -53,6 +53,10 @@ export type Translations = {
     planFeatures: Record<string, string[]>
     period: string
     models: Record<string, string>
+    /** Libelles du selecteur Individual / Team & Enterprise. */
+    tabs: { individual: string; team: string }
+    /** Phrase d'introduction de la vue Team & Enterprise. */
+    teamDesc: string
   }
   footer: {
     desc: string
@@ -202,19 +206,21 @@ const fr: Translations = {
       business: 'Choisir Business',
       enterprise: 'Contacter',
     },
+    tabs: { individual: 'Individuel', team: 'Équipe & Entreprise' },
+    teamDesc: "Une offre par siège, facturée à l'échelle. 10 sièges minimum, crédits mutualisés et contrôles d'entreprise.",
     models: {
       free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
       starter: '+ Claude Sonnet 5.5, Gemini 3.1 Pro',
       pro: '+ Claude Opus 5.5',
-      business: 'All models, no limits',
-      enterprise: 'Tous les modèles',
+      business: 'Tous les modèles inclus',
+      enterprise: 'Tous les modèles inclus',
     },
     planFeatures: {
-      free: ['500k crédits/mois', '200 requêtes/jour', 'DeepSeek Flash & Claude Haiku 5.5'],
-      starter: ['4M crédits/mois', '500 requêtes/jour', '+ Claude Sonnet 5.5 & Gemini 3.1 Pro', 'Autocomplétion illimitée'],
-      pro: ['15M crédits/mois', '2 000 requêtes/jour', '+ Claude Opus 5.5', 'Mode Agent', 'Support prioritaire'],
-      business: ['40M crédits/mois', '5 000 requêtes/jour', 'Tous les modèles, sans limite', 'Mode équipe', 'Support prioritaire'],
-      enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', 'Tous les modèles', "Journal d'audit + plafonds par siège", 'Clés fournisseur de votre équipe', 'Support 24/7 + SLA contractuel', '10 sièges minimum'],
+      free: ['500k crédits/mois', '200 requêtes/jour', 'Chat IA + autocomplétion', 'Mode Agent de base'],
+      starter: ['4M crédits/mois', '500 requêtes/jour', 'Autocomplétion illimitée', 'Mode Agent complet'],
+      pro: ['15M crédits/mois', '2 000 requêtes/jour', 'Indexation complète du code', 'Support prioritaire'],
+      business: ['40M crédits/mois', '5 000 requêtes/jour', 'Mode équipe + accès API direct', 'Support dédié'],
+      enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', "Journal d'audit + plafonds par siège", 'Clés fournisseur de votre équipe (BYOK)', 'Support 24/7 + SLA contractuel', '10 sièges minimum'],
     },
   },
   footer: {
@@ -382,19 +388,21 @@ const en: Translations = {
       business: 'Choose Business',
       enterprise: 'Contact us',
     },
+    tabs: { individual: 'Individual', team: 'Team & Enterprise' },
+    teamDesc: 'A per-seat offer, billed at scale. 10 seats minimum, pooled credits and enterprise controls.',
     models: {
       free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
       starter: '+ Claude Sonnet 5.5, Gemini 3.1 Pro',
       pro: '+ Claude Opus 5.5',
-      business: 'All models, no limits',
-      enterprise: 'All models',
+      business: 'All models included',
+      enterprise: 'All models included',
     },
     planFeatures: {
-      free: ['500K credits/month', '200 requests/day', 'DeepSeek Flash & Claude Haiku 5.5'],
-      starter: ['4M credits/mo', '500 requests/day', '+ Claude Sonnet 5.5 & Gemini 3.1 Pro', 'Unlimited autocomplete'],
-      pro: ['15M credits/mo', '2,000 requests/day', '+ Claude Haiku & Sonnet', 'Agent Mode', 'Priority support'],
-      business: ['40M credits/mo', '5,000 requests/day', '+ Claude Opus', 'Team mode', 'Priority support'],
-      enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'All models', 'Audit log + per-seat spend limits', 'Bring your own provider keys', '24/7 support + contractual SLA', '10 seats minimum'],
+      free: ['500K credits/month', '200 requests/day', 'AI chat + autocomplete', 'Basic Agent mode'],
+      starter: ['4M credits/mo', '500 requests/day', 'Unlimited autocomplete', 'Full Agent mode'],
+      pro: ['15M credits/mo', '2,000 requests/day', 'Full codebase indexing', 'Priority support'],
+      business: ['40M credits/mo', '5,000 requests/day', 'Team mode + direct API access', 'Dedicated support'],
+      enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'Audit log + per-seat spend limits', 'Bring your own provider keys (BYOK)', '24/7 support + contractual SLA', '10 seats minimum'],
     },
   },
   footer: {
@@ -562,19 +570,21 @@ const es: Translations = {
       business: 'Elegir Business',
       enterprise: 'Contactar',
     },
+    tabs: { individual: 'Individual', team: 'Equipos y empresas' },
+    teamDesc: 'Una oferta por asiento, facturada a escala. Mínimo 10 asientos, créditos compartidos y controles de empresa.',
     models: {
       free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
       starter: '+ Claude Sonnet 5.5, Gemini 3.1 Pro',
       pro: '+ Claude Opus 5.5',
-      business: 'All models, no limits',
-      enterprise: 'Todos los modelos',
+      business: 'Todos los modelos incluidos',
+      enterprise: 'Todos los modelos incluidos',
     },
     planFeatures: {
-      free: ['500k créditos/mes', '200 solicitudes/día', 'DeepSeek Flash y Claude Haiku 5.5'],
-      starter: ['4M créditos/mes', '500 solicitudes/día', '+ Claude Sonnet 5.5 y Gemini 3.1 Pro', 'Autocompletado ilimitado'],
-      pro: ['15M créditos/mes', '2.000 solicitudes/día', '+ Claude Haiku & Sonnet', 'Modo Agente', 'Soporte prioritario'],
-      business: ['40M créditos/mes', '5.000 solicitudes/día', '+ Claude Opus', 'Modo equipo', 'Soporte prioritario'],
-      enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Todos los modelos', 'Registro de auditoría + límites por asiento', 'Tus propias claves de proveedor', 'Soporte 24/7 + SLA contractual', 'Mínimo 10 asientos'],
+      free: ['500k créditos/mes', '200 solicitudes/día', 'Chat IA + autocompletado', 'Modo Agente básico'],
+      starter: ['4M créditos/mes', '500 solicitudes/día', 'Autocompletado ilimitado', 'Modo Agente completo'],
+      pro: ['15M créditos/mes', '2.000 solicitudes/día', 'Indexación completa del código', 'Soporte prioritario'],
+      business: ['40M créditos/mes', '5.000 solicitudes/día', 'Modo equipo + acceso API directo', 'Soporte dedicado'],
+      enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Registro de auditoría + límites por asiento', 'Claves de proveedor propias (BYOK)', 'Soporte 24/7 + SLA contractual', 'Mínimo 10 asientos'],
     },
   },
   footer: {
@@ -742,19 +752,21 @@ const pt: Translations = {
       business: 'Escolher Business',
       enterprise: 'Contactar',
     },
+    tabs: { individual: 'Individual', team: 'Equipe e empresa' },
+    teamDesc: 'Uma oferta por assento, faturada à escala. Mínimo de 10 assentos, créditos agrupados e controles de empresa.',
     models: {
       free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
       starter: '+ Claude Sonnet 5.5, Gemini 3.1 Pro',
       pro: '+ Claude Opus 5.5',
-      business: 'All models, no limits',
-      enterprise: 'Todos os modelos',
+      business: 'Todos os modelos incluídos',
+      enterprise: 'Todos os modelos incluídos',
     },
     planFeatures: {
-      free: ['500k créditos/mês', '200 requisições/dia', 'DeepSeek Flash e Claude Haiku 5.5'],
-      starter: ['4M créditos/mês', '500 requisições/dia', '+ Claude Sonnet 5.5 e Gemini 3.1 Pro', 'Autocompletar ilimitado'],
-      pro: ['15M créditos/mês', '2.000 requisições/dia', '+ Claude Haiku & Sonnet', 'Modo Agente', 'Suporte prioritário'],
-      business: ['40M créditos/mês', '5.000 requisições/dia', '+ Claude Opus', 'Modo equipe', 'Suporte prioritário'],
-      enterprise: ['40M créditos por assento, compartilhados', 'Requisições ilimitadas', 'Todos os modelos', 'Registo de auditoria + limites por assento', 'As suas próprias chaves de fornecedor', 'Suporte 24/7 + SLA contratual', 'Mínimo 10 assentos'],
+      free: ['500k créditos/mês', '200 requisições/dia', 'Chat IA + autocompletar', 'Modo Agente básico'],
+      starter: ['4M créditos/mês', '500 requisições/dia', 'Autocompletar ilimitado', 'Modo Agente completo'],
+      pro: ['15M créditos/mês', '2.000 requisições/dia', 'Indexação completa do código', 'Suporte prioritário'],
+      business: ['40M créditos/mês', '5.000 requisições/dia', 'Modo equipe + acesso direto à API', 'Suporte dedicado'],
+      enterprise: ['40M créditos por assento, agrupados', 'Requisições ilimitadas', 'Log de auditoria + limites por assento', 'Chaves de provedor próprias (BYOK)', 'Suporte 24/7 + SLA contratual', 'Mínimo de 10 assentos'],
     },
   },
   footer: {

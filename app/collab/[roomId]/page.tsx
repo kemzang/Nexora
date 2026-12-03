@@ -51,7 +51,7 @@ function AgentActivityLine({ msg }: { msg: CollabMessage }) {
   const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   return (
     <div className="flex justify-center mb-2">
-      <span className="text-xs text-slate-400 bg-slate-100 rounded-full px-3 py-1">
+      <span className="text-xs text-muted-foreground bg-muted rounded-full px-3 py-1">
         {msg.content} · {time}
       </span>
     </div>
@@ -94,18 +94,18 @@ function MessageBubble({
       <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-1 ${
         isAI ? 'bg-primary text-primary-foreground'
         : isMe ? 'bg-foreground text-background'
-        : 'bg-slate-200 text-slate-600'
+        : 'bg-muted text-muted-foreground'
       }`}>
         {isAI ? 'AI' : msg.sender_name[0]?.toUpperCase() ?? '?'}
       </div>
       <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? 'items-end' : 'items-start'}`}>
-        <span className="text-xs text-slate-400 px-1">
+        <span className="text-xs text-muted-foreground px-1">
           {isMe ? 'Vous' : msg.sender_name} · {time}
         </span>
         <div className={`px-3 py-2 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words ${
           isAI ? 'bg-muted text-foreground border border-border'
           : isMe ? 'bg-foreground text-background rounded-tr-sm'
-          : 'bg-white text-slate-800 border border-slate-100 rounded-tl-sm'
+          : 'bg-card text-foreground border border-border rounded-tl-sm'
         }`}>
           {isAI && (
             <span className="block text-xs font-semibold text-foreground/70 mb-1 uppercase tracking-wider">
@@ -117,25 +117,25 @@ function MessageBubble({
 
         <button
           onClick={() => setExpanded(v => !v)}
-          className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 px-1 mt-0.5 transition-colors"
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1 mt-0.5 transition-colors"
         >
           <MessageCircle className="w-3 h-3" />
           {annotations.length > 0 ? annotations.length : 'Commenter'}
         </button>
 
         {expanded && (
-          <div className="w-full max-w-xs bg-slate-50 border border-slate-100 rounded-xl p-2.5 mt-1 space-y-2">
+          <div className="w-full max-w-xs bg-muted border border-border rounded-xl p-2.5 mt-1 space-y-2">
             {annotations.map(a => (
               <div key={a.id} className="text-xs">
-                <span className="font-semibold text-slate-600">{a.author_name}</span>{' '}
-                <span className="text-slate-400">
+                <span className="font-semibold text-foreground/80">{a.author_name}</span>{' '}
+                <span className="text-muted-foreground">
                   {new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
-                <p className="text-slate-700 leading-relaxed">{a.content}</p>
+                <p className="text-foreground/85 leading-relaxed">{a.content}</p>
               </div>
             ))}
             {annotations.length === 0 && (
-              <p className="text-xs text-slate-400">No comments yet.</p>
+              <p className="text-xs text-muted-foreground">No comments yet.</p>
             )}
             {roomActive && (
               <div className="flex gap-1.5 pt-1">
@@ -145,7 +145,7 @@ function MessageBubble({
                   onChange={e => setDraft(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && void handlePost()}
                   placeholder="Add a comment…"
-                  className="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                  className="flex-1 px-2 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-foreground/20"
                 />
                 <button
                   onClick={() => void handlePost()}
@@ -407,8 +407,9 @@ export default function CollabRoomPage() {
   // ── Loading auth ──
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-muted flex items-center justify-center">
-        <div className="w-6 h-6 rounded-full border-2 border-foreground/30 border-t-transparent animate-spin" />
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+        <div className="relative w-6 h-6 rounded-full border-2 border-foreground/30 border-t-transparent animate-spin" />
       </div>
     )
   }
@@ -417,11 +418,12 @@ export default function CollabRoomPage() {
   if (!user) {
     const returnUrl = encodeURIComponent(`/collab/${roomId}?token=${inviteToken}`)
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-muted flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 p-8 w-full max-w-md text-center">
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+        <div className="relative glass rounded-2xl p-8 w-full max-w-md text-center">
           <NexoraLogo />
-          <h1 className="font-bold text-slate-900 text-lg mt-4 mb-2">Sign in required</h1>
-          <p className="text-slate-500 text-sm mb-6">
+          <h1 className="font-bold text-foreground text-lg mt-4 mb-2">Sign in required</h1>
+          <p className="text-muted-foreground text-sm mb-6">
             You need a Nexora account to join this collaboration session.
           </p>
           <button
@@ -431,7 +433,7 @@ export default function CollabRoomPage() {
             <LogIn className="w-4 h-4" />
             Sign in
           </button>
-          <p className="text-xs text-slate-400 mt-4">
+          <p className="text-xs text-muted-foreground mt-4">
             Pas encore de compte ?{' '}
             <a href={`/auth/register?return=${returnUrl}`} className="text-foreground/80 hover:underline">
               Créer un compte
@@ -445,8 +447,9 @@ export default function CollabRoomPage() {
   // ── Vérification d'appartenance en cours ──
   if (checkingMembership) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-muted flex items-center justify-center">
-        <div className="w-6 h-6 rounded-full border-2 border-foreground/30 border-t-transparent animate-spin" />
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+        <div className="relative w-6 h-6 rounded-full border-2 border-foreground/30 border-t-transparent animate-spin" />
       </div>
     )
   }
@@ -454,19 +457,20 @@ export default function CollabRoomPage() {
   // ── Join screen ──
   if (!joined) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-muted flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 p-8 w-full max-w-md">
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+        <div className="relative glass rounded-2xl p-8 w-full max-w-md">
           <div className="flex items-center gap-3 mb-6">
             <NexoraLogo />
             <div>
-              <h1 className="font-bold text-slate-900 text-lg">Nexora Collaboration</h1>
-              <p className="text-slate-400 text-sm">Shared session, in real time</p>
+              <h1 className="font-bold text-foreground text-lg">Nexora Collaboration</h1>
+              <p className="text-muted-foreground text-sm">Shared session, in real time</p>
             </div>
           </div>
 
           {inviteToken ? (
             <>
-              <p className="text-sm text-slate-600 mb-5">
+              <p className="text-sm text-muted-foreground mb-5">
                 Tu as été invité à rejoindre une session de collaboration. Confirme ton prénom pour continuer.
               </p>
               <div className="space-y-3">
@@ -476,10 +480,10 @@ export default function CollabRoomPage() {
                   value={displayName}
                   onChange={e => setDisplayName(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && void handleJoin()}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/30"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-foreground/30"
                   autoFocus
                 />
-                {joinError && <p className="text-red-500 text-sm px-1">{joinError}</p>}
+                {joinError && <p className="text-red-400 text-sm px-1">{joinError}</p>}
                 <button
                   onClick={() => void handleJoin()}
                   disabled={!displayName.trim() || joining}
@@ -488,8 +492,8 @@ export default function CollabRoomPage() {
                   {joining ? 'Joining…' : 'Join the session'}
                 </button>
               </div>
-              <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-                <p className="text-xs text-slate-400 mb-2">Prefer to use VS Code?</p>
+              <div className="mt-6 pt-5 border-t border-border text-center">
+                <p className="text-xs text-muted-foreground mb-2">Prefer to use VS Code?</p>
                 <a
                   href={`vscode://nexoracoding.nexora-ai/collab?room=${roomId}&token=${inviteToken}`}
                   className="inline-flex items-center gap-1.5 text-xs text-foreground/80 hover:text-foreground font-medium"
@@ -500,7 +504,7 @@ export default function CollabRoomPage() {
               </div>
             </>
           ) : (
-            <p className="text-slate-500 text-sm text-center py-4">This invite link is invalid or has expired.</p>
+            <p className="text-muted-foreground text-sm text-center py-4">This invite link is invalid or has expired.</p>
           )}
         </div>
       </div>
@@ -511,35 +515,35 @@ export default function CollabRoomPage() {
   const vscodeLink = `vscode://nexoracoding.nexora-ai/collab?room=${roomId}&token=${inviteToken}`
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
-      <header className="bg-white border-b border-slate-100 px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
+      <header className="bg-background/80 backdrop-blur-xl border-b border-border px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
         <NexoraLogo />
         <div className="flex-1 min-w-0">
-          <h1 className="font-semibold text-slate-900 text-sm truncate">{roomName}</h1>
+          <h1 className="font-semibold text-foreground text-sm truncate">{roomName}</h1>
           <div className="flex items-center gap-1.5 mt-0.5">
             {roomActive ? (
               <>
                 {connected
                   ? <Wifi className="w-3 h-3 text-emerald-500" />
-                  : <WifiOff className="w-3 h-3 text-slate-300 animate-pulse" />}
-                <span className={`text-xs ${connected ? 'text-emerald-600' : 'text-slate-400'}`}>
+                  : <WifiOff className="w-3 h-3 text-muted-foreground/60 animate-pulse" />}
+                <span className={`text-xs ${connected ? 'text-emerald-500' : 'text-muted-foreground'}`}>
                   {connected ? 'Connecté' : 'Reconnexion…'}
                 </span>
               </>
             ) : (
-              <span className="text-xs text-slate-400">Session closed · read only</span>
+              <span className="text-xs text-muted-foreground">Session closed · read only</span>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-slate-500">
+        <div className="flex items-center gap-1.5 text-muted-foreground">
           <Users className="w-4 h-4" />
           <span className="text-xs font-medium">{members.length}</span>
         </div>
         <button
           onClick={copyLink}
           title="Copy the invite link"
-          className="p-2 rounded-lg hover:bg-slate-50 text-slate-400 hover:text-slate-600 transition"
+          className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition"
         >
           {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
         </button>
@@ -547,22 +551,22 @@ export default function CollabRoomPage() {
 
       <div className="flex flex-1 overflow-hidden max-h-[calc(100vh-60px)]">
         {/* Members sidebar */}
-        <aside className="hidden md:flex flex-col w-44 border-r border-slate-100 bg-white overflow-y-auto">
-          <div className="px-3 py-2.5 border-b border-slate-50">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Online</p>
+        <aside className="hidden md:flex flex-col w-44 border-r border-border bg-card overflow-y-auto">
+          <div className="px-3 py-2.5 border-b border-border/60">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Online</p>
           </div>
           {members.map(m => (
             <div key={m.user_id} className="flex items-center gap-2 px-3 py-2">
               <div className={`w-2 h-2 rounded-full flex-shrink-0 ${m.user_id === user.id ? 'bg-foreground' : 'bg-emerald-400'}`} />
-              <span className="text-xs text-slate-700 truncate">
+              <span className="text-xs text-foreground/80 truncate">
                 {m.display_name}{m.user_id === user.id ? ' (vous)' : ''}
               </span>
             </div>
           ))}
           {members.length === 0 && (
-            <p className="text-xs text-slate-400 px-3 py-3">Nobody online</p>
+            <p className="text-xs text-muted-foreground px-3 py-3">Nobody online</p>
           )}
-          <div className="mt-auto border-t border-slate-100 p-3">
+          <div className="mt-auto border-t border-border p-3">
             <a href={vscodeLink} className="flex items-center gap-1.5 text-xs text-foreground/80 hover:text-foreground font-medium">
               <ExternalLink className="w-3 h-3" />
               Ouvrir dans VS Code
@@ -577,8 +581,8 @@ export default function CollabRoomPage() {
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">
                   <BrandLogo size={48} className="rounded-2xl mx-auto mb-3 opacity-30 shadow-none" />
-                  <p className="text-slate-400 text-sm">No messages yet.</p>
-                  <p className="text-slate-300 text-xs mt-1">Messages from the VS Code session will appear here.</p>
+                  <p className="text-muted-foreground text-sm">No messages yet.</p>
+                  <p className="text-muted-foreground/60 text-xs mt-1">Messages from the VS Code session will appear here.</p>
                 </div>
               </div>
             )}
@@ -600,7 +604,7 @@ export default function CollabRoomPage() {
           </div>
 
           {roomActive ? (
-            <div className="border-t border-slate-100 bg-white px-4 py-3">
+            <div className="border-t border-border bg-card px-4 py-3">
               <div className="flex gap-2 items-end">
                 <textarea
                   value={input}
@@ -610,7 +614,7 @@ export default function CollabRoomPage() {
                   }}
                   placeholder="Message… (Enter to send)"
                   rows={1}
-                  className="flex-1 resize-none px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/30 max-h-32 leading-relaxed"
+                  className="flex-1 resize-none px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-foreground/30 max-h-32 leading-relaxed"
                 />
                 <button
                   onClick={() => void handleSend()}
@@ -620,13 +624,13 @@ export default function CollabRoomPage() {
                   <Send className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-400 mt-1.5 px-1">
+              <p className="text-xs text-muted-foreground mt-1.5 px-1">
                 AI responses stream in live from VS Code
               </p>
             </div>
           ) : (
-            <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 text-center">
-              <p className="text-xs text-slate-400">
+            <div className="border-t border-border bg-muted px-4 py-3 text-center">
+              <p className="text-xs text-muted-foreground">
                 Cette session est fermée — consultation en lecture seule uniquement
               </p>
             </div>

@@ -1,7 +1,7 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import Link from 'next/link'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PlatformsSection } from '@/components/platforms-section'
 import { useTranslation } from '@/lib/i18n/context'
@@ -9,74 +9,41 @@ import { GradientText } from '@/components/ui/gradient-text'
 import { Badge } from '@/components/ui/badge'
 import { SectionLayout } from '@/components/patterns/section-layout'
 import { FeatureCard } from '@/components/patterns/feature-card'
-import { PricingCard } from '@/components/patterns/pricing-card'
+import { PricingSection, type PricingPlanView } from '@/components/patterns/pricing-section'
+import { HeroShowcase } from '@/components/patterns/hero-showcase'
+import { Marquee } from '@/components/patterns/marquee'
+import { Reveal } from '@/components/ui/reveal'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
-import { MODELS, PLANS } from '@/lib/models'
+import { MODELS, PLANS, type PlanId } from '@/lib/models'
 import {
-  Sparkles, Zap, Code, TrendingUp, CheckCircle,
-  Rocket, Shield, Globe, Terminal, Cpu, Brain, Star, ChevronDown, Check, Minus,
+  Sparkles, Zap, Code, TrendingUp, Shield,
+  Rocket, Globe, Terminal, Brain, Cpu, Puzzle, ChevronDown, Check, Minus,
 } from 'lucide-react'
-import { useState } from 'react'
 
 const featureIcons = [Brain, Zap, Code, TrendingUp, Globe, Shield]
 
-const plans = [
-  { key: 'free',       name: PLANS.free.name,       price: PLANS.free.priceLabel,       href: '/checkout?plan=free',       popular: false },
-  { key: 'starter',    name: PLANS.starter.name,    price: PLANS.starter.priceLabel,    href: '/checkout?plan=starter',    popular: false },
-  { key: 'pro',        name: PLANS.pro.name,        price: PLANS.pro.priceLabel,        href: '/checkout?plan=pro',        popular: true  },
-  { key: 'business',   name: PLANS.business.name,   price: PLANS.business.priceLabel,   href: '/checkout?plan=business',   popular: false },
-  { key: 'enterprise', name: PLANS.enterprise.name, price: PLANS.enterprise.priceLabel, href: '/enterprise', popular: false },
+/**
+ * Bento : chaque carte occupe une largeur differente sur grand ecran, pour
+ * casser la grille reguliere. Les valeurs alternent 4/2 puis 2/4 puis 3/3,
+ * ce qui garde chaque rangee complete (6 colonnes).
+ */
+const BENTO_SPAN = [
+  'lg:col-span-4',
+  'lg:col-span-2',
+  'lg:col-span-2',
+  'lg:col-span-4',
+  'lg:col-span-3',
+  'lg:col-span-3',
 ]
 
-/**
- * La fenetre d'editeur du heros.
- *
- * Plus aucune animation : chaque ligne apparaissait l'une apres l'autre,
- * ce qui donnait l'impression d'une page lente alors qu'elle etait deja
- * chargee.
- */
-function TerminalMockup() {
-  const lines = [
-    { type: 'code', text: 'export async function verifyToken(token) {' },
-    { type: 'ai', text: "  if (!token.startsWith('nxr_')) return null;" },
-    { type: 'code', text: '  return decode(token);' },
-    { type: 'code', text: '}' },
-    { type: 'comment', text: '// Nexora applied your rule « validate the prefix »' },
-  ]
-  return (
-    <div className="relative w-full max-w-xl mx-auto lg:mx-0">
-      <div className="absolute -inset-4 bg-foreground/5 rounded-3xl blur-2xl" />
-      <div className="relative glass-strong rounded-2xl overflow-hidden shadow-2xl">
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/30">
-          <div className="w-3 h-3 rounded-full bg-red-400/70" />
-          <div className="w-3 h-3 rounded-full bg-warning-surface" />
-          <div className="w-3 h-3 rounded-full bg-emerald-400/70" />
-          <span className="ml-3 text-sm text-muted-foreground font-mono">authService.ts</span>
-          <div className="ml-auto flex items-center gap-1.5 px-2.5 py-1 rounded-md badge-primary">
-            <Sparkles className="w-3 h-3" />
-            <span className="text-xs font-medium">Agent · 2 files</span>
-          </div>
-        </div>
-        <div className="p-5 font-mono text-sm space-y-1">
-          {lines.map((line, i) => (
-            <div
-              key={i}
-              className={`leading-relaxed ${
-                line.type === 'comment' ? 'text-muted-foreground/60' :
-                line.type === 'ai' ? 'text-foreground/90 bg-emerald-400/10 border-l-2 border-emerald-400/60 -mx-5 px-5 py-0.5' :
-                'text-foreground/80'
-              }`}
-            >
-              <span className="text-muted-foreground/30 mr-4 select-none text-xs">{i + 1}</span>
-              {line.text}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
+const EDITORS = [
+  'VS Code', 'IntelliJ IDEA', 'PyCharm', 'WebStorm', 'PhpStorm', 'GoLand',
+  'Rider', 'CLion', 'RubyMine', 'DataGrip', 'Android Studio',
+  'Cursor', 'Windsurf', 'VSCodium',
+]
+
+const INDIVIDUAL: PlanId[] = ['free', 'starter', 'pro', 'business']
 
 function FaqItem({ item }: { item: { q: string; a: string } }) {
   const [open, setOpen] = useState(false)
@@ -107,8 +74,46 @@ function ComparisonCell({ value }: { value: string }) {
   )
 }
 
+function Chip({ children, icon: Icon }: { children: React.ReactNode; icon: React.ComponentType<{ className?: string }> }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-card/60 px-4 py-2.5 text-sm font-medium text-foreground/80 whitespace-nowrap">
+      <Icon className="w-4 h-4 text-brand shrink-0" />
+      {children}
+    </span>
+  )
+}
+
 export default function HomePage() {
   const { t, lang } = useTranslation()
+
+  const modelNames = Object.values(MODELS).map((m) => m.name)
+
+  /*
+   * Vue Individuelle : les quatre offres de la grille principale.
+   * Les prix viennent de PLANS (source unique), le texte de l'i18n.
+   */
+  const individualPlans: PricingPlanView[] = INDIVIDUAL.map((key) => ({
+    key,
+    name: PLANS[key].name,
+    price: PLANS[key].priceLabel,
+    period: PLANS[key].price > 0 ? t.pricing.period : undefined,
+    features: t.pricing.planFeatures[key] ?? [],
+    models: t.pricing.models[key],
+    href: `/checkout?plan=${key}`,
+    popular: PLANS[key].popular,
+    ctaText: t.pricing.cta[key],
+  }))
+
+  const enterprisePlan: PricingPlanView = {
+    key: 'enterprise',
+    name: PLANS.enterprise.name,
+    price: PLANS.enterprise.priceLabel,
+    period: t.pricing.period,
+    features: t.pricing.planFeatures.enterprise ?? [],
+    models: t.pricing.models.enterprise,
+    href: '/enterprise',
+    ctaText: t.pricing.cta.enterprise,
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
@@ -116,15 +121,15 @@ export default function HomePage() {
       <SiteHeader />
 
       {/* Heros : une promesse a gauche, le produit en action a droite.
-          Rien n'attend une animation au defilement : le contenu est la
-          des le premier rendu. */}
+          La lumiere radiale brand pose la signature de couleur. */}
       <section className="relative overflow-hidden pt-28 pb-16 sm:pt-32 sm:pb-20">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
         <div className="orb orb-float-1 w-[700px] h-[700px] bg-foreground/[0.03] top-[5%] left-[-15%]" />
         <div className="orb orb-float-2 w-[500px] h-[500px] bg-foreground/[0.02] bottom-[10%] right-[-10%]" />
 
         <div className="relative z-10 max-w-7xl mx-auto px-5 lg:px-8">
           <div className="grid lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-14 items-center">
-            <div>
+            <Reveal y={16}>
               <Badge variant="primary" className="gap-2">
                 <Brain className="w-4 h-4" />
                 {t.hero.badge}
@@ -158,9 +163,11 @@ export default function HomePage() {
               </div>
 
               <p className="mt-4 text-base text-muted-foreground/70">{t.hero.note}</p>
-            </div>
+            </Reveal>
 
-            <TerminalMockup />
+            <Reveal y={16} delay={80}>
+              <HeroShowcase lang={lang} />
+            </Reveal>
           </div>
         </div>
       </section>
@@ -173,12 +180,10 @@ export default function HomePage() {
               <div key={fait.label}>
                 {/*
                   Le nombre de modeles vient du catalogue, pas de la
-                  traduction. Il etait ecrit « 6 » en dur dans les QUATRE
-                  langues : on en a neuf depuis l'ajout des modeles
-                  OpenRouter, et la page d'accueil se sous-vendait d'un
-                  tiers sans que rien ne le signale.
+                  traduction : la page se sous-vendait quand le catalogue
+                  grandissait sans que rien ne le signale.
                 */}
-                <div className="text-3xl font-bold tracking-tight">
+                <div className="text-3xl font-bold tracking-tight font-numeric">
                   {i === 0 ? Object.keys(MODELS).length : fait.value}
                 </div>
                 <div className="mt-1 text-base text-muted-foreground">{fait.label}</div>
@@ -188,14 +193,29 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* Bandeau defilant : modeles et editeurs, deux lignes en sens inverse. */}
+      <section className="relative py-14 border-b border-border overflow-hidden">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <p className="text-center text-sm uppercase tracking-widest text-muted-foreground mb-8">
+            {t.statsSection.poweredBy}
+          </p>
+        </div>
+        <div className="space-y-4">
+          <Marquee>
+            {modelNames.map((name) => (
+              <Chip key={name} icon={Cpu}>{name}</Chip>
+            ))}
+          </Marquee>
+          <Marquee reverse>
+            {EDITORS.map((name) => (
+              <Chip key={name} icon={Puzzle}>{name}</Chip>
+            ))}
+          </Marquee>
+        </div>
+      </section>
+
       <SectionLayout id="features" background="default">
-        <motion.div
-          initial={{ opacity: 1, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-16"
-        >
+        <Reveal className="text-center mb-16">
           <Badge variant="primary" className="mb-5">
             <Sparkles className="w-3 h-3" />
             {t.features.badge}
@@ -204,21 +224,19 @@ export default function HomePage() {
             {t.features.title}
           </h2>
           <p className="text-muted-foreground text-xl max-w-2xl mx-auto">{t.features.subtitle}</p>
-        </motion.div>
+        </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
           {t.features.items.map((feature, i) => {
-            const Icon = featureIcons[i]
+            const Icon = featureIcons[i % featureIcons.length]
             return (
-              <motion.div
+              <Reveal
                 key={feature.title}
-                initial={{ opacity: 1, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ delay: i * 0.08, duration: 0.5 }}
+                delay={i * 60}
+                className={`h-full ${BENTO_SPAN[i % BENTO_SPAN.length]}`}
               >
                 <FeatureCard icon={Icon} title={feature.title} description={feature.desc} />
-              </motion.div>
+              </Reveal>
             )
           })}
         </div>
@@ -226,125 +244,80 @@ export default function HomePage() {
 
       <PlatformsSection lang={lang} />
 
-      <section className="relative py-16 border-y border-border overflow-hidden">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8 relative z-10 text-center">
-          <p className="text-sm uppercase tracking-widest text-muted-foreground mb-6">{t.statsSection.poweredBy}</p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            {['Anthropic Claude', 'Google Gemini', 'DeepSeek'].map(name => (
-              <span
-                key={name}
-                className="px-4 py-2 rounded-full border border-border bg-card/60 text-base font-medium text-foreground/80"
-              >
-                {name}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <SectionLayout id="pricing" background="default">
-        <motion.div
-          initial={{ opacity: 1, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-16"
-        >
+        <Reveal className="text-center mb-14">
           <Badge variant="primary" className="mb-5">
             <Sparkles className="w-3 h-3" />
             {t.pricing.badge}
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-bold tracking-tight mb-4">{t.pricing.title}</h2>
           <p className="text-muted-foreground text-xl max-w-2xl mx-auto">{t.pricing.subtitle}</p>
-        </motion.div>
+        </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 max-w-6xl mx-auto items-start">
-          {plans.map((plan, i) => (
-            <motion.div
-              key={plan.key}
-              initial={{ opacity: 1, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
-              transition={{ delay: i * 0.08, duration: 0.5 }}
-              className={plan.popular ? 'lg:-mt-4' : ''}
-            >
-              <PricingCard
-                name={plan.name}
-                price={plan.price}
-                period={plan.key !== 'free' ? t.pricing.period : undefined}
-                features={t.pricing.planFeatures[plan.key] || []}
-                href={plan.href}
-                popular={plan.popular}
-                popularLabel={t.pricing.popular}
-                models={t.pricing.models[plan.key]}
-                ctaText={t.pricing.cta[plan.key]}
-              />
-            </motion.div>
-          ))}
-        </div>
+        <PricingSection
+          individualPlans={individualPlans}
+          enterprisePlan={enterprisePlan}
+          labels={{
+            individual: t.pricing.tabs.individual,
+            team: t.pricing.tabs.team,
+            popular: t.pricing.popular,
+            teamDesc: t.pricing.teamDesc,
+          }}
+          layoutId="pricing-pill-home"
+        />
       </SectionLayout>
 
       {/* Comparison vs competitors */}
       <SectionLayout background="muted">
-        <motion.div
-          initial={{ opacity: 1, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-12"
-        >
+        <Reveal className="text-center mb-12">
           <Badge variant="primary" className="mb-5">
             <Sparkles className="w-3 h-3" />
             {t.comparison.badge}
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-bold tracking-tight mb-4">{t.comparison.title}</h2>
           <p className="text-muted-foreground text-xl max-w-2xl mx-auto">{t.comparison.subtitle}</p>
-        </motion.div>
-        <div className="max-w-4xl mx-auto overflow-x-auto">
-          <table className="w-full text-base border-separate border-spacing-0">
-            <thead>
-              <tr>
-                <th className="text-left px-4 py-3 text-muted-foreground font-medium text-sm uppercase tracking-wide">{t.comparison.feature}</th>
-                <th className="text-left px-4 py-3 font-semibold">Nexora</th>
-                <th className="text-left px-4 py-3 font-semibold text-muted-foreground">GitHub Copilot</th>
-                <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Cursor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {t.comparison.rows.map((row, ri) => (
-                <tr key={row.label} className={ri % 2 === 0 ? 'bg-white/[0.02]' : ''}>
-                  <td className="px-4 py-3 text-muted-foreground border-t border-border/50">{row.label}</td>
-                  <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.nexora} /></td>
-                  <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.copilot} /></td>
-                  <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.cursor} /></td>
+        </Reveal>
+        <Reveal>
+          <div className="max-w-4xl mx-auto overflow-x-auto">
+            <table className="w-full text-base border-separate border-spacing-0">
+              <thead>
+                <tr>
+                  <th className="text-left px-4 py-3 text-muted-foreground font-medium text-sm uppercase tracking-wide">{t.comparison.feature}</th>
+                  <th className="text-left px-4 py-3 font-semibold">Nexora</th>
+                  <th className="text-left px-4 py-3 font-semibold text-muted-foreground">GitHub Copilot</th>
+                  <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Cursor</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {t.comparison.rows.map((row, ri) => (
+                  <tr key={row.label} className={ri % 2 === 0 ? 'bg-white/[0.02]' : ''}>
+                    <td className="px-4 py-3 text-muted-foreground border-t border-border/50">{row.label}</td>
+                    <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.nexora} /></td>
+                    <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.copilot} /></td>
+                    <td className="px-4 py-3 border-t border-border/50"><ComparisonCell value={row.cursor} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Reveal>
       </SectionLayout>
 
       {/* FAQ */}
       <SectionLayout background="default">
-        <motion.div
-          initial={{ opacity: 1, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-12"
-        >
+        <Reveal className="text-center mb-12">
           <Badge variant="primary" className="mb-5">
             <Sparkles className="w-3 h-3" />
             {t.faq.badge}
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-bold tracking-tight mb-4">{t.faq.title}</h2>
           <p className="text-muted-foreground text-xl max-w-2xl mx-auto">{t.faq.subtitle}</p>
-        </motion.div>
+        </Reveal>
         <div className="max-w-2xl mx-auto space-y-2.5">
           {t.faq.items.map((item, i) => (
-            <motion.div key={item.q} initial={{ opacity: 1, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ delay: i * 0.04 }}>
+            <Reveal key={item.q} delay={i * 40} y={12}>
               <FaqItem item={item} />
-            </motion.div>
+            </Reveal>
           ))}
         </div>
       </SectionLayout>

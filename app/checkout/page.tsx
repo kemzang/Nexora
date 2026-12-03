@@ -185,9 +185,7 @@ function CheckoutForm() {
 
       {/* Background */}
       <div className="absolute inset-0 bg-grid pointer-events-none" />
-      <div className="orb orb-float-1 w-[600px] h-[600px] bg-foreground/[0.02] top-[-20%] left-[-20%]" />
-      <div className="orb orb-float-2 w-[500px] h-[500px] bg-foreground/[0.02] bottom-[-15%] right-[-15%]" />
-      <div className="orb w-[400px] h-[400px] bg-foreground/[0.02] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ filter: 'blur(100px)' }} />
+      <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
 
       {/* Nav top bar */}
       <div className="fixed top-0 inset-x-0 z-50 h-14 border-b border-white/[0.06] bg-background/60 backdrop-blur-xl flex items-center px-4">

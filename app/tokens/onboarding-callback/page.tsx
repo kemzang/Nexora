@@ -63,8 +63,7 @@ function OnboardingCallbackContent() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 bg-grid pointer-events-none" />
-      <div className="orb orb-float-1 w-[500px] h-[500px] bg-foreground/[0.03] top-[-10%] left-[-10%]" />
-      <div className="orb orb-float-2 w-[400px] h-[400px] bg-foreground/[0.02] bottom-[-10%] right-[-10%]" />
+      <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}

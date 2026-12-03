@@ -101,8 +101,9 @@ export default function InviteClient({ token }: { token: string }) {
   }, [router, token])
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-4">
-      <GlassCard className="w-full max-w-md p-8">
+    <div className="relative min-h-screen bg-background text-foreground flex items-center justify-center overflow-hidden px-4">
+      <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+      <GlassCard className="relative w-full max-w-md p-8">
         <div className="flex flex-col items-center text-center">
           <div className="w-12 h-12 rounded-2xl bg-muted border border-border flex items-center justify-center mb-5">
             {done ? (

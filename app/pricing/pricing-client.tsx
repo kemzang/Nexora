@@ -9,12 +9,15 @@ import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { SectionLayout } from '@/components/patterns/section-layout'
 import { PageHeader } from '@/components/patterns/page-header'
-import { PricingCard } from '@/components/patterns/pricing-card'
+import { PricingSection, type PricingPlanView } from '@/components/patterns/pricing-section'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
 import { PLANS, MODELS, type PlanId } from '@/lib/models'
 
 const PLAN_ORDER: PlanId[] = ['free', 'starter', 'pro', 'business', 'enterprise']
+
+/** Offres de la vue Individuelle : Enterprise a son propre onglet. */
+const INDIVIDUAL: PlanId[] = ['free', 'starter', 'pro', 'business']
 
 const CTA_TEXT: Record<PlanId, string> = {
   free: 'Get started free',
@@ -106,11 +109,35 @@ function FaqItem({ item }: { item: { q: string; a: string } }) {
 }
 
 export default function PricingPageClient() {
+  const individualPlans: PricingPlanView[] = INDIVIDUAL.map((key) => ({
+    key,
+    name: PLANS[key].name,
+    price: PLANS[key].priceLabel,
+    period: PLANS[key].price > 0 ? '/month' : undefined,
+    features: PLANS[key].features,
+    models: modelsForPlan(key),
+    href: `/checkout?plan=${key}`,
+    popular: PLANS[key].popular,
+    ctaText: CTA_TEXT[key],
+  }))
+
+  const enterprisePlan: PricingPlanView = {
+    key: 'enterprise',
+    name: PLANS.enterprise.name,
+    price: PLANS.enterprise.priceLabel,
+    period: '/month',
+    features: PLANS.enterprise.features,
+    models: modelsForPlan('enterprise'),
+    href: '/enterprise',
+    ctaText: CTA_TEXT.enterprise,
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <SiteHeader />
 
       <section className="relative pt-40 pb-16 overflow-hidden">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
         <div className="orb orb-float-1 w-[600px] h-[600px] bg-foreground/[0.03] top-[-10%] left-[-10%]" />
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <motion.div initial={{ opacity: 1, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
@@ -129,33 +156,17 @@ export default function PricingPageClient() {
       </section>
 
       <SectionLayout background="default" className="pt-0 sm:pt-0">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 max-w-6xl mx-auto items-start">
-          {PLAN_ORDER.map((key, i) => {
-            const plan = PLANS[key]
-            return (
-              <motion.div
-                key={key}
-                initial={{ opacity: 1, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ delay: i * 0.06, duration: 0.5 }}
-                className={plan.popular ? 'lg:-mt-4' : ''}
-              >
-                <PricingCard
-                  name={plan.name}
-                  price={plan.priceLabel}
-                  period={plan.price > 0 ? '/month' : undefined}
-                  features={plan.features}
-                  href={key === 'enterprise' ? '/enterprise' : `/checkout?plan=${key}`}
-                  popular={plan.popular}
-                  popularLabel="Popular"
-                  models={modelsForPlan(key)}
-                  ctaText={CTA_TEXT[key]}
-                />
-              </motion.div>
-            )
-          })}
-        </div>
+        <PricingSection
+          individualPlans={individualPlans}
+          enterprisePlan={enterprisePlan}
+          labels={{
+            individual: 'Individual',
+            team: 'Team & Enterprise',
+            popular: 'Most popular',
+            teamDesc: 'A per-seat offer, billed at scale. 10 seats minimum, pooled credits and enterprise controls.',
+          }}
+          layoutId="pricing-pill-page"
+        />
       </SectionLayout>
 
       {/* Comparison table */}

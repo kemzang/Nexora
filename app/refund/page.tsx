@@ -23,8 +23,9 @@ export default function RefundPage() {
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <SiteHeader />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
-        <div className="max-w-3xl">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-brand-radial" />
+        <div className="relative max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">
             Refund Policy
           </h1>
@@ -33,7 +34,7 @@ export default function RefundPage() {
           </p>
         </div>
 
-        <article className="max-w-2xl">
+        <article className="relative max-w-2xl">
           <p className="text-sm text-muted-foreground leading-relaxed mb-8">
             Nexora is a monthly subscription service. A free tier lets you try
             the service without paying, and the terms below apply to paid

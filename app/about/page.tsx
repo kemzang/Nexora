@@ -44,6 +44,7 @@ export default function AboutPage() {
       <SiteHeader />
 
       <section className="relative pt-40 pb-16 overflow-hidden">
+        <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
         <div className="orb orb-float-1 w-[600px] h-[600px] bg-foreground/[0.03] top-[-10%] left-[-10%]" />
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <Badge variant="primary" className="mb-5">

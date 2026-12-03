@@ -204,7 +204,7 @@ export function SupportClient() {
             key={c.id}
             type="button"
             onClick={() => choisir(c)}
-            className="border-foreground/20 hover:border-foreground/60 hover:bg-foreground/[0.06] flex h-full flex-col rounded-xl border-2 border-solid p-5 text-left transition-colors"
+            className="border-foreground/20 hover:border-primary hover:bg-primary/[0.15] flex h-full flex-col rounded-xl border-2 border-solid p-5 text-left transition-all duration-200"
           >
             <span className="mb-2 block text-base font-semibold">
               {c.title}

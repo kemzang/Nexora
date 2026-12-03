@@ -3,10 +3,8 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
-import { ChevronDown, Sparkles, ArrowRight, Rocket } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { GlassCard } from '@/components/ui/glass-card'
 import { SectionLayout } from '@/components/patterns/section-layout'
 import { PageHeader } from '@/components/patterns/page-header'
 import { PricingSection, type PricingPlanView } from '@/components/patterns/pricing-section'
@@ -226,30 +224,6 @@ export default function PricingPageClient() {
         </p>
       </SectionLayout>
 
-      {/* CTA */}
-      <SectionLayout background="default">
-        <motion.div initial={{ opacity: 1, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.5 }} className="max-w-3xl mx-auto">
-          <GlassCard variant="default" className="border-animated overflow-hidden">
-            <div className="h-px bg-gradient-to-r from-transparent via-foreground/30 to-transparent" />
-            <div className="py-16 px-8 sm:px-16 text-center">
-              <div className="flex justify-center mb-6">
-                <div className="relative w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-2xl">
-                  <Rocket className="w-7 h-7 text-primary-foreground relative z-10" />
-                </div>
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-balance">Ready to try Nexora?</h2>
-              <p className="text-muted-foreground text-lg mb-10 max-w-xl mx-auto">Create a free account in seconds, no card required.</p>
-              <Link href="/auth/register">
-                <Button size="lg" variant="outline" className="px-10 h-12 text-base group">
-                  Get started free
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-            <div className="h-px bg-gradient-to-r from-transparent via-foreground/20 to-transparent" />
-          </GlassCard>
-        </motion.div>
-      </SectionLayout>
 
       <SiteFooter />
     </div>

@@ -332,7 +332,7 @@ export const PLANS: Record<PlanId, Plan> = {
     // tours pour le mois entier. Promettre un modele que le plafond ne peut
     // pas financer fait fuir le client des le premier jour ; les modeles
     // chers sont la vraie raison de passer a Pro.
-    models: ['deepseek-chat', 'gemini-flash', 'claude-haiku'],
+    models: ['deepseek-chat', 'gemini-flash', 'claude-haiku', 'glm-flash', 'qwen-flash', 'gpt-oss'],
     features: [
       '4M credits/month',
       '500 requests/day',

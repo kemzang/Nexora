@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { Sparkles, Shield } from 'lucide-react'
+import Image from 'next/image'
+import { Shield } from 'lucide-react'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -19,9 +20,13 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-16">
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-primary-foreground" />
-              </div>
+              <Image
+                src="/logo.png"
+                alt="Nexora"
+                width={32}
+                height={32}
+                className="rounded-lg"
+              />
               <span className="font-bold gradient-text-strong">Nexora</span>
             </div>
             <p className="text-base text-muted-foreground leading-relaxed max-w-xs mb-4">{t.footer.desc}</p>
@@ -44,10 +49,6 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="border-t border-border mt-12 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* L'identite complete du vendeur reste obligatoire, mais elle a sa
-              place dans les Conditions, la Confidentialite et les
-              Remboursements — tous trois lies dans la colonne « Legal »
-              ci-dessus. La repeter sur chaque page n'est exige par rien. */}
           <p className="text-base text-muted-foreground">
             © {new Date().getFullYear()} Nexora. {t.footer.rights}
           </p>

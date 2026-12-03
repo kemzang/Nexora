@@ -141,7 +141,7 @@ const fr: Translations = {
     title: 'Tout ce dont vous avez besoin',
     subtitle: 'Des outils puissants pour accélérer votre développement au quotidien',
     items: [
-      { title: 'Chat IA Intégré', desc: "Discutez avec l'IA directement dans VS Code pour obtenir de l'aide et des suggestions en temps réel." },
+      { title: 'Chat IA Intégré', desc: "Discutez avec l'IA directement dans votre IDE pour obtenir de l'aide et des suggestions en temps réel." },
       { title: 'Auto-complétion', desc: 'Complétez votre code 10x plus vite avec des suggestions intelligentes qui comprennent le contexte.' },
       { title: 'Génération de Code', desc: 'Générez des fonctions, des classes et des algorithmes complets à partir de descriptions en langage naturel.' },
       { title: 'Multi-modèles', desc: "Accédez à Claude, Gemini, DeepSeek et bien d'autres modèles depuis un seul outil." },
@@ -218,8 +218,8 @@ const fr: Translations = {
     planFeatures: {
       free: ['500k crédits/mois', '200 requêtes/jour', 'Chat IA + autocomplétion', 'Mode Agent de base'],
       starter: ['4M crédits/mois', '500 requêtes/jour', 'Autocomplétion illimitée', 'Mode Agent complet'],
-      pro: ['15M crédits/mois', '2 000 requêtes/jour', 'Indexation complète du code', 'Support prioritaire'],
-      business: ['40M crédits/mois', '5 000 requêtes/jour', 'Mode équipe + accès API direct', 'Support dédié'],
+      pro: ['Tout ce qui est dans Starter, plus :', '15M crédits/mois', '2 000 requêtes/jour', 'Indexation complète du code', 'Support prioritaire'],
+      business: ['Tout ce qui est dans Pro, plus :', '40M crédits/mois', '5 000 requêtes/jour', 'Mode équipe + accès API direct', 'Support dédié'],
       enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', "Journal d'audit + plafonds par siège", 'Clés fournisseur de votre équipe (BYOK)', 'Support 24/7 + SLA contractuel', '10 sièges minimum'],
     },
   },
@@ -323,7 +323,7 @@ const en: Translations = {
     title: 'Everything you need',
     subtitle: 'Powerful tools to accelerate your daily development workflow',
     items: [
-      { title: 'Integrated AI Chat', desc: 'Talk to AI directly inside VS Code to get real-time help and code suggestions.' },
+      { title: 'Integrated AI Chat', desc: 'Talk to AI directly inside your IDE to get real-time help and code suggestions.' },
       { title: 'Auto-completion', desc: 'Complete your code 10x faster with smart suggestions that understand context.' },
       { title: 'Code Generation', desc: 'Generate full functions, classes, and algorithms from natural language descriptions.' },
       { title: 'Multi-model', desc: 'Access Claude, Gemini, DeepSeek and many more models from a single tool.' },
@@ -400,8 +400,8 @@ const en: Translations = {
     planFeatures: {
       free: ['500K credits/month', '200 requests/day', 'AI chat + autocomplete', 'Basic Agent mode'],
       starter: ['4M credits/mo', '500 requests/day', 'Unlimited autocomplete', 'Full Agent mode'],
-      pro: ['15M credits/mo', '2,000 requests/day', 'Full codebase indexing', 'Priority support'],
-      business: ['40M credits/mo', '5,000 requests/day', 'Team mode + direct API access', 'Dedicated support'],
+      pro: ['Everything in Starter, plus:', '15M credits/mo', '2,000 requests/day', 'Full codebase indexing', 'Priority support'],
+      business: ['Everything in Pro, plus:', '40M credits/mo', '5,000 requests/day', 'Team mode + direct API access', 'Dedicated support'],
       enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'Audit log + per-seat spend limits', 'Bring your own provider keys (BYOK)', '24/7 support + contractual SLA', '10 seats minimum'],
     },
   },
@@ -505,7 +505,7 @@ const es: Translations = {
     title: 'Todo lo que necesitas',
     subtitle: 'Herramientas potentes para acelerar tu desarrollo diario',
     items: [
-      { title: 'Chat IA Integrado', desc: 'Habla con la IA directamente en VS Code para obtener ayuda y sugerencias en tiempo real.' },
+      { title: 'Chat IA Integrado', desc: 'Habla con la IA directamente en tu IDE para obtener ayuda y sugerencias en tiempo real.' },
       { title: 'Autocompletado', desc: 'Completa tu código 10x más rápido con sugerencias inteligentes que entienden el contexto.' },
       { title: 'Generación de Código', desc: 'Genera funciones, clases y algoritmos completos a partir de descripciones en lenguaje natural.' },
       { title: 'Multi-modelos', desc: 'Accede a Claude, Gemini, DeepSeek y muchos más modelos desde una sola herramienta.' },
@@ -582,8 +582,8 @@ const es: Translations = {
     planFeatures: {
       free: ['500k créditos/mes', '200 solicitudes/día', 'Chat IA + autocompletado', 'Modo Agente básico'],
       starter: ['4M créditos/mes', '500 solicitudes/día', 'Autocompletado ilimitado', 'Modo Agente completo'],
-      pro: ['15M créditos/mes', '2.000 solicitudes/día', 'Indexación completa del código', 'Soporte prioritario'],
-      business: ['40M créditos/mes', '5.000 solicitudes/día', 'Modo equipo + acceso API directo', 'Soporte dedicado'],
+      pro: ['Todo lo de Starter, más:', '15M créditos/mes', '2.000 solicitudes/día', 'Indexación completa del código', 'Soporte prioritario'],
+      business: ['Todo lo de Pro, más:', '40M créditos/mes', '5.000 solicitudes/día', 'Modo equipo + acceso API directo', 'Soporte dedicado'],
       enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Registro de auditoría + límites por asiento', 'Claves de proveedor propias (BYOK)', 'Soporte 24/7 + SLA contractual', 'Mínimo 10 asientos'],
     },
   },
@@ -687,7 +687,7 @@ const pt: Translations = {
     title: 'Tudo o que você precisa',
     subtitle: 'Ferramentas poderosas para acelerar o seu desenvolvimento diário',
     items: [
-      { title: 'Chat IA Integrado', desc: 'Converse com a IA diretamente no VS Code para obter ajuda e sugestões em tempo real.' },
+      { title: 'Chat IA Integrado', desc: 'Converse com a IA diretamente no seu IDE para obter ajuda e sugestões em tempo real.' },
       { title: 'Auto-completar', desc: 'Complete seu código 10x mais rápido com sugestões inteligentes que entendem o contexto.' },
       { title: 'Geração de Código', desc: 'Gere funções, classes e algoritmos completos a partir de descrições em linguagem natural.' },
       { title: 'Multi-modelos', desc: 'Acesse Claude, Gemini, DeepSeek e muitos outros modelos de uma única ferramenta.' },
@@ -764,8 +764,8 @@ const pt: Translations = {
     planFeatures: {
       free: ['500k créditos/mês', '200 requisições/dia', 'Chat IA + autocompletar', 'Modo Agente básico'],
       starter: ['4M créditos/mês', '500 requisições/dia', 'Autocompletar ilimitado', 'Modo Agente completo'],
-      pro: ['15M créditos/mês', '2.000 requisições/dia', 'Indexação completa do código', 'Suporte prioritário'],
-      business: ['40M créditos/mês', '5.000 requisições/dia', 'Modo equipe + acesso direto à API', 'Suporte dedicado'],
+      pro: ['Tudo do Starter, mais:', '15M créditos/mês', '2.000 requisições/dia', 'Indexação completa do código', 'Suporte prioritário'],
+      business: ['Tudo do Pro, mais:', '40M créditos/mês', '5.000 requisições/dia', 'Modo equipe + acesso direto à API', 'Suporte dedicado'],
       enterprise: ['40M créditos por assento, agrupados', 'Requisições ilimitadas', 'Log de auditoria + limites por assento', 'Chaves de provedor próprias (BYOK)', 'Suporte 24/7 + SLA contratual', 'Mínimo de 10 assentos'],
     },
   },

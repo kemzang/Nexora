@@ -1057,6 +1057,30 @@ export async function POST(req: NextRequest) {
       )
 
     /*
+     * Un tour d'agent demande un modele qui AGIT.
+     *
+     * La presence de `tools` dans la requete signe le mode agent. Les
+     * modeles de capacite 2 y repondent mal : au lieu d'appeler l'outil,
+     * ils decrivent ce qu'ils feraient — « Je restaure la page complete
+     * avec les 8 cartes : » — puis s'arretent. L'utilisateur voit un
+     * agent qui annonce et ne fait rien.
+     *
+     * En mode Auto, on releve donc le plancher a 3. En choix EXPLICITE on
+     * ne touche a rien : l'utilisateur a nomme son modele, et c'est la
+     * regle qu'on s'est donnee.
+     *
+     * On ne vide jamais la liste : si aucun candidat n'atteint 3, on garde
+     * l'ordre d'origine plutot que de refuser de repondre.
+     */
+    const avecOutils = Array.isArray(body.tools) && body.tools.length > 0
+    const candidatsPourAgent =
+      avecOutils && choixModele === 'auto'
+        ? (candidates.filter((c) => c.capability >= 3).length > 0
+            ? candidates.filter((c) => c.capability >= 3)
+            : candidates)
+        : candidates
+
+    /*
      * Controle centralise des modeles, promis par la page entreprise.
      *
      * Une equipe peut interdire le modele le plus cher pour tenir son budget,
@@ -1064,7 +1088,7 @@ export async function POST(req: NextRequest) {
      * le choix du modele : le tri par capacite et par cout reste le meme, on
      * ne garde ensuite que ce qui est permis.
      */
-    const permission = filtrerModelesAutorises(candidates, org?.allowedModels)
+    const permission = filtrerModelesAutorises(candidatsPourAgent, org?.allowedModels)
     const candidatsPermis = permission.candidats
     if (permission.configurationVide) {
       console.warn(

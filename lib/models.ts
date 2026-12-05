@@ -1,4 +1,4 @@
-export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'qwen-flash' | 'gpt-oss'
+export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'qwen-flash' | 'gpt-oss' | 'llama-scout' | 'qwen-coder' | 'codestral'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
 
@@ -262,6 +262,65 @@ export const MODELS: Record<ModelId, AIModel> = {
     supportsVision: true,
     creditMultiplier: 22,
   },
+  'llama-scout': {
+    id: 'llama-scout',
+    name: 'Llama 4 Scout',
+    provider: 'OpenRouter',
+    apiIdentifier: 'meta-llama/llama-4-scout',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // Releve sur le catalogue OpenRouter le 5 decembre 2026 : 0,100 $ et
+    // 0,300 $ par million, majores des 5,5 % de commission a l'achat de
+    // credits.
+    inputCostPer1K: 0.0001055,
+    outputCostPer1K: 0.0003165,
+    // 1,31 MILLION de jetons, et il lit les images. C'est le plus grand
+    // contexte du catalogue, pour un tiers du prix de Gemini Flash : de quoi
+    // poser un depot entier dans une question.
+    contextWindow: 1310000,
+    capability: 3,
+    sortOrder: 10,
+    supportsVision: true,
+    // 0,4 : a 50/50 il coute 0,211 $/Mtok, soit 0,528 $/Mcr. Sous le plafond
+    // de 0,600, avec de la marge pour une hausse de leur grille.
+    creditMultiplier: 0.4,
+  },
+  'qwen-coder': {
+    id: 'qwen-coder',
+    name: 'Qwen3 Coder 30B',
+    provider: 'OpenRouter',
+    apiIdentifier: 'qwen/qwen3-coder-30b-a3b-instruct',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // 0,070 $ et 0,280 $ par million au 5 decembre 2026, majores de 5,5 %.
+    inputCostPer1K: 0.00007385,
+    outputCostPer1K: 0.0002954,
+    // Entraine POUR le code, contrairement aux generalistes du meme prix.
+    // C'est ce qui le distingue de Qwen 3.7 Flash, deja au catalogue.
+    contextWindow: 262000,
+    capability: 3,
+    sortOrder: 11,
+    supportsVision: false,
+    // 0,35 : 0,185 $/Mtok a 50/50, soit 0,528 $/Mcr.
+    creditMultiplier: 0.35,
+  },
+  codestral: {
+    id: 'codestral',
+    name: 'Codestral 2508',
+    provider: 'OpenRouter',
+    apiIdentifier: 'mistralai/codestral-2508',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // 0,300 $ et 0,900 $ par million au 5 decembre 2026, majores de 5,5 %.
+    inputCostPer1K: 0.0003165,
+    outputCostPer1K: 0.0009495,
+    // Modele de code de Mistral. Interet reel au-dela de la technique : un
+    // fournisseur europeen, que des acheteurs demandent explicitement.
+    contextWindow: 256000,
+    capability: 3,
+    sortOrder: 12,
+    supportsVision: false,
+    // 1,25 : 0,633 $/Mtok a 50/50, soit 0,506 $/Mcr. Le plus cher des trois,
+    // et toujours sous le plafond.
+    creditMultiplier: 1.25,
+  },
 }
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -361,6 +420,9 @@ export const PLANS: Record<PlanId, Plan> = {
       'glm-flash',
       'qwen-flash',
       'gpt-oss',
+      'llama-scout',
+      'qwen-coder',
+      'codestral',
     ],
     modelsLabel: 'DeepSeek, Gemini, Claude Haiku, Sonnet & Opus',
     features: [
@@ -393,6 +455,9 @@ export const PLANS: Record<PlanId, Plan> = {
       'glm-flash',
       'qwen-flash',
       'gpt-oss',
+      'llama-scout',
+      'qwen-coder',
+      'codestral',
     ],
     features: [
       'Everything in Pro, plus:',
@@ -447,6 +512,9 @@ export const PLANS: Record<PlanId, Plan> = {
       'glm-flash',
       'qwen-flash',
       'gpt-oss',
+      'llama-scout',
+      'qwen-coder',
+      'codestral',
     ],
     features: [
       '40M credits per seat, pooled',

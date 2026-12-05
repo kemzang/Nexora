@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-verify'
-import { type PlanId } from '@/lib/models'
+import { MODELS, type ModelId, type PlanId } from '@/lib/models'
 import { APP_URL } from '@/lib/appUrl'
 
 export const runtime = 'nodejs'
@@ -67,51 +67,61 @@ function buildModels(plan: PlanId, token: string) {
     return { name, model, provider, apiBase, apiKey: token, capabilities, roles }
   }
 
-  // Seul modèle avec une route FIM côté serveur → seul porteur du rôle
-  // autocomplete.
-  const deepseek    = m('DeepSeek Flash',   'deepseek-chat', false, 'openai', FIM_ROLES)
-  const geminiFlash = m('Gemini 3.8 Flash', 'gemini-flash',    true)
-  const geminiPro   = m('Gemini 3.1 Pro',   'gemini-pro',      true)
-  const haiku       = m('Claude Haiku 5.5',  'claude-haiku',    true)
-  const sonnet      = m('Claude Sonnet 5.5', 'claude-sonnet',   true)
-  const opus        = m('Claude Opus 5.5',   'claude-opus',     true)
-  // Servi par OpenRouter. Un million de jetons de contexte pour un vingtieme
-  // du prix de Gemini Flash — c'est sa raison d'etre dans le catalogue. Pas
-  // de vision.
-  const glm         = m('GLM 5.3 Flash',     'glm-flash',       false)
-  // Second gros contexte : repli si GLM tombe.
-  const qwen        = m('Qwen 3.7 Flash',    'qwen-flash',      false)
-  // Poids ouverts : un modele OpenAI sans envoyer le code a OpenAI.
-  const gptOss      = m('GPT-OSS 120B',      'gpt-oss',         false)
+  /*
+   * La liste vient du CATALOGUE, elle n'est plus recopiee ici.
+   *
+   * Les modeles etaient declares a la main dans ce fichier, puis ranges plan
+   * par plan. Ajouter un modele dans `lib/models.ts` ne suffisait donc pas :
+   * il fallait penser a le declarer ICI aussi, sinon il n'atteignait jamais
+   * personne — les utilisateurs recoivent cette reponse, pas le catalogue.
+   *
+   * Desormais tout modele du catalogue est servi. Seul l'ORDRE reste ecrit a
+   * la main, parce qu'il porte une decision : le premier de la liste est le
+   * modele propose par defaut. Un modele absent de l'ordre d'un plan se range
+   * a la fin, donc il apparait tout seul.
+   */
+  const FIM = new Set<ModelId>(['deepseek-chat'])
 
-  // Tous les modèles sont toujours visibles et sélectionnables, quel que soit
-  // le plan : selectBestModel() (lib/models.ts, appelé par
-  // /v1/chat/completions) vérifie déjà côté serveur si le modèle choisi fait
-  // partie du plan de l'utilisateur et bascule silencieusement vers le
-  // meilleur modèle disponible sinon (voir preferredModel dans ce fichier).
-  // Cacher certains modèles ici créait une seconde barrière redondante,
-  // contraire à l'intention d'origine : liste ouverte, restriction à
-  // l'usage. Seul l'ORDRE (donc le modèle proposé par défaut) varie selon le
-  // plan, pas la liste elle-même.
-  switch (plan) {
-    case 'starter':
-      // Haiku 5.5 par défaut : multiplicateur ×1, donc 4x moins de crédits
-      // par jeton que Gemini Flash, pour un modèle plus fort sur le code.
-      return { models: [haiku, sonnet, geminiPro, geminiFlash, deepseek, opus, glm, qwen, gptOss], autocomplete: deepseek }
-    case 'pro':
-      // Claude Sonnet par défaut (excellent pour l'agent / le code)
-      return { models: [sonnet, geminiPro, haiku, geminiFlash, deepseek, opus, glm, qwen, gptOss], autocomplete: deepseek }
-    case 'business':
-      // Claude Sonnet par défaut ; Opus disponible pour le maximum
-      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek, glm, qwen, gptOss], autocomplete: deepseek }
-    case 'enterprise':
-      // Claude Sonnet par défaut ; Opus disponible pour le maximum
-      return { models: [sonnet, opus, geminiPro, haiku, geminiFlash, deepseek, glm, qwen, gptOss], autocomplete: deepseek }
-    default: // free
-      // Haiku 5.5 par défaut : le moins cher du catalogue (×1) et le plus
-      // convaincant en première impression. Le quota gratuit dure 4x plus
-      // longtemps qu'avec Gemini Flash.
-      return { models: [haiku, deepseek, geminiFlash, sonnet, geminiPro, opus, glm, qwen, gptOss], autocomplete: deepseek }
+  function entree(id: ModelId) {
+    const mod = MODELS[id]
+    return m(
+      mod.name,
+      mod.id,
+      mod.supportsVision,
+      'openai',
+      FIM.has(id) ? FIM_ROLES : CHAT_ROLES,
+    )
+  }
+
+  /**
+   * Qui est propose en premier, selon le plan.
+   *
+   * Tous les modeles restent visibles quel que soit le plan :
+   * `selectBestModel` verifie deja cote serveur si le modele choisi en fait
+   * partie, et bascule sinon. Cacher ici creait une seconde barriere
+   * redondante, contraire a l'intention d'origine : liste ouverte,
+   * restriction a l'usage.
+   */
+  const ORDRE: Record<string, ModelId[]> = {
+    // Haiku d'abord : multiplicateur x1, donc quatre fois moins de credits par
+    // jeton que Gemini Flash, pour un modele plus fort sur le code.
+    starter: ['claude-haiku', 'claude-sonnet', 'gemini-pro', 'gemini-flash', 'deepseek-chat', 'claude-opus'],
+    // Sonnet d'abord : le meilleur rapport qualite/prix en mode agent.
+    pro: ['claude-sonnet', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat', 'claude-opus'],
+    business: ['claude-sonnet', 'claude-opus', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat'],
+    enterprise: ['claude-sonnet', 'claude-opus', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat'],
+    // Haiku d'abord aussi : le moins cher du catalogue et le plus convaincant
+    // en premiere impression. Le quota gratuit dure quatre fois plus longtemps
+    // qu'avec Gemini Flash.
+    free: ['claude-haiku', 'deepseek-chat', 'gemini-flash', 'claude-sonnet', 'gemini-pro', 'claude-opus'],
+  }
+
+  const tete = ORDRE[plan] ?? ORDRE.free
+  const reste = (Object.keys(MODELS) as ModelId[]).filter((id) => !tete.includes(id))
+
+  return {
+    models: [...tete, ...reste].map(entree),
+    autocomplete: entree('deepseek-chat'),
   }
 }
 

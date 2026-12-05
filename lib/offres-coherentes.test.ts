@@ -27,7 +27,7 @@ const SOURCE = readFileSync('lib/i18n/translations.ts', 'utf8')
 /** Les blocs `planFeatures`, un par langue. */
 function parLangue(): { langue: number; plans: Record<string, string[]> }[] {
   const blocs: { langue: number; plans: Record<string, string[]> }[] = []
-  const re = /planFeatures: \{(.*?)\n    \},/gs
+  const re = /planFeatures: \{([\s\S]*?)\n    \},/g
   let m: RegExpExecArray | null
   let i = 0
   while ((m = re.exec(SOURCE)) !== null) {
@@ -36,7 +36,7 @@ function parLangue(): { langue: number; plans: Record<string, string[]> }[] {
     // ligne qui suit la DERNIERE entree, si bien qu'exiger un `\n`
     // ratait `enterprise` dans les quatre langues — en silence, puisque
     // les quatre autres plans passaient.
-    for (const [, nom, contenu] of m[1].matchAll(/(\w+): \[(.*?)\],?(?=\n|$)/gs)) {
+    for (const [, nom, contenu] of m[1].matchAll(/(\w+): \[([\s\S]*?)\],?(?=\n|$)/g)) {
       // Les deux styles de guillemets : le francais passe en doubles des
       // qu'une puce contient une apostrophe (« Journal d'audit… »), et ne
       // lire que les simples en perdait la moitie, en silence.

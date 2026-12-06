@@ -125,3 +125,38 @@ describe('budget de raisonnement', () => {
     expect(SOURCE).toMatch(/max_tokens: Math\.floor\(maxTokens \/ 4\)/)
   })
 })
+
+/**
+ * Gemini reflechit PAR DEFAUT, Claude non.
+ *
+ * C'est la difference qui a failli m'echapper. La reflexion etendue
+ * d'Anthropic reste desactivee tant qu'on n'envoie pas `thinking`, et
+ * `buildAnthropicBody` ne l'envoie pas : rien a borner de ce cote.
+ *
+ * Gemini, lui, reflechit sans qu'on le demande, et ces jetons sortent du
+ * meme budget que la reponse. Sans borne, il peut consommer tout son
+ * budget a penser et s'arreter avant d'avoir repondu ou appele un outil.
+ */
+describe('reflexion des fournisseurs natifs', () => {
+  const ROUTE = readFileSync(
+    join(__dirname, '..', 'app/api/proxy/model-proxy/v1/chat/completions/route.ts'),
+    'utf8',
+  )
+  const ANTHROPIC = readFileSync(join(__dirname, 'anthropicMessages.ts'), 'utf8')
+
+  it('Gemini recoit un budget de reflexion borne', () => {
+    expect(ROUTE).toContain('thinkingConfig')
+    expect(ROUTE).toMatch(/thinkingBudget: Math\.floor\(maxSortie \/ 4\)/)
+  })
+
+  it('Claude ne recoit pas de reflexion etendue', () => {
+    // L'activer changerait le comportement et le cout sans qu_on l_ait
+    // demande. Tant qu_on ne l_active pas, il n_y a rien a borner.
+    expect(ANTHROPIC).not.toMatch(/thinking\s*:/)
+  })
+
+  it('la borne de reflexion suit le budget, elle n_est pas figee', () => {
+    // Un nombre en dur deviendrait faux des qu_un plan change de plafond.
+    expect(ROUTE).not.toMatch(/thinkingBudget: \d+/)
+  })
+})

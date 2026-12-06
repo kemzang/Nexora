@@ -753,11 +753,29 @@ function buildGeminiBody(body: any): any {
     .map((m: any) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
     .join('\n')
 
+  const maxSortie = body.max_tokens ?? 4096
   const req: any = {
     contents: buildGeminiContents(body.messages),
     generationConfig: {
       temperature: body.temperature ?? 0.7,
-      maxOutputTokens: body.max_tokens ?? 4096,
+      maxOutputTokens: maxSortie,
+      /*
+       * Gemini reflechit PAR DEFAUT, et ces jetons sortent du meme budget
+       * que la reponse.
+       *
+       * C'est la difference avec Claude : la reflexion etendue d'Anthropic
+       * est desactivee tant qu'on n'envoie pas `thinking`, et
+       * `buildAnthropicBody` ne l'envoie pas. Chez Gemini il faut au
+       * contraire la BORNER, sinon le modele peut consommer tout son
+       * budget a penser et s'arreter avant d'avoir repondu ou appele un
+       * outil.
+       *
+       * Un quart, comme pour les modeles OpenRouter : large pour decider,
+       * et les trois quarts restent pour faire.
+       */
+      thinkingConfig: {
+        thinkingBudget: Math.floor(maxSortie / 4),
+      },
     },
   }
   if (system) req.systemInstruction = { parts: [{ text: system }] }

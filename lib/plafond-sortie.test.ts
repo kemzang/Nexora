@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODELS, type ModelId } from './models'
 
@@ -79,5 +81,47 @@ describe('limites de sortie du catalogue', () => {
       .filter(([, effectif]) => effectif < 8192)
       .map(([id, effectif]) => `${id}: ${effectif}`)
     expect(maigres).toEqual([])
+  })
+})
+
+/**
+ * Le raisonnement ne doit pas manger la reponse.
+ *
+ * Relever le plafond de sortie recule le mur ; il ne l'enleve pas. La
+ * cause reelle est que le raisonnement se compte dans le MEME budget que
+ * la reponse, et que rien ne le limitait : un modele pouvait reflechir
+ * quarante secondes, epuiser le budget, et s'arreter avant d'avoir ecrit
+ * un mot ou appele un outil.
+ *
+ * Le parametre n'est accepte que par une partie des modeles. Releve le
+ * 6 decembre 2026 sur `supported_parameters` du catalogue OpenRouter :
+ * GLM Flash, Qwen Flash et GPT-OSS le declarent ; Llama Scout, Qwen Coder
+ * et Codestral ne raisonnent pas du tout. L'envoyer aux seconds
+ * produirait un 400.
+ */
+describe('budget de raisonnement', () => {
+  const SOURCE = readFileSync(
+    join(__dirname, '..', 'app/api/proxy/model-proxy/v1/chat/completions/route.ts'),
+    'utf8',
+  )
+
+  it('n_est envoye qu_aux modeles qui le declarent', () => {
+    const m = SOURCE.match(/const RAISONNEURS = new Set\(\[([^\]]*)\]\)/)
+    expect(m, 'liste RAISONNEURS introuvable').toBeTruthy()
+    const liste = [...m![1].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    expect(liste.sort()).toEqual(['glm-flash', 'gpt-oss', 'qwen-flash'])
+  })
+
+  it('se calcule sur le modele reellement appele', () => {
+    // `sendUpstream` sert aussi aux replis : calculer sur le modele
+    // primaire enverrait `reasoning` a un modele qui ne l_accepte pas.
+    expect(SOURCE).toContain('budgetRaisonnement(model)')
+    expect(SOURCE).not.toMatch(/RAISONNEURS\.has\(primary\.id\)/)
+  })
+
+  it('laisse la majorite du budget a la reponse', () => {
+    // Un quart suffit pour decider quoi faire ; les trois quarts restants
+    // servent a le faire.
+    expect(SOURCE).toMatch(/max_tokens: Math\.floor\(maxTokens \/ 4\)/)
   })
 })

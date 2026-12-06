@@ -1246,6 +1246,31 @@ export async function POST(req: NextRequest) {
           })
         : messages
 
+    /*
+     * Borner le RAISONNEMENT, pas seulement la reponse.
+     *
+     * Relever le plafond de sortie recule le mur ; il ne l'enleve pas. La
+     * vraie cause est ailleurs : le raisonnement se compte dans le meme
+     * budget que la reponse, et rien ne le limitait. Un modele pouvait
+     * donc reflechir quarante secondes, epuiser le budget, et s'arreter
+     * avant d'avoir ecrit un mot ou appele un outil.
+     *
+     * Un quart du budget, c'est large pour decider quoi faire et ca laisse
+     * les trois quarts pour le faire. Le parametre n'est envoye qu'aux
+     * modeles qui le declarent : releve le 6 decembre 2026 sur
+     * `supported_parameters` du catalogue OpenRouter, trois de nos modeles
+     * l'acceptent (GLM Flash, Qwen Flash, GPT-OSS) et trois ne raisonnent
+     * pas du tout. L'envoyer aux autres produirait un 400.
+     */
+    const RAISONNEURS = new Set(['glm-flash', 'qwen-flash', 'gpt-oss'])
+    // Calcule depuis le modele REELLEMENT appele, pas depuis le primaire :
+    // `sendUpstream` sert aussi aux replis, et envoyer `reasoning` a un
+    // modele qui ne le declare pas produit un 400.
+    const budgetRaisonnement = (m: AIModel) =>
+      RAISONNEURS.has(m.id)
+        ? { reasoning: { max_tokens: Math.floor(maxTokens / 4) } }
+        : {}
+
     const sendUpstream = (model: AIModel, modelRoute: any, apiKey: string, msgs: any[]) => {
       if (modelRoute.format === 'openai') {
         return fetch(modelRoute.baseUrl, {
@@ -1253,6 +1278,7 @@ export async function POST(req: NextRequest) {
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
           body: JSON.stringify({
             ...rest,
+            ...budgetRaisonnement(model),
             model: model.apiIdentifier,
             messages: msgs,
             stream,

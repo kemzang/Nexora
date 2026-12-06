@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import { getModelsForPlan, MODELS, PLANS, type ModelId, type PlanId } from './models'
+
+/**
+ * Un plan ne propose que ce qu'il sert.
+ *
+ * L'intention d'origine etait « liste ouverte, restriction a l'usage » :
+ * montrer tout le catalogue, et laisser le serveur basculer vers un modele
+ * autorise. En pratique, ca donnait le pire des deux mondes.
+ *
+ * Le 6 decembre 2026, Bryan — sur starter — a demande pourquoi son journal
+ * mentionnait `claude-sonnet`. Il etait en DEUXIEME position de l'ordre du
+ * plan starter, alors que ce plan ne l'inclut pas. Le selecteur le
+ * proposait donc en tete ; le serveur servait silencieusement autre chose.
+ * L'utilisateur croyait travailler sur Sonnet en etant sur Haiku.
+ *
+ * Le serveur faisait bien son travail — aucune fuite, aucun surcout. C'est
+ * l'AFFICHAGE qui mentait.
+ */
+
+const PLAN_IDS: PlanId[] = ['free', 'starter', 'pro', 'business', 'enterprise']
+
+/** L'ordre d'affichage declare dans la route, relu depuis la source. */
+function ordreDeLaRoute(): Record<string, string[]> {
+  const { readFileSync } = require('node:fs') as typeof import('node:fs')
+  const { join } = require('node:path') as typeof import('node:path')
+  const src = readFileSync(
+    join(__dirname, '..', 'app/api/proxy/ide/list-assistants/route.ts'),
+    'utf8',
+  )
+  const bloc = src.match(/const ORDRE: Record<string, ModelId\[\]> = \{([\s\S]*?)\n  \}/)
+  if (!bloc) throw new Error('ORDRE introuvable')
+  const res: Record<string, string[]> = {}
+  for (const m of bloc[1].matchAll(/(\w+): \[([^\]]*)\]/g)) {
+    res[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])
+  }
+  return res
+}
+
+describe('modeles proposes par plan', () => {
+  const ORDRE = ordreDeLaRoute()
+
+  it('aucun ordre ne cite un modele hors de son plan', () => {
+    // C'est la faute d'origine : `claude-sonnet` en 2e position du plan
+    // starter, qui ne l'inclut pas.
+    const fautes: string[] = []
+    for (const plan of PLAN_IDS) {
+      const autorises = new Set(getModelsForPlan(plan))
+      for (const id of ORDRE[plan] ?? []) {
+        if (!autorises.has(id as ModelId)) fautes.push(`${plan} propose ${id}`)
+      }
+    }
+    expect(fautes).toEqual([])
+  })
+
+  it('chaque plan propose au moins un modele', () => {
+    // Filtrer sans garde pourrait vider la liste et laisser l'utilisateur
+    // sans aucun modele — une panne pire que l'affichage trompeur.
+    for (const plan of PLAN_IDS) {
+      expect(getModelsForPlan(plan).length, `plan ${plan}`).toBeGreaterThan(0)
+    }
+  })
+
+  it('tout modele d_un plan existe dans le catalogue', () => {
+    const fautes: string[] = []
+    for (const plan of PLAN_IDS) {
+      for (const id of getModelsForPlan(plan)) {
+        if (!MODELS[id]) fautes.push(`${plan} -> ${id}`)
+      }
+    }
+    expect(fautes).toEqual([])
+  })
+
+  it('un plan superieur n_offre jamais moins qu_un plan inferieur', () => {
+    // Un palier payant qui retire un modele au palier precedent serait une
+    // regression visible par l_utilisateur le jour de son upgrade.
+    const ordre: PlanId[] = ['free', 'starter', 'pro', 'business']
+    for (let i = 1; i < ordre.length; i++) {
+      const bas = new Set(getModelsForPlan(ordre[i - 1]))
+      const haut = new Set(getModelsForPlan(ordre[i]))
+      const perdus = [...bas].filter((m) => !haut.has(m))
+      expect(perdus, `${ordre[i]} perd des modeles de ${ordre[i - 1]}`).toEqual([])
+    }
+  })
+
+  it('PLANS et getModelsForPlan disent la meme chose', () => {
+    for (const plan of PLAN_IDS) {
+      const declare = (PLANS as any)[plan]?.models
+      if (!declare) continue
+      expect(getModelsForPlan(plan).sort()).toEqual([...declare].sort())
+    }
+  })
+})

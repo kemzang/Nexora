@@ -24,7 +24,10 @@ const SOURCE = readFileSync(
 describe('la config servie suit le catalogue', () => {
   it('construit la liste depuis MODELS, sans la recopier', () => {
     expect(SOURCE).toContain('Object.keys(MODELS)')
-    expect(SOURCE).toContain("import { MODELS, type ModelId, type PlanId }")
+    // L'import est verifie par son CONTENU, pas par sa ligne exacte :
+    // ajouter un symbole a cote de MODELS ne doit pas faire echouer un
+    // test dont l'objet est « la liste vient du catalogue ».
+    expect(SOURCE).toMatch(/import \{[^}]*\bMODELS\b[^}]*\} from '@\/lib\/models'/)
   })
 
   it("ne déclare plus de modèle à la main", () => {

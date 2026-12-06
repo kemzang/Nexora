@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-verify'
-import { MODELS, type ModelId, type PlanId } from '@/lib/models'
+import { getModelsForPlan, MODELS, type ModelId, type PlanId } from '@/lib/models'
 import { APP_URL } from '@/lib/appUrl'
 
 export const runtime = 'nodejs'
@@ -96,16 +96,32 @@ function buildModels(plan: PlanId, token: string) {
   /**
    * Qui est propose en premier, selon le plan.
    *
-   * Tous les modeles restent visibles quel que soit le plan :
-   * `selectBestModel` verifie deja cote serveur si le modele choisi en fait
-   * partie, et bascule sinon. Cacher ici creait une seconde barriere
-   * redondante, contraire a l'intention d'origine : liste ouverte,
-   * restriction a l'usage.
+   * ON NE SERT QUE LES MODELES DU PLAN.
+   *
+   * L'intention d'origine etait « liste ouverte, restriction a l'usage » :
+   * tout montrer, et laisser `selectBestModel` basculer cote serveur. En
+   * pratique ca donnait le pire des deux mondes.
+   *
+   * Un utilisateur starter voyait `claude-sonnet` en DEUXIEME position de
+   * son sélecteur — un modele que son plan n'inclut pas. Il le choisissait,
+   * le journal affichait `model: claude-sonnet`, et le serveur servait
+   * silencieusement autre chose. Il croyait donc travailler sur Sonnet
+   * alors qu'il etait sur Haiku, sans qu'aucun message ne le dise.
+   *
+   * Vu le 6 decembre 2026 : Bryan, sur starter, a demande pourquoi son
+   * journal mentionnait claude-sonnet.
+   *
+   * Montrer un modele hors plan n'est une bonne idee que si on le MARQUE
+   * comme tel. Tant que l'extension n'affiche pas cette distinction, le
+   * moins trompeur est de ne proposer que ce qui est reellement servi.
    */
   const ORDRE: Record<string, ModelId[]> = {
     // Haiku d'abord : multiplicateur x1, donc quatre fois moins de credits par
     // jeton que Gemini Flash, pour un modele plus fort sur le code.
-    starter: ['claude-haiku', 'claude-sonnet', 'gemini-pro', 'gemini-flash', 'deepseek-chat', 'claude-opus'],
+    // Ni Sonnet, ni Pro, ni Opus : le plan starter ne les inclut pas. Ils
+    // y figuraient, en 2e, 3e et 6e position — d'ou la surprise de Bryan
+    // en lisant « claude-sonnet » dans son journal.
+    starter: ['claude-haiku', 'gemini-flash', 'deepseek-chat', 'glm-flash', 'qwen-flash', 'gpt-oss'],
     // Sonnet d'abord : le meilleur rapport qualite/prix en mode agent.
     pro: ['claude-sonnet', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat', 'claude-opus'],
     business: ['claude-sonnet', 'claude-opus', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat'],
@@ -113,11 +129,16 @@ function buildModels(plan: PlanId, token: string) {
     // Haiku d'abord aussi : le moins cher du catalogue et le plus convaincant
     // en premiere impression. Le quota gratuit dure quatre fois plus longtemps
     // qu'avec Gemini Flash.
-    free: ['claude-haiku', 'deepseek-chat', 'gemini-flash', 'claude-sonnet', 'gemini-pro', 'claude-opus'],
+    free: ['claude-haiku', 'deepseek-chat', 'gemini-flash', 'glm-flash', 'qwen-flash', 'gpt-oss'],
   }
 
-  const tete = ORDRE[plan] ?? ORDRE.free
-  const reste = (Object.keys(MODELS) as ModelId[]).filter((id) => !tete.includes(id))
+  // Le plan fait foi. Un identifiant de l'ORDRE absent du plan est une
+  // incoherence de configuration, pas une offre : on l'ecarte.
+  const autorises = new Set(getModelsForPlan(plan))
+  const tete = (ORDRE[plan] ?? ORDRE.free).filter((id) => autorises.has(id))
+  const reste = (Object.keys(MODELS) as ModelId[]).filter(
+    (id) => autorises.has(id) && !tete.includes(id),
+  )
 
   return {
     models: [...tete, ...reste].map(entree),

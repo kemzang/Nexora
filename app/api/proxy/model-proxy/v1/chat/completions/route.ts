@@ -107,22 +107,34 @@ const createdAtCache = new BoundedTtlMap<{
 /*
  * Plafond de tokens de SORTIE par requete.
  *
- * Le palier gratuit etait a 2048, en dessous des 4096 que l'extension demande :
- * chaque reponse etait donc tronquee, et une reponse coupee en plein milieu
- * d'une fonction rend du code syntaxiquement casse. L'utilisateur relance
- * alors sa demande — ce qui coute PLUS cher qu'une reponse complete du premier
- * coup, en plus de donner l'impression que le modele est mauvais.
+ * ON PAIE CE QUI EST GENERE, PAS CE QUI EST AUTORISE.
  *
- * Un plafond bas n'economise donc rien : il transforme une requete utile en
- * deux requetes inutilisables. 4096 est le minimum viable pour de la
- * generation de code.
+ * Un plafond a 32 000 avec une reponse de 500 jetons coute 500 jetons. Un
+ * modele s'arrete quand il a fini ; il ne remplit pas son plafond pour le
+ * plaisir. Celui-ci ne mord donc que lorsque le modele a REELLEMENT besoin
+ * de plus — c'est-a-dire au pire moment pour le couper.
+ *
+ * Le raisonnement du modele compte dans ce budget. A 4096, un modele qui
+ * reflechit quarante secondes l'epuise avant d'avoir ecrit un mot ou
+ * appele un outil. L'utilisateur voit alors un agent qui « parle au lieu
+ * d'agir » : en realite il n'a jamais eu de quoi aller jusqu'a l'action.
+ *
+ * Ce qui borne la depense, c'est le QUOTA MENSUEL (`tokensPerMonth`), qui
+ * bloque a zero credit. Le plafond par requete est une seconde serrure sur
+ * une porte deja fermee : il ne protege que de l'emballement d'un modele
+ * qui boucle, et une reponse coupee coute de toute facon deux requetes au
+ * lieu d'une puisqu'il faut relancer.
+ *
+ * Les valeurs restent au-dessous de ce que les modeles acceptent (voir
+ * `maxOutput` dans le catalogue, de 8 192 a 943 718) : elles bornent
+ * l'emballement sans jamais couper un travail normal.
  */
 const MAX_TOKENS_PER_PLAN: Record<PlanId, number> = {
-  free: 4096,
-  starter: 8192,
-  pro: 16384,
-  business: 32768,
-  enterprise: 64000,
+  free: 16384,
+  starter: 32768,
+  pro: 64000,
+  business: 128000,
+  enterprise: 200000,
 }
 
 const API_ROUTES: Record<string, { baseUrl: string; keyEnv: string; format: 'openai' | 'anthropic' | 'gemini' }> = {
@@ -1101,7 +1113,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No model available for this plan' }, { status: 500 })
     }
 
-    let maxTokens = Math.min(rest.max_tokens ?? MAX_TOKENS_PER_PLAN[userPlan] ?? 4096, MAX_TOKENS_PER_PLAN[userPlan] ?? 4096)
+    /*
+     * Trois bornes, et la plus basse gagne.
+     *
+     * 1. ce que l'extension demande ;
+     * 2. le plafond du plan ;
+     * 3. ce que le MODELE accepte.
+     *
+     * La troisieme manquait. Le plafond du plan s'appliquait a tous les
+     * modeles sans distinction : cale assez bas pour que Llama Scout
+     * (16 384) passe, il coupait GLM Flash (943 718) au meme endroit.
+     * Releve sans cette borne, il ferait l'inverse — un 400 du fournisseur
+     * sur les modeles les plus brides.
+     */
+    const plafondPlan = MAX_TOKENS_PER_PLAN[userPlan] ?? 4096
+    const plafondModele = candidatsPermis[0].maxOutput
+    /*
+     * Quatrieme borne : la place qu'il faut laisser a la CONVERSATION.
+     *
+     * La reponse est reservee dans la fenetre de contexte
+     * (`maxInputChars = (contextWindow - maxTokens) * 4`). Chez certains
+     * modeles la sortie maximale du fournisseur occupe presque toute la
+     * fenetre — GPT-OSS accepte 117 964 jetons pour une fenetre de
+     * 131 000. Reserver cela ne laisserait que 13 000 jetons d'entree :
+     * une conversation de taille normale serait refusee pour faire de la
+     * place a une reponse que le modele n'ecrira jamais entierement.
+     *
+     * Un quart de la fenetre est largement au-dessus de toute reponse
+     * reelle, et laisse les trois quarts a la conversation.
+     */
+    const plafondFenetre = Math.floor(candidatsPermis[0].contextWindow / 4)
+    let maxTokens = Math.min(
+      rest.max_tokens ?? plafondPlan,
+      plafondPlan,
+      plafondModele,
+      plafondFenetre,
+    )
 
     /**
      * Adapter la requete au solde, au lieu de la refuser.

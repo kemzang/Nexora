@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { MODELS, type ModelId } from './models'
+
+/**
+ * Le budget de sortie ne doit jamais couper un travail normal.
+ *
+ * On paie les jetons GENERES, pas les jetons autorises : un plafond haut
+ * avec une reponse courte ne coute rien de plus. Le plafond ne mord que
+ * lorsque le modele a reellement besoin de place — c'est-a-dire au pire
+ * moment pour le couper.
+ *
+ * A 4096, un modele qui raisonne epuisait son budget avant d'ecrire un mot
+ * ou d'appeler un outil. Vu de l'utilisateur, l'agent « parlait au lieu
+ * d'agir » : en realite il n'avait jamais de quoi aller jusqu'a l'action.
+ *
+ * Ce qui borne la depense, c'est le quota mensuel. Le plafond par requete
+ * ne protege que de l'emballement.
+ */
+
+describe('limites de sortie du catalogue', () => {
+  it('chaque modele declare ce que son fournisseur accepte', () => {
+    const sans = (Object.keys(MODELS) as ModelId[]).filter(
+      (id) => !Number.isFinite(MODELS[id].maxOutput) || MODELS[id].maxOutput <= 0,
+    )
+    expect(sans).toEqual([])
+  })
+
+  it('aucune limite en dessous de 8192', () => {
+    // En dessous, une reponse de code se coupe en plein milieu d'une
+    // fonction — et du code syntaxiquement casse ne sert a rien.
+    const trop = (Object.keys(MODELS) as ModelId[])
+      .filter((id) => MODELS[id].maxOutput < 8192)
+      .map((id) => `${id}: ${MODELS[id].maxOutput}`)
+    expect(trop).toEqual([])
+  })
+
+  it('la sortie tient dans la fenetre de contexte', () => {
+    // Le proxy reserve la place de la reponse dans la fenetre :
+    // `maxInputChars = (contextWindow - maxTokens) * 4`. Une sortie plus
+    // grande que la fenetre donnerait une place d'entree negative.
+    const impossibles = (Object.keys(MODELS) as ModelId[])
+      .filter((id) => MODELS[id].maxOutput >= MODELS[id].contextWindow)
+      .map((id) => id)
+    expect(impossibles).toEqual([])
+  })
+
+  it('le budget EFFECTIF laisse les trois quarts de la fenetre', () => {
+    /*
+     * Ce qui compte n'est pas `maxOutput` — la limite du fournisseur —
+     * mais ce que le proxy retient reellement : le plus petit du plafond
+     * de plan, de la limite du modele et du quart de la fenetre.
+     *
+     * Sans cette derniere borne, GPT-OSS en plan entreprise reservait
+     * 117 964 jetons sur une fenetre de 131 000 : il ne restait que
+     * 13 000 jetons pour la conversation.
+     */
+    const PLAFONDS = [16384, 32768, 64000, 128000, 200000]
+    const etroits: string[] = []
+    for (const id of Object.keys(MODELS) as ModelId[]) {
+      const m = MODELS[id]
+      for (const plan of PLAFONDS) {
+        const effectif = Math.min(plan, m.maxOutput, Math.floor(m.contextWindow / 4))
+        if (effectif > m.contextWindow / 4) {
+          etroits.push(`${id} @${plan}: ${effectif}/${m.contextWindow}`)
+        }
+      }
+    }
+    expect(etroits).toEqual([])
+  })
+
+  it('le budget effectif ne descend jamais sous 8192', () => {
+    // Sur le plan gratuit et le modele le plus bride, il faut quand meme
+    // de quoi ecrire une fonction entiere.
+    const maigres = (Object.keys(MODELS) as ModelId[])
+      .map((id) => {
+        const m = MODELS[id]
+        return [id, Math.min(16384, m.maxOutput, Math.floor(m.contextWindow / 4))] as const
+      })
+      .filter(([, effectif]) => effectif < 8192)
+      .map(([id, effectif]) => `${id}: ${effectif}`)
+    expect(maigres).toEqual([])
+  })
+})

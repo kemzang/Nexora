@@ -11,6 +11,22 @@ export interface AIModel {
   inputCostPer1K: number
   outputCostPer1K: number
   contextWindow: number
+  /**
+   * Jetons de SORTIE que le fournisseur accepte au maximum.
+   *
+   * Sans cette borne, le plafond par plan s'appliquait a tous les modeles
+   * sans distinction. Cale sur le plus bride, il coupait tous les autres :
+   * un utilisateur sur GLM Flash, qui accepte 943 718 jetons, etait arrete
+   * a 4 096.
+   *
+   * Les valeurs OpenRouter ont ete RELEVEES le 6 decembre 2026 sur
+   * `top_provider.max_completion_tokens`. Les trois autres fournisseurs
+   * n'exposent pas de catalogue public equivalent : leurs valeurs viennent
+   * de la documentation, et restent a confirmer par un appel reel.
+   *
+   * A reverifier quand un modele change de version — ces limites bougent.
+   */
+  maxOutput: number
   capability: number
   sortOrder: number
   supportsVision: boolean
@@ -88,6 +104,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: 0.0003,
     outputCostPer1K: 0.0012,
     contextWindow: 64000,
+    // Documente par DeepSeek (defaut 4096). A confirmer par un appel reel.
+    maxOutput: 8192,
     capability: 3,
     sortOrder: 1,
     supportsVision: false,
@@ -113,6 +131,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: Date.now() >= GEMINI_FLASH_DOUBLEMENT ? 0.0015 : 0.00075,
     outputCostPer1K: Date.now() >= GEMINI_FLASH_DOUBLEMENT ? 0.0075 : 0.00375,
     contextWindow: 1000000,
+    // Documente par Google. A confirmer par un appel reel.
+    maxOutput: 65536,
     capability: 2,
     sortOrder: 2,
     supportsVision: true,
@@ -143,6 +163,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: 0.002,
     outputCostPer1K: 0.012,
     contextWindow: 1000000,
+    // Documente par Google. A confirmer par un appel reel.
+    maxOutput: 65536,
     capability: 3,
     sortOrder: 3,
     supportsVision: true,
@@ -157,6 +179,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: 0.0001,
     outputCostPer1K: 0.0005,
     contextWindow: 1000000,
+    // Documente par Anthropic. A confirmer par un appel reel.
+    maxOutput: 64000,
     capability: 3,
     sortOrder: 4,
     supportsVision: true,
@@ -171,6 +195,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: 0.002,
     outputCostPer1K: 0.010,
     contextWindow: 1000000,
+    // Documente par Anthropic. A confirmer par un appel reel.
+    maxOutput: 64000,
     capability: 4,
     sortOrder: 5,
     supportsVision: true,
@@ -195,6 +221,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // Flash. C'est la raison d'etre de ce modele dans le catalogue : ni
     // Cursor ni Copilot ne proposent ca.
     contextWindow: 1048000,
+    // Releve sur OpenRouter le 6 decembre 2026.
+    maxOutput: 943718,
     capability: 2,
     sortOrder: 7,
     supportsVision: false,
@@ -220,6 +248,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // pour la seule capacite qui nous distingue serait un point unique de
     // defaillance.
     contextWindow: 1000000,
+    // Releve sur OpenRouter le 6 decembre 2026.
+    maxOutput: 65536,
     capability: 2,
     sortOrder: 8,
     supportsVision: false,
@@ -241,6 +271,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // modele OpenAI sans envoyer le code a OpenAI. C'est une reponse a une
     // question que posent les equipes, pas une ligne de catalogue de plus.
     contextWindow: 131000,
+    // Releve sur OpenRouter le 6 decembre 2026.
+    maxOutput: 117964,
     capability: 3,
     sortOrder: 9,
     supportsVision: false,
@@ -257,6 +289,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     inputCostPer1K: 0.004,
     outputCostPer1K: 0.020,
     contextWindow: 1000000,
+    // Documente par Anthropic. A confirmer par un appel reel.
+    maxOutput: 64000,
     capability: 5,
     sortOrder: 6,
     supportsVision: true,
@@ -277,6 +311,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // contexte du catalogue, pour un tiers du prix de Gemini Flash : de quoi
     // poser un depot entier dans une question.
     contextWindow: 1310000,
+    // Releve sur OpenRouter le 6 decembre 2026 — le plus bride du catalogue.
+    maxOutput: 16384,
     capability: 3,
     sortOrder: 10,
     supportsVision: true,
@@ -296,6 +332,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // Entraine POUR le code, contrairement aux generalistes du meme prix.
     // C'est ce qui le distingue de Qwen 3.7 Flash, deja au catalogue.
     contextWindow: 262000,
+    // Releve sur OpenRouter le 6 decembre 2026.
+    maxOutput: 235929,
     capability: 3,
     sortOrder: 11,
     supportsVision: false,
@@ -314,6 +352,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     // Modele de code de Mistral. Interet reel au-dela de la technique : un
     // fournisseur europeen, que des acheteurs demandent explicitement.
     contextWindow: 256000,
+    // Releve sur OpenRouter le 6 decembre 2026.
+    maxOutput: 204800,
     capability: 3,
     sortOrder: 12,
     supportsVision: false,

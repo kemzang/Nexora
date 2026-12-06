@@ -83,6 +83,51 @@ describe('modeles proposes par plan', () => {
     }
   })
 
+  it('starter ne sert pas exactement le meme catalogue que free', () => {
+    // Jusqu'au 6 decembre 2026 les deux listes etaient identiques, aux six
+    // memes modeles. Starter a 5 $ n'achetait donc que du quota : un prospect
+    // qui comparait les deux pages ne voyait aucune difference de capacite.
+    // Cette assertion existe pour qu'un futur allegement de la liste ne les
+    // refasse pas coincider sans que personne ne s'en apercoive.
+    const free = new Set(getModelsForPlan('free'))
+    const starter = getModelsForPlan('starter')
+    const enPlus = starter.filter((m) => !free.has(m))
+    expect(enPlus.length, 'starter n_ajoute rien a free').toBeGreaterThan(0)
+  })
+
+  it('un modele ajoute a starter ne coute pas plus cher que ceux deja servis', () => {
+    // La raison pour laquelle ces trois-la pouvaient descendre dans starter
+    // sans toucher la marge : ils sortent moins cher par jeton que le plus
+    // cher que ce plan servait deja. Si quelqu'un ajoute demain un modele a
+    // x11 au meme endroit, 4M credits ne financeront plus le mois et le test
+    // le dira avant le client.
+    const free = new Set(getModelsForPlan('free'))
+    const dejaLa = getModelsForPlan('starter').filter((m) => free.has(m))
+    const plafond = Math.max(...dejaLa.map((m) => MODELS[m].outputCostPer1K))
+    const plafondMulti = Math.max(...dejaLa.map((m) => MODELS[m].creditMultiplier))
+
+    for (const id of getModelsForPlan('starter')) {
+      if (free.has(id)) continue
+      expect(MODELS[id].outputCostPer1K, `${id} sort plus cher que le plan`).toBeLessThanOrEqual(
+        plafond,
+      )
+      expect(MODELS[id].creditMultiplier, `${id} consomme plus vite que le plan`).toBeLessThanOrEqual(
+        plafondMulti,
+      )
+    }
+  })
+
+  it('les modeles chers restent la raison de passer a Pro', () => {
+    // Sonnet (x11), Gemini Pro (x12) et Opus (x22) : a 4M credits un seul tour
+    // d'agent en coute ~440 000, soit neuf tours pour le mois entier. Les
+    // descendre dans starter promettrait ce que le plafond ne peut pas payer.
+    const starter = new Set(getModelsForPlan('starter'))
+    for (const id of ['claude-sonnet', 'claude-opus', 'gemini-pro'] as ModelId[]) {
+      expect(starter.has(id), `${id} ne doit pas etre dans starter`).toBe(false)
+      expect(new Set(getModelsForPlan('pro')).has(id), `${id} doit rester dans pro`).toBe(true)
+    }
+  })
+
   it('PLANS et getModelsForPlan disent la meme chose', () => {
     for (const plan of PLAN_IDS) {
       const declare = (PLANS as any)[plan]?.models

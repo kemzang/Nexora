@@ -121,7 +121,22 @@ function buildModels(plan: PlanId, token: string) {
     // Ni Sonnet, ni Pro, ni Opus : le plan starter ne les inclut pas. Ils
     // y figuraient, en 2e, 3e et 6e position — d'ou la surprise de Bryan
     // en lisant « claude-sonnet » dans son journal.
-    starter: ['claude-haiku', 'gemini-flash', 'deepseek-chat', 'glm-flash', 'qwen-flash', 'gpt-oss'],
+    // Qwen Coder et Codestral juste apres Haiku : ce sont les deux modeles
+    // specialises code du plan, et c'est ce que Starter vend. Haiku garde la
+    // premiere place malgre son x1 contre x0,35 — il est le plus sur en
+    // premiere impression, et selectBestModel ira chercher le moins cher
+    // des que la question s'y prete.
+    starter: [
+      'claude-haiku',
+      'qwen-coder',
+      'codestral',
+      'gemini-flash',
+      'deepseek-chat',
+      'llama-scout',
+      'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
+    ],
     // Sonnet d'abord : le meilleur rapport qualite/prix en mode agent.
     pro: ['claude-sonnet', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat', 'claude-opus'],
     business: ['claude-sonnet', 'claude-opus', 'gemini-pro', 'claude-haiku', 'gemini-flash', 'deepseek-chat'],

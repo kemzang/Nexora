@@ -217,7 +217,7 @@ const fr: Translations = {
     },
     planFeatures: {
       free: ['500k crédits/mois', '200 requêtes/jour', 'Chat IA + autocomplétion de base', 'Mode Agent de base'],
-      starter: ['4M crédits/mois', '500 requêtes/jour', 'Autocomplétion illimitée', 'Mode Agent complet'],
+      starter: ['4M crédits/mois', '500 requêtes/jour', 'Autocomplétion illimitée', 'Mode Agent complet', 'Modèles spécialisés code', 'Modèle à long contexte pour interroger tout un dépôt'],
       pro: ['Tout ce qui est dans Starter, plus :', '15M crédits/mois', '2 000 requêtes/jour', 'Indexation complète du code', 'Support prioritaire'],
       business: ['Tout ce qui est dans Pro, plus :', '40M crédits/mois', '5 000 requêtes/jour', 'Mode équipe + accès API direct', 'Support dédié'],
       enterprise: ['40M crédits par siège, mutualisés', 'Requêtes illimitées', "Journal d'audit + plafonds par siège", 'Clés fournisseur de votre équipe (BYOK)', 'Support 24/7 + SLA contractuel', '10 sièges minimum'],
@@ -399,7 +399,7 @@ const en: Translations = {
     },
     planFeatures: {
       free: ['500K credits/month', '200 requests/day', 'AI chat + basic autocomplete', 'Basic Agent mode'],
-      starter: ['4M credits/mo', '500 requests/day', 'Unlimited autocomplete', 'Full Agent mode'],
+      starter: ['4M credits/mo', '500 requests/day', 'Unlimited autocomplete', 'Full Agent mode', 'Code-specialised models', 'Long-context model for whole-repository questions'],
       pro: ['Everything in Starter, plus:', '15M credits/mo', '2,000 requests/day', 'Full codebase indexing', 'Priority support'],
       business: ['Everything in Pro, plus:', '40M credits/mo', '5,000 requests/day', 'Team mode + direct API access', 'Dedicated support'],
       enterprise: ['40M credits per seat, pooled', 'Unlimited requests', 'Audit log + per-seat spend limits', 'Bring your own provider keys (BYOK)', '24/7 support + contractual SLA', '10 seats minimum'],
@@ -581,7 +581,7 @@ const es: Translations = {
     },
     planFeatures: {
       free: ['500k créditos/mes', '200 solicitudes/día', 'Chat IA + autocompletado básico', 'Modo Agente básico'],
-      starter: ['4M créditos/mes', '500 solicitudes/día', 'Autocompletado ilimitado', 'Modo Agente completo'],
+      starter: ['4M créditos/mes', '500 solicitudes/día', 'Autocompletado ilimitado', 'Modo Agente completo', 'Modelos especializados en código', 'Modelo de contexto largo para consultar un repositorio entero'],
       pro: ['Todo lo de Starter, más:', '15M créditos/mes', '2.000 solicitudes/día', 'Indexación completa del código', 'Soporte prioritario'],
       business: ['Todo lo de Pro, más:', '40M créditos/mes', '5.000 solicitudes/día', 'Modo equipo + acceso API directo', 'Soporte dedicado'],
       enterprise: ['40M créditos por asiento, compartidos', 'Solicitudes ilimitadas', 'Registro de auditoría + límites por asiento', 'Claves de proveedor propias (BYOK)', 'Soporte 24/7 + SLA contractual', 'Mínimo 10 asientos'],
@@ -763,7 +763,7 @@ const pt: Translations = {
     },
     planFeatures: {
       free: ['500k créditos/mês', '200 requisições/dia', 'Chat IA + autocompletar básico', 'Modo Agente básico'],
-      starter: ['4M créditos/mês', '500 requisições/dia', 'Autocompletar ilimitado', 'Modo Agente completo'],
+      starter: ['4M créditos/mês', '500 requisições/dia', 'Autocompletar ilimitado', 'Modo Agente completo', 'Modelos especializados em código', 'Modelo de contexto longo para consultar um repositório inteiro'],
       pro: ['Tudo do Starter, mais:', '15M créditos/mês', '2.000 requisições/dia', 'Indexação completa do código', 'Suporte prioritário'],
       business: ['Tudo do Pro, mais:', '40M créditos/mês', '5.000 requisições/dia', 'Modo equipe + acesso direto à API', 'Suporte dedicado'],
       enterprise: ['40M créditos por assento, agrupados', 'Requisições ilimitadas', 'Log de auditoria + limites por assento', 'Chaves de provedor próprias (BYOK)', 'Suporte 24/7 + SLA contratual', 'Mínimo de 10 assentos'],

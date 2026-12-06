@@ -64,7 +64,6 @@ export interface Plan {
   // Durée de l'abonnement en jours. Absent = mensuel (≈30j). Utilisé pour les
   // forfaits test (7j / 14j).
   models: ModelId[]
-  modelsLabel?: string
   features: string[]
   popular?: boolean
   // Forfait de test temporaire (à désactiver après les tests).
@@ -431,12 +430,34 @@ export const PLANS: Record<PlanId, Plan> = {
     // tours pour le mois entier. Promettre un modele que le plafond ne peut
     // pas financer fait fuir le client des le premier jour ; les modeles
     // chers sont la vraie raison de passer a Pro.
-    models: ['deepseek-chat', 'gemini-flash', 'claude-haiku', 'glm-flash', 'qwen-flash', 'gpt-oss'],
+    //
+    // En revanche les trois derniers sont la, et c'etait une erreur de les
+    // reserver a Pro : Qwen Coder (x0,35) et Llama Scout (x0,4) coutent moins
+    // cher par jeton produit que Haiku (x1) et DeepSeek (x1,25) que ce plan
+    // sert deja, et Codestral au meme x1,25 que DeepSeek sort a 0,00095 $/1k
+    // contre 0,0012. Les ajouter ne deplace pas la marge — le cout par credit
+    // reste celui calcule dans MODELS — mais donne enfin a Starter une liste
+    // differente de Free, qui autrement n'achete que du quota. Deux d'entre
+    // eux sont specialises code, et Llama Scout apporte 1,31M de contexte,
+    // le seul de cette gamme de prix a tenir un gros depot en une fois.
+    models: [
+      'deepseek-chat',
+      'gemini-flash',
+      'claude-haiku',
+      'glm-flash',
+      'qwen-flash',
+      'gpt-oss',
+      'qwen-coder',
+      'llama-scout',
+      'codestral',
+    ],
     features: [
       '4M credits/month',
       '500 requests/day',
       'Advanced autocomplete',
       'Full Agent mode',
+      'Code-specialised models',
+      'Long-context model for whole-repository questions',
     ],
   },
   pro: {
@@ -464,7 +485,6 @@ export const PLANS: Record<PlanId, Plan> = {
       'qwen-coder',
       'codestral',
     ],
-    modelsLabel: 'DeepSeek, Gemini, Claude Haiku, Sonnet & Opus',
     features: [
       'Everything in Starter, plus:',
       '15M credits/month',

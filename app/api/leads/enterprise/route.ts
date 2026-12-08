@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   checkWorkEmail, emailMatchesSite, siteDomain,
-  COMPANY_SIZES, TIMELINES, REQUIREMENTS, IDES,
+  COMPANY_SIZES, TIMELINES, REQUIREMENTS, IDES, PREFERRED_MODELS,
 } from '@/lib/leads'
 import { adminClient, clientIp, tooManyAttempts, tooManySubmissions, recordSubmission, bad } from '../route-helpers'
 import { notifyEnterpriseLead } from '@/lib/leadEmails'
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
       ides: keep(body.ides, IDES),
       timeline: body.timeline || null,
       requirements: keep(body.requirements, REQUIREMENTS),
+      preferred_models: keep(body.preferredModels, PREFERRED_MODELS),
       message: body.message ? String(body.message).trim().slice(0, 4000) : null,
     }
 

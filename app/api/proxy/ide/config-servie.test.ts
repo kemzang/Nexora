@@ -52,7 +52,11 @@ describe('la config servie suit le catalogue', () => {
   it('chaque plan propose un défaut parmi les modèles du catalogue', () => {
     const bloc = SOURCE.slice(SOURCE.indexOf('const ORDRE'))
     for (const plan of ['starter', 'pro', 'business', 'enterprise', 'free']) {
-      const m = new RegExp(`${plan}: \\['([\\w.-]+)'`).exec(bloc)
+      // `\\s*` : prettier met un tableau de neuf entrees sur plusieurs
+      // lignes. La regex d'origine exigeait le premier identifiant
+      // immediatement apres le crochet, et ne voyait plus l'ordre de
+      // starter des qu'il a depasse six modeles.
+      const m = new RegExp(`${plan}: \\[\\s*'([\\w.-]+)'`).exec(bloc)
       expect(m, `aucun ordre défini pour ${plan}`).toBeTruthy()
       expect(MODELS[m![1] as ModelId], `${plan} propose ${m![1]}`).toBeDefined()
     }

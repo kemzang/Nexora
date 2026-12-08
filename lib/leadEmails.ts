@@ -36,7 +36,7 @@ export async function notifyEnterpriseLead(lead: {
   company_name: string; company_website: string; company_size: string; country: string
   contact_name: string; contact_role: string | null; work_email: string; phone: string | null
   developers: number | null; ides: string[]; timeline: string | null
-  requirements: string[]; message: string | null
+  requirements: string[]; preferred_models: string[]; message: string | null
   domainMatches: boolean
 }) {
   const html = shell(
@@ -54,6 +54,7 @@ export async function notifyEnterpriseLead(lead: {
       row('Developers', lead.developers),
       row('IDEs', lead.ides.join(', ') || '—'),
       row('Timeline', lead.timeline),
+      row('Preferred models', lead.preferred_models.join(', ') || '—'),
       row('Requirements', lead.requirements.join(', ') || '—'),
       lead.message
         ? `<tr><td colspan="2" style="padding:16px 0 0">

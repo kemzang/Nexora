@@ -66,8 +66,25 @@ export function emailMatchesSite(email: string, website: string): boolean {
 
 export const COMPANY_SIZES = ['1-10', '11-50', '51-200', '201-1000', '1000+'] as const
 export const TIMELINES = ['immediate', '1-3m', '3-6m', 'exploring'] as const
-export const REQUIREMENTS = ['sso', 'sla', 'invoicing', 'residency', 'onprem'] as const
+/*
+ * `zdr` s'ajoute aux cinq d'origine. C'est la premiere question de tout
+ * service securite, et la seule du lot a laquelle nous repondions deja oui
+ * sans jamais le proposer a cocher : rien du contenu n'est ecrit dans notre
+ * base ni dans nos journaux. La demande arrivait donc en texte libre, ou
+ * pas du tout.
+ */
+export const REQUIREMENTS = ['sso', 'sla', 'invoicing', 'residency', 'zdr', 'onprem'] as const
 export const IDES = ['vscode', 'jetbrains', 'cli'] as const
+
+/**
+ * Les modeles que l'equipe veut utiliser.
+ *
+ * Ce n'est pas une preference esthetique : elle decide du cout par siege et
+ * de ce qu'il faut negocier. Une equipe qui vise Claude sur tout son volume
+ * ne se chiffre pas comme une equipe qui apporte sa propre clef. On le
+ * demandait jusqu'ici en creux, dans le champ libre.
+ */
+export const PREFERRED_MODELS = ['claude', 'gemini', 'deepseek', 'byok'] as const
 export const FUNDING_STAGES = ['bootstrapped', 'pre-seed', 'seed', 'series-a+'] as const
 export const PROOF_TYPES = ['registration', 'accelerator', 'funding', 'other'] as const
 

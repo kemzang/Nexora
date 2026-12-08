@@ -66,6 +66,7 @@ type Enterprise = {
   company_size: string; country: string; contact_name: string; contact_role: string | null
   work_email: string; phone: string | null; developers: number | null
   ides: string[] | null; timeline: string | null; requirements: string[] | null
+  preferred_models: string[] | null
   message: string | null; status: string; notes: string | null
 }
 type Startup = {
@@ -302,6 +303,7 @@ export default function LeadsSection() {
               <Line label="Timeline" value={l.timeline} />
               <Line label="Phone" value={l.phone} />
               <Line label="IDEs" value={l.ides?.join(', ')} />
+              <Line label="Models" value={l.preferred_models?.join(', ')} />
               <Line label="Needs" value={l.requirements?.join(', ')} />
             </div>
 

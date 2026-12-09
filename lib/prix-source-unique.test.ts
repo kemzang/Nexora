@@ -51,10 +51,24 @@ describe('les prix ne vivent qu a un endroit', () => {
         // Un `placeholder` est un EXEMPLE montre dans un champ vide, pas
         // un tarif : « Amount raised » suggere « $120,000 » sans rien
         // facturer. On le retire avant de chercher.
-        const source = readFileSync(chemin, 'utf8').replace(
-          /placeholder=(["'])(?:(?!\1).)*\1/g,
-          '',
-        )
+        /*
+         * Les COMMENTAIRES ne sont pas du code.
+         *
+         * La garde lisait tout le fichier, commentaires compris. Un
+         * commentaire qui explique pourquoi on evite une reference de
+         * remplacement — en la citant, forcement — etait donc signale
+         * comme un tarif ecrit en dur. Le piege s'est referme sur
+         * `lib/erreur-fournisseur.ts` le 9 decembre 2026 : la garde
+         * accusait sa propre documentation.
+         *
+         * Les sauts de ligne sont conserves, pour que le texte signale
+         * reste a sa place dans le fichier.
+         */
+        const vide = (m: string) => m.replace(/[^\n]/g, ' ')
+        const source = readFileSync(chemin, 'utf8')
+          .replace(/placeholder=(["'])(?:(?!\1).)*\1/g, '')
+          .replace(/\/\*[\s\S]*?\*\//g, vide)
+          .replace(/(^|[^:])\/\/.*$/gm, (_m, p1: string) => p1)
         for (const trouve of source.match(PRIX_EN_DUR) ?? []) {
           coupables.push(`${relatif} → ${trouve}`)
         }
@@ -84,5 +98,24 @@ describe('les prix ne vivent qu a un endroit', () => {
     expect(PLANS.enterprise.tokensPerMonth).toBe(40_000_000)
     expect(PLANS.business.tokensPerMonth).toBe(40_000_000)
     expect(PLANS.pro.tokensPerMonth).toBe(15_000_000)
+  })
+})
+
+describe('la garde elle-meme', () => {
+  it('ne lit pas les commentaires', () => {
+    // Sinon elle accuse sa propre documentation, et toute explication qui
+    // doit citer un motif devient impossible a ecrire.
+    const vide = (m: string) => m.replace(/[^\n]/g, ' ')
+    const nettoyer = (src: string) =>
+      src
+        .replace(/\/\*[\s\S]*?\*\//g, vide)
+        .replace(/(^|[^:])\/\/.*$/gm, (_m, p1: string) => p1)
+
+    expect(nettoyer("// on evite '$1' ici")).not.toContain('$1')
+    expect(nettoyer('/* $12 par mois */')).not.toContain('$12')
+    // mais le vrai code reste lu
+    expect(nettoyer("const prix = '$12'")).toContain('$12')
+    // et les numeros de ligne ne bougent pas
+    expect(nettoyer('/* a\nb */\nx').split('\n')).toHaveLength(3)
   })
 })

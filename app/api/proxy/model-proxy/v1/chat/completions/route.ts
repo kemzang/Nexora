@@ -5,6 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
+import { messageDuFournisseur } from '@/lib/erreur-fournisseur'
 import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
 import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/lib/sante-fournisseurs'
 import { createClient } from '@supabase/supabase-js'
@@ -1362,11 +1363,18 @@ export async function POST(req: NextRequest) {
      */
     const OUT_OF_CREDIT =
       /credit balance|insufficient[_ ]quota|insufficient credit|exceeded your current quota|billing|payment required|RESOURCE_EXHAUSTED|quota exceeded/i
+    /*
+     * Un 402 vient TOUJOURS de notre facturation chez le fournisseur, jamais
+     * de la requete : on passe au suivant sans lire le corps. OpenRouter en
+     * renvoie un dont le texte (« would exceed your available credits given
+     * your current in-flight requests ») echappait a OUT_OF_CREDIT — le tour
+     * s'arretait sur l'erreur brute alors que d'autres modeles repondaient.
+     */
     const worthRetrying = (status: number, body = '') =>
+      status === 402 ||
       status === 429 ||
       status >= 500 ||
-      ((status === 400 || status === 402 || status === 403) &&
-        OUT_OF_CREDIT.test(body))
+      ((status === 400 || status === 403) && OUT_OF_CREDIT.test(body))
 
     let selectedModel: AIModel | null = null
     let route: any = null
@@ -1487,7 +1495,7 @@ export async function POST(req: NextRequest) {
       // facturation (« Please go to Plans & Billing… ») : ce sont nos comptes,
       // pas ceux de l'utilisateur. On journalise le detail et on ne renvoie
       // qu'un message qui le concerne.
-      if (OUT_OF_CREDIT.test(lastFailure.text)) {
+      if (lastFailure.status === 402 || OUT_OF_CREDIT.test(lastFailure.text)) {
         console.error(
           `[model-proxy] credit epuise chez ${lastFailure.modelId} (essayes : ${attempted.join(', ')}) :`,
           lastFailure.text
@@ -1502,7 +1510,17 @@ export async function POST(req: NextRequest) {
           { status: 503, headers: { 'Retry-After': '120' } }
         )
       }
-      return NextResponse.json({ error: lastFailure.text }, { status: lastFailure.status })
+      // Jamais le corps brut : il porte les identifiants de NOS comptes chez
+      // le fournisseur (user_id, metadonnees, liens de facturation). On n'en
+      // garde que la phrase qui concerne la requete.
+      return NextResponse.json(
+        {
+          error: messageDuFournisseur(lastFailure.text),
+          code: 'UPSTREAM_ERROR',
+          models_attempted: attempted,
+        },
+        { status: lastFailure.status },
+      )
     }
 
     // Vrai pour l'utilisateur : le modele qui repond n'est pas celui demande,

@@ -925,7 +925,17 @@ export async function POST(req: NextRequest) {
      * restriction ne protegerait que la premiere requete des cinq minutes
      * suivantes. Seule la liste est mise en cache, pas le verdict.
      */
-    const ipsAutorisees = await adressesAutoriseesDeLaClef(token)
+    /*
+     * Trois lectures independantes, lancees ensemble : la liste d'adresses
+     * de la clef, le plan et l'equipe. A froid, chacune est un aller-retour
+     * vers la base ; en serie, elles s'additionnaient avant meme le premier
+     * octet envoye au fournisseur — a chaque message de l'agent.
+     */
+    const [ipsAutorisees, userPlan, org] = await Promise.all([
+      adressesAutoriseesDeLaClef(token),
+      getUserPlan(userId),
+      resolveOrg(userId, token),
+    ])
     if (!adresseAutorisee(adresseDuClient(req.headers), ipsAutorisees)) {
       return NextResponse.json(
         {
@@ -984,13 +994,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Request too large' }, { status: 413 })
     }
 
-    // Plan check
-    const userPlan = await getUserPlan(userId)
-
-    // Membre d'une equipe : c'est le pot commun qui fait foi, pas le plan
-    // personnel. Un membre sans abonnement propre doit pouvoir travailler
-    // sur les credits de son organisation.
-    const org = await resolveOrg(userId, token)
+    // Plan et equipe sont lus plus haut, en parallele. Membre d'une equipe :
+    // c'est le pot commun qui fait foi, pas le plan personnel. Un membre sans
+    // abonnement propre doit pouvoir travailler sur les credits de son
+    // organisation.
     const orgRemaining = org
       ? await getOrgRemainingCredits(supabase, org)
       : null

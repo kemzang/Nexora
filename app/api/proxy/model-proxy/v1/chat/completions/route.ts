@@ -5,6 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
+import { essayerDansLOrdre, OUT_OF_CREDIT } from '@/lib/repli'
 import { messageDuFournisseur } from '@/lib/erreur-fournisseur'
 import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
 import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/lib/sante-fournisseurs'
@@ -1347,34 +1348,6 @@ export async function POST(req: NextRequest) {
     // autre modele de son plan peut repondre. On se limite a trois tentatives :
     // au-dela, l'attente cumulee coute plus cher a l'utilisateur que l'echec.
     const MAX_ATTEMPTS = 3
-    /**
-     * 429 = quota fournisseur, 5xx = panne passagere : un autre modele vaut la
-     * peine. S'y ajoute le compte a sec, que les fournisseurs signalent par un
-     * 400 ou un 402 et non par un 429 — Anthropic repond « Your credit balance
-     * is too low to access the Anthropic API ».
-     *
-     * Sans ce cas, une ardoise vide chez UN fournisseur coupait le service
-     * entier : l'utilisateur recevait l'erreur brute alors que DeepSeek et
-     * Gemini, payes et disponibles, figuraient dans ses candidats.
-     *
-     * On reste strict sur le reste : un 400 de requete malformee se
-     * reproduirait a l'identique ailleurs, et reessayer ne ferait que retarder
-     * l'erreur de trois appels.
-     */
-    const OUT_OF_CREDIT =
-      /credit balance|insufficient[_ ]quota|insufficient credit|exceeded your current quota|billing|payment required|RESOURCE_EXHAUSTED|quota exceeded/i
-    /*
-     * Un 402 vient TOUJOURS de notre facturation chez le fournisseur, jamais
-     * de la requete : on passe au suivant sans lire le corps. OpenRouter en
-     * renvoie un dont le texte (« would exceed your available credits given
-     * your current in-flight requests ») echappait a OUT_OF_CREDIT — le tour
-     * s'arretait sur l'erreur brute alors que d'autres modeles repondaient.
-     */
-    const worthRetrying = (status: number, body = '') =>
-      status === 402 ||
-      status === 429 ||
-      status >= 500 ||
-      ((status === 400 || status === 403) && OUT_OF_CREDIT.test(body))
 
     let selectedModel: AIModel | null = null
     let route: any = null
@@ -1411,59 +1384,59 @@ export async function POST(req: NextRequest) {
     )
 
     const tAvantModele = Date.now()
-    for (const candidate of ordreTentatives.slice(0, MAX_ATTEMPTS)) {
-      const candidateRoute = API_ROUTES[candidate.id]
-      if (!candidateRoute) continue
+    // L'ordre, le plafond de tentatives et les regles de repli vivent dans
+    // lib/repli, ou ils sont testes tels qu'ils tournent ici.
+    const issue = await essayerDansLOrdre({
+      candidats: ordreTentatives,
+      max: MAX_ATTEMPTS,
+      fournisseur: (c) => c.provider,
+      preparer: async (candidate) => {
+        const candidateRoute = API_ROUTES[candidate.id]
+        if (!candidateRoute) return null
+        /*
+         * La clef de l'equipe passe avant la notre.
+         *
+         * Une entreprise qui a deja un contrat Anthropic apporte sa clef : ses
+         * jetons sont factures chez elle, pas chez nous. Consequence voulue :
+         * l'appel n'entame alors PAS son pot de credits.
+         */
+        const clefEquipe = org
+          ? await clefFournisseurEquipe(supabase, org.orgId, candidate.provider)
+          : null
+        const apiKey = clefEquipe ?? process.env[candidateRoute.keyEnv]
+        // Cle absente = modele non deployable : on passe au suivant plutot que
+        // de renvoyer une erreur serveur alors qu'un autre modele repondrait.
+        if (!apiKey) return null
+        return { clefDuClient: clefEquipe !== null, route: candidateRoute, apiKey, msgs: messagesFor(candidate) }
+      },
+      envoyer: (candidate, p) => {
+        attempted.push(candidate.id)
+        return sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+      },
+      // Remet le compteur a zero : trois echecs isoles sur une journee ne
+      // sont pas une panne.
+      surSucces: (candidate) => void noterSucces(candidate.provider),
+      surEchec: (candidate, status, texte, relance) => {
+        console.error(`[model-proxy] upstream ${status} from ${candidate.id}:`, texte)
+        // Seuls les echecs imputables au FOURNISSEUR comptent pour le
+        // disjoncteur : une requete malformee echouerait partout.
+        if (relance) void noterEchec(candidate.provider)
+      },
+    })
 
-      /*
-       * La clef de l'equipe passe avant la notre.
-       *
-       * Une entreprise qui a deja un contrat Anthropic apporte sa clef : ses
-       * jetons sont factures chez elle, pas chez nous. Elle nous paie pour
-       * l'outil et les controles, pas pour revendre des jetons.
-       *
-       * Consequence voulue : l'appel n'entame alors PAS son pot de credits.
-       * Lui compter des credits pour des jetons qu'elle paie elle-meme
-       * reviendrait a facturer deux fois.
-       */
-      const clefEquipe = org
-        ? await clefFournisseurEquipe(supabase, org.orgId, candidate.provider)
-        : null
-      const apiKey = clefEquipe ?? process.env[candidateRoute.keyEnv]
-      // Cle absente = modele non deployable : on passe au suivant plutot que
-      // de renvoyer une erreur serveur alors qu'un autre modele repondrait.
-      if (!apiKey) continue
-
-      attempted.push(candidate.id)
-      const msgs = messagesFor(candidate)
-      const resp = await sendUpstream(candidate, candidateRoute, apiKey, msgs)
-
-      if (resp.ok) {
-        // Remet le compteur a zero : trois echecs isoles sur une journee ne
-        // sont pas une panne, et sans cela ils finiraient par ouvrir le
-        // disjoncteur sur un fournisseur qui repond.
-        void noterSucces(candidate.provider)
-        clefDuClient = clefEquipe !== null
-        selectedModel = candidate
-        route = candidateRoute
-        upstreamResp = resp
-        effectiveMessages = msgs
-        break
+    if (issue.gagnant) {
+      clefDuClient = issue.gagnant.preparation.clefDuClient
+      selectedModel = issue.gagnant.candidat
+      route = issue.gagnant.preparation.route
+      upstreamResp = issue.gagnant.reponse
+      effectiveMessages = issue.gagnant.preparation.msgs
+    }
+    if (issue.dernierEchec) {
+      lastFailure = {
+        status: issue.dernierEchec.status,
+        text: issue.dernierEchec.texte,
+        modelId: issue.dernierEchec.candidat.id,
       }
-
-      const errorText = await resp.text()
-      console.error(`[model-proxy] upstream ${resp.status} from ${candidate.id}:`, errorText)
-      lastFailure = { status: resp.status, text: errorText, modelId: candidate.id }
-
-      // Erreur imputable a la requete (400, 401, 403...) : reessayer ailleurs
-      // donnerait le meme resultat.
-      if (!worthRetrying(resp.status, errorText)) break
-
-      // Seuls les echecs imputables au FOURNISSEUR comptent pour le
-      // disjoncteur — c'est ce que `worthRetrying` vient d'etablir. Une
-      // requete malformee echouerait partout, et la compter ici ferait
-      // passer un fournisseur sain pour malade.
-      void noterEchec(candidate.provider)
     }
 
     if (!selectedModel || !route || !upstreamResp) {
@@ -1495,7 +1468,14 @@ export async function POST(req: NextRequest) {
       // facturation (« Please go to Plans & Billing… ») : ce sont nos comptes,
       // pas ceux de l'utilisateur. On journalise le detail et on ne renvoie
       // qu'un message qui le concerne.
-      if (lastFailure.status === 402 || OUT_OF_CREDIT.test(lastFailure.text)) {
+      // Un 401 du fournisseur vise NOTRE clef. Le renvoyer tel quel faisait
+      // dire a l'extension « votre session a expire, reconnectez-vous » a un
+      // utilisateur parfaitement connecte.
+      if (
+        lastFailure.status === 401 ||
+        lastFailure.status === 402 ||
+        OUT_OF_CREDIT.test(lastFailure.text)
+      ) {
         console.error(
           `[model-proxy] credit epuise chez ${lastFailure.modelId} (essayes : ${attempted.join(', ')}) :`,
           lastFailure.text

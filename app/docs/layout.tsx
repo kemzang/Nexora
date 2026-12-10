@@ -40,6 +40,16 @@ const docLinks = [
     ],
   },
   {
+    section: 'Configure',
+    links: [
+      { href: '/docs/models', label: 'Models' },
+      { href: '/docs/context', label: 'Context: @ and /' },
+      { href: '/docs/tools', label: 'Tools and MCP' },
+      { href: '/docs/settings', label: 'Settings' },
+      { href: '/docs/troubleshooting', label: 'Troubleshooting' },
+    ],
+  },
+  {
     section: 'Guides',
     links: [
       { href: '/docs/guides/codebase-documentation-awareness', label: 'Project documentation' },

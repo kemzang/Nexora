@@ -213,6 +213,30 @@ export async function middleware(req: NextRequest) {
   // rate-limit IP seule, sans exiger de format de token en amont, pour ne
   // pas casser leur logique d'auth existante tout en fermant le meme trou
   // (aucune limite de debit avant aujourd'hui).
+  /*
+   * Formulaires publics qui ENVOIENT un e-mail ou ecrivent en base :
+   * reinitialisation du mot de passe, demande Enterprise. Sans compte et
+   * sans limite, n'importe qui pouvait faire envoyer par notre domaine des
+   * centaines de messages a l'adresse de son choix — de quoi inonder une
+   * victime et faire classer nos envois en spam. Cinq par minute suffisent
+   * largement a un humain.
+   */
+  const FORMULAIRES_PUBLICS = ['/api/email/', '/api/leads/']
+  if (FORMULAIRES_PUBLICS.some((p) => pathname.startsWith(p))) {
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      req.headers.get('x-real-ip') ||
+      '127.0.0.1'
+    const { allowed, resetIn } = await checkRateLimit(ip, 'formulaires', 5)
+    if (!allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a minute.', retry_after: resetIn },
+        { status: 429, headers: { 'Retry-After': String(resetIn) } },
+      )
+    }
+    return NextResponse.next()
+  }
+
   const IP_ONLY_RATE_LIMITED_PREFIXES = [
     '/api/payments/',
     '/api/webhooks/lemonsqueezy',
@@ -265,5 +289,7 @@ export const config = {
     '/api/keys/:path*',
     '/api/payments/:path*',
     '/api/webhooks/:path*',
+    '/api/email/:path*',
+    '/api/leads/:path*',
   ],
 }

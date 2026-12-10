@@ -111,6 +111,16 @@ export default function DashboardPage() {
     return () => { cancelled = true }
   }, [user])
 
+  // Ouverture directe d'une section : /dashboard?section=abonnement. Lu au
+  // montage plutot qu'avec useSearchParams, qui imposerait un Suspense a toute
+  // la page. Seules les sections ouvertes a tous sont acceptees : une section
+  // d'administration ne s'ouvre pas par l'adresse.
+  useEffect(() => {
+    const demandee = new URLSearchParams(window.location.search).get('section')
+    const permise = demandee === 'parametres' || sidebarLinks.some(l => l.section === demandee)
+    if (demandee && permise && sections[demandee]) setActiveSection(demandee)
+  }, [])
+
   const links = isAdmin ? [...sidebarLinks, ...adminLinks] : sidebarLinks
 
   useEffect(() => {

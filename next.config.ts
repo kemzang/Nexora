@@ -25,6 +25,19 @@ const nextConfig: NextConfig = {
         // veut pas que les navigateurs memorisent la redirection pour toujours.
         permanent: false,
       },
+      // Les extensions deja installees ouvrent encore /settings et
+      // /settings/billing, deux pages qui n'ont jamais existe (404). Le
+      // tableau de bord sait maintenant ouvrir une section precise.
+      {
+        source: '/settings',
+        destination: '/dashboard?section=parametres',
+        permanent: false,
+      },
+      {
+        source: '/settings/billing',
+        destination: '/dashboard?section=abonnement',
+        permanent: false,
+      },
     ]
   },
   async headers() {

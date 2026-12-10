@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { initializePayment } from '@/lib/payment'
 import { createClient } from '@supabase/supabase-js'
 import { appUrlFromRequest } from '@/lib/appUrl'
+import { montantMinimal, PRIX_EUR } from '@/lib/payment/prix'
 
 function makeClient(userToken?: string) {
   return createClient(
@@ -99,14 +100,28 @@ export async function POST(req: NextRequest) {
     // ── Business rule: block duplicate payment + capture user ─────
     // On récupère l'userId pour le stocker dans la metadata du paiement : c'est
     // lui qui permet d'ACTIVER l'abonnement après vérification du paiement.
-    let userId: string | undefined
+    // Un paiement s'attache a un compte connecte et a un plan reel. Sans
+    // compte, il n'y avait rien a activer — mais la route restait un relais
+    // ouvert vers NotchPay, sur notre cle.
     const authHeader = req.headers.get('authorization')
-    if (authHeader && plan && plan !== 'free') {
+    if (!authHeader || !plan || !(plan in PRIX_EUR)) {
+      return NextResponse.json({ error: 'Authentication and a paid plan are required' }, { status: 401 })
+    }
+    const minimum = montantMinimal(plan, currency)
+    if (minimum === null || numAmount < minimum) {
+      return NextResponse.json({ error: `Amount too low for the ${plan} plan` }, { status: 400 })
+    }
+
+    let userId: string | undefined
+    {
       const token = authHeader.replace(/^Bearer\s+/i, '')
       const anonClient = makeClient()
       const { data: { user } } = await anonClient.auth.getUser(token)
+      if (!user) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
 
-      if (user) {
+      {
         userId = user.id
         const isDuplicate = await checkDuplicatePayment(token, user.id, plan)
         if (isDuplicate) {

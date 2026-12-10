@@ -1,6 +1,7 @@
 import { cacheDel } from '@/lib/upstash-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyPayment } from '@/lib/payment'
+import { montantSuffisant } from '@/lib/payment/prix'
 import { createClient } from '@supabase/supabase-js'
 
 // Client service role : nécessaire pour écrire dans user_subscriptions (RLS bypass).
@@ -27,6 +28,13 @@ async function activateSubscription(
   const userId = meta.userId
   if (!planSlug || !userId) {
     return { activated: false, reason: 'missing plan/userId in metadata' }
+  }
+  // Le montant PAYE doit couvrir le plan. La cle publique NotchPay permet de
+  // creer un paiement sans passer par notre serveur, avec les metadonnees de
+  // son choix : seul le montant encaisse, lu chez NotchPay avec notre cle
+  // secrete, fait foi.
+  if (!montantSuffisant(planSlug, transaction.currency, transaction.amount)) {
+    return { activated: false, reason: `montant insuffisant pour ${planSlug}` }
   }
 
   // Idempotence : déjà activé pour cette référence ?
@@ -99,11 +107,12 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Jamais la transaction entiere : elle porte le nom, l'adresse et le
+    // telephone du client, et les references se devinent (plan + horodatage).
     return NextResponse.json({
       success: true,
       status: result.transaction?.status,
       activated,
-      transaction: result.transaction,
     })
   } catch (err) {
     console.error('Payment verify error:', err)

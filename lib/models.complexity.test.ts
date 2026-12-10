@@ -18,6 +18,23 @@ function agentMessage(ask: string, fileLines = 400): string {
 }
 
 describe('analyzeComplexity', () => {
+  it("juge la demande de l'utilisateur, pas la derniere sortie d'outil", () => {
+    // Une boucle d'agent : la demande est simple, mais le fichier relu parle
+    // d'architecture et de refonte. Le modele ne doit pas changer pour ca.
+    const demande = { role: 'user', content: 'renomme cette variable en userCount' }
+    const avant = analyzeComplexity([demande])
+    const apresOutil = analyzeComplexity([
+      demande,
+      { role: 'assistant', content: '' },
+      {
+        role: 'tool',
+        content:
+          "// TODO refactor the whole architecture, redesign the payment module, migrate the database schema and optimize performance",
+      },
+    ])
+    expect(apresOutil).toBe(avant)
+  })
+
   it('ne confond plus le volume du contexte avec la difficulte', () => {
     // Meme demande triviale, avec et sans fichier joint : meme note.
     const nu = analyzeComplexity([

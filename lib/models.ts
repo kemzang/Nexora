@@ -685,7 +685,27 @@ function extractText(content: unknown): string {
   return ''
 }
 
+/**
+ * La DEMANDE en cours : le dernier message de l'utilisateur.
+ *
+ * On prenait le dernier message non vide, quel qu'il soit. Dans une boucle
+ * d'agent, c'est une sortie d'outil — un fichier lu, la sortie d'une
+ * commande. La complexite etait donc recalculee a chaque etape sur du
+ * contenu de fichier : un mot comme « architecture » dans un commentaire
+ * suffisait a passer sur un modele plus cher, et le modele changeait d'une
+ * etape a l'autre du meme tour. Chaque changement perd le cache du
+ * fournisseur, qui fait payer le contexte deja vu a 2 % de son prix : tout
+ * l'historique etait alors refacture plein tarif.
+ *
+ * Juger sur la demande garde UN modele pour tout le tour. Sans message
+ * utilisateur (appel direct a l'API), on retombe sur l'ancien comportement.
+ */
 function getLastMessage(messages: ComplexMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role !== 'user') continue
+    const content = extractText(messages[i]?.content)
+    if (content.trim().length > 0) return content
+  }
   for (let i = messages.length - 1; i >= 0; i--) {
     const content = extractText(messages[i]?.content)
     if (content.trim().length > 0) return content

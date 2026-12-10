@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { PLANS, type PlanId } from '@/lib/models'
 import { captureServerError } from '@/lib/sentry'
 import { quotaWindow } from '@/lib/billingWindow'
+import { cacheGet } from '@/lib/upstash-cache'
 
 export const runtime = 'nodejs'
 
@@ -13,6 +14,30 @@ const supabase = createClient(
 )
 
 const usageCache = new Map<string, { used: number; plan: PlanId; periodEnd: string | null; periodStart: string | null; createdAt: string | null; expiresAt: number }>()
+
+/**
+ * Le meme chiffre que celui qui bloque, calcule de la meme facon que le
+ * proxy de chat : le cache partage d'abord, puis la fonction SQL qui somme
+ * en base, et seulement en dernier recours les lignes une a une.
+ */
+async function consommationDuMois(userId: string, depuis: string): Promise<number> {
+  const partage = await cacheGet<number>(`usage:${userId}`)
+  if (partage !== null) return partage
+
+  const { data, error } = await supabase.rpc('get_monthly_usage', {
+    p_user_id: userId,
+    p_since: depuis,
+  })
+  if (!error && data !== null && data !== undefined) return Number(data) || 0
+
+  const { data: lignes, error: erreurLignes } = await supabase
+    .from('usage_sessions')
+    .select('tokens_input, tokens_total')
+    .eq('user_id', userId)
+    .gte('started_at', depuis)
+  if (erreurLignes) throw erreurLignes
+  return (lignes ?? []).reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+}
 
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('Authorization')
@@ -34,15 +59,26 @@ export async function GET(req: NextRequest) {
   // model-proxy/v1/chat/completions/route.ts). Ici on degrade proprement sur
   // le cache perime si dispo, sinon un 503 explicite plutot qu'un crash muet.
   try {
-    const { data: subscription, error: subError } = await supabase
-      .from('user_subscriptions')
-      .select('current_period_start, current_period_end, subscription_plans!inner(slug)')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      // Exclut un abonnement expiré → l'utilisateur repasse en Free.
-      .gt('current_period_end', new Date().toISOString())
-      .maybeSingle()
-
+    /*
+     * Abonnement et date d'inscription en parallele : l'un ne depend pas de
+     * l'autre. En serie, plus la somme de TOUTES les lignes de consommation
+     * du mois rapatriees ici, l'appel depassait le delai de l'extension
+     * (20 s) sur un compte actif. L'extension rendait alors `null`, et
+     * aucune alerte de quota ne s'affichait : ni a 80 %, ni a 90 %, ni a
+     * l'epuisement (9 decembre 2026).
+     */
+    const [abonnement, compte] = await Promise.all([
+      supabase
+        .from('user_subscriptions')
+        .select('current_period_start, current_period_end, subscription_plans!inner(slug)')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        // Exclut un abonnement expiré → l'utilisateur repasse en Free.
+        .gt('current_period_end', new Date().toISOString())
+        .maybeSingle(),
+      supabase.auth.admin.getUserById(userId),
+    ])
+    const { data: subscription, error: subError } = abonnement
     if (subError) throw subError
 
     const plan = ((subscription?.subscription_plans as { slug?: string } | null)?.slug ?? 'free') as PlanId
@@ -53,22 +89,13 @@ export async function GET(req: NextRequest) {
     // Meme fenetre que le proxy : celle de l'abonnement pour un abonne,
     // l'anniversaire d'inscription sinon. Les deux doivent s'accorder, sinon
     // le pourcentage affiche ne correspond pas a ce qui bloque l'utilisateur.
-    const { data: authUser } = await supabase.auth.admin.getUserById(userId)
-    const createdAt = authUser?.user?.created_at ?? null
+    const createdAt = compte.data?.user?.created_at ?? null
     const startOfMonth = quotaWindow(
       { createdAt, periodStart, periodEnd },
       now,
     ).start.toISOString()
 
-    const { data: sessions, error: sessionsError } = await supabase
-      .from('usage_sessions')
-      .select('tokens_input, tokens_total')
-      .eq('user_id', userId)
-      .gte('started_at', startOfMonth)
-
-    if (sessionsError) throw sessionsError
-
-    const used = (sessions ?? []).reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+    const used = await consommationDuMois(userId, startOfMonth)
 
     usageCache.set(userId, { used, plan, periodEnd, periodStart, createdAt, expiresAt: Date.now() + 60_000 })
 

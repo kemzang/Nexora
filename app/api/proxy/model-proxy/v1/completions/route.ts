@@ -290,6 +290,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: errorText }, { status: upstream.status })
     }
 
+    // Seule la TAILLE du code envoye est gardee, jamais le code lui-meme.
+    const jetonsEstimes = Math.ceil((prompt.length + String(suffix ?? '').length) / 4)
+
     // Facturation : un insert tue est du quota consomme et jamais
     // compte. `enArrierePlan` garde la fonction vivante le temps de
     // l'ecriture, sans faire attendre la reponse.
@@ -298,12 +301,18 @@ export async function POST(req: NextRequest) {
         user_id: userId,
         started_at: new Date().toISOString(), // requis pour le filtre mensuel (dashboard + quota)
         session_type: 'fim',
-        model_id: model,
-        tokens_input: Math.ceil(prompt.length / 4),
-        // Plans payants : autocomplétion gratuite → tokens_total: 0 (n'entame pas le quota).
-        // Free : on laisse tokens_total absent → le quota compte via tokens_input.
-        ...(autocompleteIsFree ? { tokens_total: 0 } : {}),
-        metadata: { model, max_tokens, autocompleteFree: autocompleteIsFree },
+        // PAS model_id : c'est une UUID qui reference ai_models(id). Y mettre
+        // le slug « deepseek-chat » faisait echouer CHAQUE insert — le
+        // proxy de chat a deja ete pris au meme piege. Le slug va dans
+        // metadata.model.
+        tokens_input: jetonsEstimes,
+        // L'autocompletion n'entame le quota d'aucun plan. C'etait deja le
+        // cas en pratique : l'insert echouait, et l'absence de tokens_total
+        // valait 0 (defaut de la colonne). On l'ecrit en clair, et la ligne
+        // existe enfin pour le suivi d'usage. Le Free reste borne par le
+        // controle de quota ci-dessus : sans credits, plus d'autocompletion.
+        tokens_total: 0,
+        metadata: { model, max_tokens, autocompleteFree: true },
       }),
       'usage_sessions',
     )

@@ -12,6 +12,7 @@ import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
+import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
@@ -1398,7 +1399,9 @@ export async function POST(req: NextRequest) {
      */
     const malades = await maladesP
     const ordreTentatives = ecarterMalades(
-      candidatsPermis,
+      // Pas de repli vers un modele trop petit pour lire toute la
+      // conversation (voir lib/fenetre-repli.ts).
+      garderCeuxQuiTiennent(candidatsPermis, totalChars, maxTokens),
       malades,
       (c) => c.provider,
       (c) => c.creditMultiplier,

@@ -172,7 +172,19 @@ export async function middleware(req: NextRequest) {
       '127.0.0.1'
 
     const { bucket, max } = getRateLimitBucket(pathname)
+    /*
+     * Chronometre de la limite de debit.
+     *
+     * Cet aller-retour vers Upstash est ATTENDU avant que la route ne
+     * demarre, donc invisible dans le `Server-Timing` qu'elle envoie (auth,
+     * quota, modele). Le banc d'essai de l'extension (eval/) voyait ~800 ms
+     * par appel hors de ce chronometre, sans pouvoir dire d'ou. Cet en-tete
+     * le dit. Il n'est pas fusionne a `Server-Timing` : la route pose ce
+     * meme en-tete et l'un ecraserait l'autre.
+     */
+    const debutLimite = Date.now()
     const { allowed, remaining, resetIn } = await checkRateLimit(ip, bucket, max)
+    const dureeLimite = Date.now() - debutLimite
 
     if (!allowed) {
       return NextResponse.json(
@@ -197,6 +209,7 @@ export async function middleware(req: NextRequest) {
       'X-RateLimit-Remaining': String(remaining),
       'X-RateLimit-Reset': String(Math.floor(Date.now() / 1000) + resetIn),
       'X-Accel-Buffering': 'no',
+      'X-Nexora-Middleware-Timing': `ratelimit;dur=${dureeLimite}`,
     }).forEach(([k, v]) => res.headers.set(k, v))
     return res
   }

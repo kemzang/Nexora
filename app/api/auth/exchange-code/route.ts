@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { generateApiKey, apiKeyExpiresAt } from '@/lib/api-keys'
 import { linkAccountToMachine } from '@/lib/machineAccounts'
+import { empreinteAppareil } from '@/lib/cle-appareil'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -18,7 +19,7 @@ async function sha256(text: string): Promise<string> {
 
 export async function POST(req: NextRequest) {
   try {
-    const { code, state, machineId } = await req.json()
+    const { code, state, machineId, client } = await req.json()
     
     if (!code) {
       return NextResponse.json({ error: 'Code requis' }, { status: 400 })
@@ -56,14 +57,35 @@ export async function POST(req: NextRequest) {
     // Générer le token d'accès (CSPRNG, 160 bits d'entropie réelle)
     const accessToken = generateApiKey()
 
-    // Évite l'accumulation : chaque login OAuth générait une nouvelle clé
-    // "Extension VS Code". On supprime les anciennes de cet utilisateur avant
-    // d'en créer une nouvelle → une seule clé d'extension à la fois.
+    /*
+     * Une clef par APPAREIL (outil + machine), plus une par compte.
+     *
+     * On supprimait ici toutes les clefs de connexion du compte : se
+     * connecter au CLI deconnectait l'extension, un second ordinateur
+     * deconnectait le premier, cinq minutes plus tard (expiration du cache
+     * de jetons). Voir lib/cle-appareil.ts.
+     *
+     * On ne remplace donc que la clef du meme appareil. Un client sans
+     * identifiant de machine (CLI anterieurs a ce correctif) ne remplace
+     * rien : mieux vaut une clef de trop qu'une session coupee chez
+     * quelqu'un d'autre. L'accumulation reste bornee : les clefs expirees
+     * sont purgees a chaque connexion, et une clef inutilisee expire.
+     */
+    const appareil = empreinteAppareil(machineId, client)
+    if (appareil) {
+      await supabase
+        .from('api_keys')
+        .delete()
+        .eq('user_id', authCodeData.user_id)
+        .eq('name', 'Extension VS Code')
+        .contains('permissions', { appareil })
+    }
     await supabase
       .from('api_keys')
       .delete()
       .eq('user_id', authCodeData.user_id)
       .eq('name', 'Extension VS Code')
+      .lt('expires_at', new Date().toISOString())
 
     const { error: tokenError } = await supabase
       .from('api_keys')
@@ -72,7 +94,12 @@ export async function POST(req: NextRequest) {
         name: 'Extension VS Code',
         key_prefix: accessToken.slice(0, 10),
         key_hash: await sha256(accessToken),
-        permissions: { chat: true, completion: true, generation: true },
+        permissions: {
+          chat: true,
+          completion: true,
+          generation: true,
+          ...(appareil ? { appareil } : {}),
+        },
         rate_limit_per_minute: 60,
         is_active: true,
         expires_at: apiKeyExpiresAt(),

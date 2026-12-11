@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextFetchEvent, NextRequest, NextResponse } from 'next/server'
+import { verifierSansAttendre } from './lib/limite-debit'
 
 // ── Rate limiting ────────────────────────────────────────────────────────────
 // Uses Upstash Redis when UPSTASH_REDIS_REST_URL is configured (production),
@@ -56,7 +57,7 @@ async function upstashRateLimit(
   max: number,
   url: string,
   token: string,
-): Promise<{ allowed: boolean; remaining: number; resetIn: number }> {
+): Promise<{ allowed: boolean; remaining: number; resetIn: number } | null> {
   const key = `rl:${ip}:${bucket}`
   const now = Math.floor(Date.now() / 1000)
   const windowStart = now - 60
@@ -69,18 +70,21 @@ async function upstashRateLimit(
     ['EXPIRE', key, 60],
   ]
 
-  const res = await fetch(`${url}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(pipeline),
-  })
-
-  if (!res.ok) {
-    // Upstash unavailable — fail open with in-memory fallback
-    return localRateLimit(ip, bucket, max)
+  // `null` = Upstash indisponible ; l'appelant choisit son repli. Une
+  // exception reseau n'etait pas rattrapee : elle faisait echouer la requete
+  // entiere au lieu de retomber sur le compteur local.
+  let results: { result: number }[]
+  try {
+    const res = await fetch(`${url}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(pipeline),
+    })
+    if (!res.ok) return null
+    results = await res.json()
+  } catch {
+    return null
   }
-
-  const results: { result: number }[] = await res.json()
   const count = results[2]?.result ?? 0
   const remaining = Math.max(0, max - count)
   return { allowed: count <= max, remaining, resetIn: 60 }
@@ -91,7 +95,8 @@ async function checkRateLimit(ip: string, bucket: string, max: number): Promise<
   const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN
 
   if (upstashUrl && upstashToken) {
-    return upstashRateLimit(ip, bucket, max, upstashUrl, upstashToken)
+    const partage = await upstashRateLimit(ip, bucket, max, upstashUrl, upstashToken)
+    if (partage) return partage
   }
   return localRateLimit(ip, bucket, max)
 }
@@ -121,7 +126,7 @@ function getCorsHeaders(origin: string | null): Record<string, string> {
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────
-export async function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl
   const origin = req.headers.get('origin')
   const corsHeaders = getCorsHeaders(origin)
@@ -175,15 +180,32 @@ export async function middleware(req: NextRequest) {
     /*
      * Chronometre de la limite de debit.
      *
-     * Cet aller-retour vers Upstash est ATTENDU avant que la route ne
-     * demarre, donc invisible dans le `Server-Timing` qu'elle envoie (auth,
-     * quota, modele). Le banc d'essai de l'extension (eval/) voyait ~800 ms
-     * par appel hors de ce chronometre, sans pouvoir dire d'ou. Cet en-tete
-     * le dit. Il n'est pas fusionne a `Server-Timing` : la route pose ce
-     * meme en-tete et l'un ecraserait l'autre.
+     * Le middleware tourne avant la route, donc hors du `Server-Timing`
+     * qu'elle envoie (auth, quota, prep, modele). Quand il attendait Upstash,
+     * cet en-tete a montre ~185 ms par appel ; il doit maintenant rester
+     * proche de zero, et le banc d'essai (eval/) le verifie. Il n'est pas
+     * fusionne a `Server-Timing` : la route pose ce meme en-tete et l'un
+     * ecraserait l'autre.
      */
     const debutLimite = Date.now()
-    const { allowed, remaining, resetIn } = await checkRateLimit(ip, bucket, max)
+    /*
+     * Sans attendre Upstash (voir lib/limite-debit.ts) : il coutait ~185 ms
+     * a chaque appel au modele et a chaque suggestion d'autocompletion. Le
+     * compteur partage est mis a jour en arriere-plan, son verdict vaut pour
+     * les requetes suivantes.
+     */
+    const upstashUrl = process.env.UPSTASH_REDIS_REST_URL
+    const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN
+    const { verdict, miseAJour } = verifierSansAttendre(
+      `${ip}:${bucket}`,
+      () => localRateLimit(ip, bucket, max),
+      () =>
+        upstashUrl && upstashToken
+          ? upstashRateLimit(ip, bucket, max, upstashUrl, upstashToken)
+          : Promise.resolve(null),
+    )
+    event.waitUntil(miseAJour)
+    const { allowed, remaining, resetIn } = verdict
     const dureeLimite = Date.now() - debutLimite
 
     if (!allowed) {

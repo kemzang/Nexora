@@ -12,7 +12,7 @@ import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
-import { filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -39,6 +39,9 @@ export const runtime = 'nodejs'
 // Ne pas monter plus haut sans changer de plan : sur Hobby, 300 s est a la
 // fois le defaut ET le maximum configurable, il n'y a pas de marge au-dessus.
 export const maxDuration = 300
+
+/** Tous les fournisseurs connus, pour lire leur sante d'un seul coup. */
+const TOUS_LES_FOURNISSEURS = [...new Set(Object.values(MODELS).map((m) => m.provider))]
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -909,6 +912,7 @@ export async function POST(req: NextRequest) {
   let tAuth = 0
   let tQuota = 0
   let tModel = 0
+  let tPrep = 0
 
   try {
     const authHeader = req.headers.get('Authorization')
@@ -996,6 +1000,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Request too large' }, { status: 413 })
     }
 
+    /*
+     * Deux lectures de cache lancees MAINTENANT, attendues plus bas.
+     *
+     * Le compteur du jour et la sante des fournisseurs sont chacun un
+     * aller-retour vers Upstash (~180 ms mesures depuis fra1). Ils etaient
+     * attendus l'un apres l'autre, apres le quota mensuel : trois
+     * allers-retours en serie avant le premier octet envoye au fournisseur,
+     * a chaque message de l'agent. Aucun ne depend des autres ; lances
+     * ensemble, ils ne coutent plus que le plus long des trois.
+     *
+     * Consequence assumee : l'appel est compte dans la limite du jour meme
+     * s'il est refuse ensuite pour quota mensuel epuise. Ce compte-la est de
+     * toute facon bloque, et le compteur repart a minuit.
+     *
+     * La sante est lue pour TOUS les fournisseurs, pas seulement ceux des
+     * candidats : ceux-ci ne sont connus que plus bas, et `ecarterMalades`
+     * ne fait que tester l'appartenance.
+     */
+    const journalierP = org ? null : compterAppelQuotidien(userId, userPlan)
+    const maladesP = fournisseursMalades(TOUS_LES_FOURNISSEURS)
+
     // Plan et equipe sont lus plus haut, en parallele. Membre d'une equipe :
     // c'est le pot commun qui fait foi, pas le plan personnel. Un membre sans
     // abonnement propre doit pouvoir travailler sur les credits de son
@@ -1067,8 +1092,9 @@ export async function POST(req: NextRequest) {
      * Un membre d'equipe n'est pas compte : son organisation paie des sieges,
      * et le plafond journalier d'Enterprise est illimite.
      */
-    if (!org) {
-      const journalier = await compterAppelQuotidien(userId, userPlan)
+    const tAvantPrep = Date.now()
+    if (journalierP) {
+      const journalier = await journalierP
       if (!journalier.autorise) {
         return NextResponse.json(
           {
@@ -1370,9 +1396,7 @@ export async function POST(req: NextRequest) {
      * cout : `ecarterMalades` refuse de degager la tete si le remplacant
      * coute plus cher, et ne retire jamais personne de la liste.
      */
-    const malades = await fournisseursMalades(
-      candidatsPermis.map((c) => c.provider),
-    )
+    const malades = await maladesP
     const ordreTentatives = ecarterMalades(
       candidatsPermis,
       malades,
@@ -1384,6 +1408,10 @@ export async function POST(req: NextRequest) {
     )
 
     const tAvantModele = Date.now()
+    // Compteur du jour, solde, sante des fournisseurs, choix du modele :
+    // n'etait mesure par rien, et c'est la que se cachaient des
+    // allers-retours en serie.
+    tPrep = tAvantModele - tAvantPrep
     // L'ordre, le plafond de tentatives et les regles de repli vivent dans
     // lib/repli, ou ils sont testes tels qu'ils tournent ici.
     const issue = await essayerDansLOrdre({
@@ -1534,6 +1562,7 @@ export async function POST(req: NextRequest) {
       'Server-Timing': [
         `auth;dur=${tAuth}`,
         `quota;dur=${tQuota}`,
+        `prep;dur=${tPrep}`,
         `model;dur=${tModel}`,
       ].join(', '),
       'Cache-Control': 'no-cache, no-store',

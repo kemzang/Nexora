@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
+import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
@@ -1438,7 +1439,14 @@ export async function POST(req: NextRequest) {
         // Cle absente = modele non deployable : on passe au suivant plutot que
         // de renvoyer une erreur serveur alors qu'un autre modele repondrait.
         if (!apiKey) return null
-        return { clefDuClient: clefEquipe !== null, route: candidateRoute, apiKey, msgs: messagesFor(candidate) }
+        return {
+          clefDuClient: clefEquipe !== null,
+          route: candidateRoute,
+          apiKey,
+          // Conversation passee du mode Agent au mode Chat : sans cette note,
+          // DeepSeek reclame ses outils en texte brut (lib/appels-dsml.ts).
+          msgs: prevenirSansOutils(messagesFor(candidate), avecOutils),
+        }
       },
       envoyer: (candidate, p) => {
         attempted.push(candidate.id)
@@ -1599,11 +1607,18 @@ export async function POST(req: NextRequest) {
 
     // For OpenAI format: pass through, counting output
     if (route.format === 'openai') {
+      // Seul DeepSeek ecrit ses appels d'outils dans ce balisage.
+      const deepseek = selectedModel.provider === 'DeepSeek'
+      const nomsOutils = new Set<string>(
+        avecOutils ? body.tools.map((t: any) => t?.function?.name).filter(Boolean) : [],
+      )
       if (stream && upstreamResp.body) {
-        return new NextResponse(trackOutputStream(upstreamResp.body, usageCtx), { status: 200, headers: responseHeaders })
+        const flux = deepseek ? filtrerFlux(upstreamResp.body, nomsOutils) : upstreamResp.body
+        return new NextResponse(trackOutputStream(flux, usageCtx), { status: 200, headers: responseHeaders })
       }
       const json = await upstreamResp.json()
       await recordFromJson(json)
+      if (deepseek) nettoyerReponse(json, nomsOutils)
       return NextResponse.json(json, {
         headers: {
           'X-Nexora-Model': selectedModel.id,

@@ -68,4 +68,15 @@ describe('la config servie suit le catalogue', () => {
     expect(SOURCE).toContain("new Set<ModelId>(['deepseek-chat'])")
     expect(SOURCE).toContain("autocomplete: entree('deepseek-chat')")
   })
+
+  it("annonce la taille de contexte de chaque modele, plafonnee", () => {
+    // Sans elle, l'extension retombait sur 32 768 jetons pour presque tout le
+    // catalogue, et resumait la conversation en plein travail.
+    expect(SOURCE).toContain('mod.contextWindow,')
+    expect(SOURCE).toContain('defaultCompletionOptions: { contextLength }')
+    expect(SOURCE).toMatch(/Math\.min\(contextWindow, FENETRE_MAX_SERVIE\)/)
+    for (const mod of Object.values(MODELS)) {
+      expect(mod.contextWindow, mod.id).toBeGreaterThan(32_768)
+    }
+  })
 })

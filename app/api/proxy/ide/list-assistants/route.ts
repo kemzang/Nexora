@@ -21,6 +21,9 @@ const supabase = createClient(
 
 const BASE_URL = APP_URL
 
+/** Plus grande fenetre de contexte annoncee a l'extension, en jetons. */
+const FENETRE_MAX_SERVIE = 128_000
+
 // Each model entry becomes a ModelConfig (AssistantUnrolled.models[]).
 // provider: 'openai' covers all OpenAI-compatible APIs (DeepSeek, etc.).
 function buildModels(plan: PlanId, token: string) {
@@ -62,9 +65,26 @@ function buildModels(plan: PlanId, token: string) {
     vision = false,
     provider = 'openai',
     roles: string[] = CHAT_ROLES,
+    contextWindow = FENETRE_MAX_SERVIE,
   ) {
     const capabilities = vision ? ['tool_use', 'image_input'] : ['tool_use']
-    return { name, model, provider, apiBase, apiKey: token, capabilities, roles }
+    // Sans cette taille, l'extension ne reconnait pas nos identifiants
+    // (`claude-haiku` n'est pas un nom officiel) et retombe sur 32 768 jetons :
+    // elle resumait la conversation des 65 000 caracteres, et coupait les
+    // vieux messages sur des modeles qui en acceptent trente fois plus.
+    // Plafonnee : remplir une fenetre de 1 M a chaque tour viderait les
+    // credits de l'utilisateur.
+    const contextLength = Math.min(contextWindow, FENETRE_MAX_SERVIE)
+    return {
+      name,
+      model,
+      provider,
+      apiBase,
+      apiKey: token,
+      capabilities,
+      roles,
+      defaultCompletionOptions: { contextLength },
+    }
   }
 
   /*
@@ -90,6 +110,7 @@ function buildModels(plan: PlanId, token: string) {
       mod.supportsVision,
       'openai',
       FIM.has(id) ? FIM_ROLES : CHAT_ROLES,
+      mod.contextWindow,
     )
   }
 
@@ -236,7 +257,8 @@ export async function GET(req: NextRequest) {
         // Les rôles apparaissent aussi dans le YAML affiché, sinon ce que voit
         // l'utilisateur ne correspond pas à la config réellement appliquée.
         `\n    roles:\n` +
-        m.roles.map(r => `      - ${r}`).join('\n')
+        m.roles.map(r => `      - ${r}`).join('\n') +
+        `\n    defaultCompletionOptions:\n      contextLength: ${m.defaultCompletionOptions.contextLength}`
       ),
       `context:`,
       ...context.map(c => `  - provider: ${c.provider}`),

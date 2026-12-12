@@ -981,8 +981,11 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'messages must be a non-empty array' }, { status: 400 })
     }
-    if (messages.length > 200) {
-      return NextResponse.json({ error: 'Too many messages (max 200)' }, { status: 400 })
+    // Garde-fou contre l'abus, pas une limite d'usage : la taille reelle est
+    // verifiee plus bas. A 200, un agent etait arrete net apres une centaine
+    // d'appels d'outils, chacun comptant deux messages.
+    if (messages.length > 2000) {
+      return NextResponse.json({ error: 'Too many messages (max 2000)' }, { status: 400 })
     }
     let totalChars = 0
     for (const msg of messages) {

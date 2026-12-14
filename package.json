@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "maj:jetables": "node scripts/maj-emails-jetables.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.9",

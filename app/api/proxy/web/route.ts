@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
 import { PLANS } from '@/lib/models'
 import { getUserPlan, isMonthlyCallLimitReached, recordCall, isGlobalCallLimitReached } from '@/lib/quota'
-import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
+import { messageBlocage, raisonBlocageGratuit } from '@/lib/machineAccounts'
 
 export const runtime = 'nodejs'
 
@@ -140,10 +140,12 @@ export async function POST(req: NextRequest) {
      * compte gardait la recherche web — celle dont les credits Tavily nous
      * sont factures des que l'offre gratuite est depassee.
      */
-    if (userPlan === 'free' && (await isFreeQuotaBlocked(null, userId))) {
+    const blocage =
+      userPlan === 'free' ? await raisonBlocageGratuit(null, userId) : null
+    if (blocage) {
       return NextResponse.json(
         {
-          error: 'Monthly free credits are not available on this account.',
+          error: messageBlocage(blocage),
           code: 'FREE_QUOTA_BLOCKED',
         },
         { status: 429 },

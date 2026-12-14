@@ -29,7 +29,7 @@ import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quoti
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import { captureServerError } from '@/lib/sentry'
-import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
+import { isFreeQuotaBlocked, messageBlocage, raisonBlocageGratuit } from '@/lib/machineAccounts'
 import { quotaWindow } from '@/lib/billingWindow'
 import { buildAnthropicBody } from '@/lib/anthropicMessages'
 import { adresseAutorisee, adresseDuClient } from '@/lib/ip-autorisees'
@@ -778,6 +778,16 @@ export async function POST(req: NextRequest) {
       : await checkMonthlyLimit(userId, userPlan)
     tQuota = Date.now() - t0 - tAuth
     if (limitReached) {
+      // « Limite atteinte (0) » n'apprenait rien a qui n'avait jamais eu de
+      // credits : on dit pourquoi, et quoi faire.
+      const raison =
+        !org && userPlan === 'free' ? await raisonBlocageGratuit(supabase, userId) : null
+      if (raison) {
+        return NextResponse.json(
+          { error: messageBlocage(raison), code: 'FREE_QUOTA_BLOCKED', plan: userPlan },
+          { status: 429 },
+        )
+      }
       const now = new Date()
       const retryAfter = (await getQuotaWindow(userId, now)).secondsUntilReset
       return NextResponse.json(

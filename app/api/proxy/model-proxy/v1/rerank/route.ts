@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-verify'
 import { rerankDocuments } from '@/lib/rerank'
-import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
+import { messageBlocage, raisonBlocageGratuit } from '@/lib/machineAccounts'
 import { getUserPlan } from '@/lib/quota'
 
 export const runtime = 'nodejs'
@@ -35,13 +35,14 @@ export async function POST(req: NextRequest) {
      * un troisieme compte perdait le chat offert mais gardait le reclassement — facture
      * a Nexora. Les plans payants ne sont jamais concernes.
      */
-    if (
-      (await getUserPlan(userId)) === 'free' &&
-      (await isFreeQuotaBlocked(null, userId))
-    ) {
+    const blocage =
+      (await getUserPlan(userId)) === 'free'
+        ? await raisonBlocageGratuit(null, userId)
+        : null
+    if (blocage) {
       return NextResponse.json(
         {
-          error: 'Monthly free credits are not available on this account.',
+          error: messageBlocage(blocage),
           code: 'FREE_QUOTA_BLOCKED',
         },
         { status: 429 },

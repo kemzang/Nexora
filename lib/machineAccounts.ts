@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
+import { estEmailJetable } from './emails-jetables'
 import { cacheDel, cacheGet, cacheSet } from './upstash-cache'
 
 /**
@@ -67,56 +68,139 @@ export async function linkAccountToMachine(
     await db.from('user_profiles')
       .update({ free_quota_blocked: true })
       .eq('id', userId)
-    // Le drapeau vient de changer : sans cette invalidation, le compte
-    // garderait son quota gratuit pendant la duree du cache, c'est-a-dire
-    // au moment precis ou on vient de le lui retirer.
-    blocageCache.delete(userId)
-    await cacheDel(`freeblock:${userId}`)
+  }
+  // Le compte vient d'etre lie, ou de perdre son quota : sans cette
+  // invalidation, l'ancien verdict durerait le temps du cache.
+  blocageCache.delete(userId)
+  await cacheDel(cleBlocage(userId))
+}
+
+/** Pourquoi un compte gratuit n'a pas de credits offerts. */
+export type RaisonBlocage = 'machine' | 'disposable' | 'unlinked'
+
+/**
+ * Date a partir de laquelle un NOUVEAU compte gratuit doit s'etre connecte une
+ * fois depuis un editeur ou la CLI pour recevoir ses credits. Absente : la
+ * regle est inactive.
+ *
+ * Sans cette regle, une clef creee sur le site donnait les credits sans jamais
+ * passer par la limite de comptes par machine. Elle reste un interrupteur
+ * parce que les plugins IntelliJ anterieurs a `link-machine` n'envoient aucun
+ * identifiant : l'activer avant leur mise a jour couperait de vrais clients.
+ */
+function liaisonExigeeDepuis(): number | null {
+  const date = Date.parse(process.env.FREE_CREDITS_REQUIRE_EDITOR_SINCE ?? '')
+  return Number.isNaN(date) ? null : date
+}
+
+interface Identite {
+  jetable: boolean
+  creeLe: string | null
+}
+
+/** Adresse et date d'inscription : elles ne changent pas, une journee de cache. */
+async function identite(db: SupabaseClient, userId: string): Promise<Identite | null> {
+  const partage = await cacheGet<Identite>(`identite:${userId}`)
+  if (partage && typeof partage === 'object') return partage
+  try {
+    const { data, error } = await db.auth.admin.getUserById(userId)
+    if (error || !data?.user) return null
+    const lue = {
+      jetable: await estEmailJetable(data.user.email),
+      creeLe: data.user.created_at ?? null,
+    }
+    void cacheSet(`identite:${userId}`, lue, 86_400)
+    return lue
+  } catch {
+    return null
   }
 }
 
-/** Le compte a-t-il perdu son quota gratuit ? Faux par defaut, y compris en cas d'erreur. */
 /**
+ * Pourquoi ce compte n'a pas de credits gratuits, ou `null` s'il y a droit.
+ *
  * Le client est facultatif : plusieurs routes concernees n'en ouvrent pas
  * (reclassement, embeddings). Leur en imposer un pour poser cette question
  * aurait ete la raison parfaite de ne pas la poser du tout — et c'est
  * exactement ce qui s'etait passe.
+ *
+ * Toute erreur de lecture repond « pas bloque » : une panne ne doit priver
+ * personne de son quota.
  */
+export async function raisonBlocageGratuit(
+  db: SupabaseClient | null | undefined,
+  userId: string,
+): Promise<RaisonBlocage | null> {
+  /*
+   * Mis en cache une minute : la question est posee a chaque appel, y compris
+   * par l'autocompletion qui part a chaque pause de frappe.
+   */
+  const enMemoire = blocageCache.get(userId)
+  if (enMemoire && enMemoire.expiresAt > Date.now()) return enMemoire.raison
+
+  const garder = (raison: RaisonBlocage | null) => {
+    blocageCache.set(userId, { raison, expiresAt: Date.now() + 60_000 })
+    return raison
+  }
+
+  const partage = await cacheGet<string>(cleBlocage(userId))
+  if (typeof partage === 'string') {
+    return garder(partage === 'aucune' ? null : (partage as RaisonBlocage))
+  }
+
+  const client = db ?? service()
+  const [profil, qui] = await Promise.all([
+    client
+      .from('user_profiles')
+      .select('free_quota_blocked')
+      .eq('id', userId)
+      .maybeSingle(),
+    identite(client, userId),
+  ])
+
+  let raison: RaisonBlocage | null = null
+  if (qui?.jetable) raison = 'disposable'
+  else if (profil.error || !profil.data) return null
+  else if (profil.data.free_quota_blocked) raison = 'machine'
+  else {
+    const depuis = liaisonExigeeDepuis()
+    if (depuis !== null && qui?.creeLe && Date.parse(qui.creeLe) >= depuis) {
+      const { data, error } = await client
+        .from('machine_accounts')
+        .select('machine_id')
+        .eq('user_id', userId)
+        .limit(1)
+      if (error) return null
+      if (!data?.length) raison = 'unlinked'
+    }
+  }
+
+  void cacheSet(cleBlocage(userId), raison ?? 'aucune', 60)
+  return garder(raison)
+}
+
+/** Le compte a-t-il perdu son quota gratuit ? Faux en cas d'erreur. */
 export async function isFreeQuotaBlocked(
   db: SupabaseClient | null | undefined,
   userId: string,
 ): Promise<boolean> {
-  /*
-   * Mis en cache une minute.
-   *
-   * La reponse ne change qu'a l'activation d'un nouveau compte sur la meme
-   * machine — un evenement rare — alors que la question est posee a chaque
-   * appel, y compris par l'autocompletion qui part a chaque pause de
-   * frappe. Sans cache, c'etait un aller-retour de base supplementaire la
-   * ou la latence se voit le plus.
-   */
-  const enMemoire = blocageCache.get(userId)
-  if (enMemoire && enMemoire.expiresAt > Date.now()) return enMemoire.blocked
-
-  const partage = await cacheGet<boolean>(`freeblock:${userId}`)
-  if (typeof partage === 'boolean') {
-    blocageCache.set(userId, { blocked: partage, expiresAt: Date.now() + 60_000 })
-    return partage
-  }
-
-  const { data, error } = await (db ?? service())
-    .from('user_profiles')
-    .select('free_quota_blocked')
-    .eq('id', userId)
-    .maybeSingle()
-  // Une erreur de lecture ne doit pas priver quelqu'un de son quota : on
-  // repond « non bloque » sans rien mettre en cache.
-  if (error || !data) return false
-
-  const blocked = Boolean(data.free_quota_blocked)
-  blocageCache.set(userId, { blocked, expiresAt: Date.now() + 60_000 })
-  void cacheSet(`freeblock:${userId}`, blocked, 60)
-  return blocked
+  return (await raisonBlocageGratuit(db, userId)) !== null
 }
 
-const blocageCache = new Map<string, { blocked: boolean; expiresAt: number }>()
+/**
+ * Ce qu'on dit a l'utilisateur. La limite par machine reste volontairement
+ * vague : l'expliquer reviendrait a expliquer comment la contourner.
+ */
+export function messageBlocage(raison: RaisonBlocage): string {
+  switch (raison) {
+    case 'disposable':
+      return 'Free credits are not available with a temporary email address. Use your regular email, or choose a paid plan.'
+    case 'unlinked':
+      return 'To activate your free credits, sign in once from the Nexora extension or the CLI (latest version).'
+    default:
+      return 'Monthly free credits are not available on this account.'
+  }
+}
+
+const cleBlocage = (userId: string) => `freeblock2:${userId}`
+const blocageCache = new Map<string, { raison: RaisonBlocage | null; expiresAt: number }>()

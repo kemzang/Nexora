@@ -4,6 +4,7 @@ import {
   COMPANY_SIZES, TIMELINES, REQUIREMENTS, IDES, PREFERRED_MODELS,
 } from '@/lib/leads'
 import { adminClient, clientIp, tooManyAttempts, tooManySubmissions, recordSubmission, bad } from '../route-helpers'
+import { estEmailJetable } from '@/lib/emails-jetables'
 import { notifyEnterpriseLead } from '@/lib/leadEmails'
 
 export const runtime = 'nodejs'
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest) {
             ? 'Disposable email addresses are not accepted.'
             : 'This email address is not valid.',
       )
+    }
+    if (await estEmailJetable(body.workEmail)) {
+      return bad('Disposable email addresses are not accepted.')
     }
     if (!siteDomain(body.companyWebsite)) return bad('Please enter a valid company website.')
     if (!COMPANY_SIZES.includes(body.companySize)) return bad('Invalid company size.')

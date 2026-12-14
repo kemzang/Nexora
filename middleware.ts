@@ -236,6 +236,21 @@ export async function middleware(req: NextRequest, event: NextFetchEvent) {
     return res
   }
 
+  // Publique et sans compte : elle interroge le DNS, donc une borne a part.
+  if (pathname === '/api/auth/check-email') {
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      req.headers.get('x-real-ip') ||
+      '127.0.0.1'
+    const { allowed, resetIn } = await checkRateLimit(ip, 'check-email', 20)
+    if (!allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a minute.', retry_after: resetIn },
+        { status: 429, headers: { 'Retry-After': String(resetIn) } },
+      )
+    }
+  }
+
   if (pathname.startsWith('/api/proxy/') || pathname.startsWith('/api/auth/')) {
     const res = NextResponse.next()
     Object.entries(corsHeaders).forEach(([k, v]) => res.headers.set(k, v))

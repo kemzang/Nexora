@@ -80,6 +80,19 @@ function RegisterForm() {
     setError(null)
 
     try {
+      // Si la question reste sans reponse, on laisse s'inscrire.
+      const verdict = await fetch('/api/auth/check-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: data.email }),
+        signal: AbortSignal.timeout(5000),
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      if (verdict?.allowed === false) {
+        setError('Temporary email addresses are not accepted. Please use your regular email.')
+        setLoading(false)
+        return
+      }
+
       const result = await signUp({
         email: data.email, password: data.password,
         firstName: data.firstName, lastName: data.lastName

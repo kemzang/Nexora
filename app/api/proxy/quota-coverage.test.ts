@@ -31,11 +31,13 @@ const ROUTES_FACTUREES = [
   'crawl',
 ]
 
+const CONTROLE = /isFreeQuotaBlocked|raisonBlocageGratuit/
+
 function verifie(route: string): 'direct' | 'reexport' | 'absent' {
   const fichier = path.join(RACINE, route, 'route.ts')
   if (!fs.existsSync(fichier)) return 'absent'
   const source = fs.readFileSync(fichier, 'utf8')
-  if (source.includes('isFreeQuotaBlocked')) return 'direct'
+  if (CONTROLE.test(source)) return 'direct'
 
   // Un alias (`export { POST } from '../x/route'`) herite de la protection
   // de la route qu'il reexporte : la compter comme un trou serait faux.
@@ -43,7 +45,7 @@ function verifie(route: string): 'direct' | 'reexport' | 'absent' {
   if (alias) {
     const cible = path.resolve(path.dirname(fichier), alias[1] + '.ts')
     if (fs.existsSync(cible)) {
-      return fs.readFileSync(cible, 'utf8').includes('isFreeQuotaBlocked')
+      return CONTROLE.test(fs.readFileSync(cible, 'utf8'))
         ? 'reexport'
         : 'absent'
     }
@@ -55,6 +57,19 @@ describe('limite de comptes par machine', () => {
   it('est appliquee par toutes les routes facturees', () => {
     const trous = ROUTES_FACTUREES.filter((r) => verifie(r) === 'absent')
     expect(trous.join(', ')).toBe('')
+  })
+
+  it('aucune route du proxy n utilise une clef de fournisseur sans ce controle', () => {
+    // La liste ci-dessus est tenue a la main : l'ancien relais `proxy/chat`
+    // n'y figurait pas, et servait l'IA sans aucun quota.
+    const trous = fs
+      .readdirSync(RACINE, { recursive: true, encoding: 'utf8' })
+      .filter((f) => path.basename(f) === 'route.ts')
+      .filter((f) => {
+        const source = fs.readFileSync(path.join(RACINE, f), 'utf8')
+        return /[A-Z]_API_KEY/.test(source) && !CONTROLE.test(source)
+      })
+    expect(trous).toEqual([])
   })
 
   it('la liste ne pointe que des routes qui existent', () => {

@@ -240,20 +240,15 @@ directeur technique, et personne ne la traite.
 
 ---
 
-## Publications en retard
+## Publications
 
-VS Code est à jour en 2.1.3. Les autres ne le sont pas :
+État au 14 décembre 2026 :
 
-- **Open VSX** — 2.1.2. Le jeton n'expire pas, c'est sans urgence.
-- **npm `@nexoracoding/cli`** — 2.1.2. Demande un jeton Automation.
-- **JetBrains** — 2.1.2. Demande la signature, dont le mot de passe n'existe
-  que dans la tête de Bryan.
-
-Et la **2.1.4** reste à construire. Elle porte tout ce qui a été corrigé le
-1er décembre : confidentialité, réponses tronquées, affichage agent compact,
-modèle choisi respecté, erreurs discrètes, collage épinglé, skills
-utilisables, textes repassés en anglais, et le `git` absent qui ne plante
-plus.
+- **Open VSX** — 2.1.7, cinq plateformes.
+- **npm `@nexoracoding/cli`** — 2.1.7.
+- **JetBrains** — 2.1.7, les deux archives (262 et 253).
+- **VS Code Marketplace** — 2.1.7 envoyée, encore affichée en 2.1.6 à 17 h 30.
+  À vérifier.
 
 Migrations : **029 appliquée** le 1er décembre 2026.
 

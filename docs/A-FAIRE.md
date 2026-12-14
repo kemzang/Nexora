@@ -247,8 +247,7 @@ directeur technique, et personne ne la traite.
 - **Open VSX** — 2.1.7, cinq plateformes.
 - **npm `@nexoracoding/cli`** — 2.1.7.
 - **JetBrains** — 2.1.7, les deux archives (262 et 253).
-- **VS Code Marketplace** — 2.1.7 envoyée, encore affichée en 2.1.6 à 17 h 30.
-  À vérifier.
+- **VS Code Marketplace** — 2.1.7, cinq plateformes.
 
 Migrations : **029 appliquée** le 1er décembre 2026.
 

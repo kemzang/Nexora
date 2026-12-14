@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { TEXTES, type TextesEnterprise } from './textes'
 
 const lire = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 /**
@@ -19,9 +20,18 @@ function sansCommentaires(src: string): string {
     .replace(/(^|[^:])\/\/.*$/gm, (_m, p1: string) => p1)
 }
 
-const page = sansCommentaires(lire('app/enterprise/page.tsx'))
-/** La source entiere, quand l'assertion porte sur du code et non du texte. */
-const pageBrute = lire('app/enterprise/page.tsx')
+const brut =
+  lire('app/enterprise/page.tsx') + lire('app/enterprise/enterprise-contenu.tsx')
+const page = sansCommentaires(brut)
+/** Ce que la page PROMET, par langue : tout sauf les cases a cocher du formulaire. */
+const promesses = Object.entries(TEXTES).map(([lang, t]) =>
+  [lang, JSON.stringify({ ...t, exigences: null })] as const)
+
+/** Toutes les clefs d'un texte, avec leur valeur. */
+function feuilles(o: object, chemin = ''): [string, string][] {
+  return Object.entries(o).flatMap(([k, v]) =>
+    typeof v === 'string' ? [[`${chemin}${k}`, v] as [string, string]] : feuilles(v, `${chemin}${k}.`))
+}
 
 /**
  * La page /enterprise met le formulaire a hauteur d'oeil.
@@ -47,8 +57,8 @@ describe('page Enterprise', () => {
   })
 
   it('tient en quatre piliers, en grille 2x2', () => {
-    const table = page.slice(page.indexOf('const PILIERS'), page.indexOf('export default'))
-    expect(table.match(/^\s{4}title:/gm) ?? []).toHaveLength(4)
+    const table = page.slice(page.indexOf('const PILIERS'), page.indexOf('] as const'))
+    expect(table.match(/id: '/g) ?? []).toHaveLength(4)
     expect(page).toContain('sm:grid-cols-2')
   })
 
@@ -63,8 +73,9 @@ describe('page Enterprise', () => {
      * La mention reste legitime dans le FORMULAIRE, ou elle est une case a
      * cocher — un besoin que le prospect exprime, pas une promesse.
      */
-    expect(page).not.toMatch(/single sign-on/i)
-    expect(page).not.toMatch(/\bSAML\b/)
+    const interdit = /single sign-on|\bSSO\b|\bSAML\b|\bSCIM\b|authentification unique|inicio de sesión único|login único/i
+    expect(page).not.toMatch(interdit)
+    for (const [lang, texte] of promesses) expect(texte, lang).not.toMatch(interdit)
   })
 
   it('le filtre a commentaires marche, sinon tout passerait', () => {
@@ -79,9 +90,28 @@ describe('page Enterprise', () => {
   it('renvoie vers les offres en libre-service par un vrai lien', () => {
     // La phrase etait coupee en plein milieu : « Running a young company
     // instead? . » — un point seul, sans lien ni fin de phrase.
-    expect(page).toContain('Looking for individual or small team plans?')
-    expect(pageBrute).toMatch(/href="\/pricing"/)
+    expect(page).toContain('{t.libreService}')
+    expect(page).toContain('{t.voirTarifs}')
+    expect(brut).toMatch(/href="\/pricing"/)
     expect(page).not.toContain('Running a young company')
+  })
+
+  it('est traduite en entier dans chaque langue', () => {
+    // TypeScript garantit que les clefs existent, pas qu'elles sont
+    // traduites : un texte anglais copie tel quel passerait inapercu.
+    const identiques = /^(choixModeles\.\w+\.label|ides\.\w+|tailles\..*|exigences\.sso\.label)$/
+    const anglais = new Map(feuilles(TEXTES.en))
+    for (const [lang, t] of Object.entries(TEXTES) as [string, TextesEnterprise][]) {
+      if (lang === 'en') continue
+      for (const [clef, texte] of feuilles(t)) {
+        expect(texte.trim(), `${lang}.${clef} vide`).not.toBe('')
+        if (!identiques.test(clef)) {
+          expect(texte, `${lang}.${clef} pas traduit`).not.toBe(anglais.get(clef))
+        }
+        expect(texte.includes('{n}'), `${lang}.${clef} : {n}`)
+          .toBe(anglais.get(clef)!.includes('{n}'))
+      }
+    }
   })
 
   it('n a plus de programme start-up sur cette page', () => {

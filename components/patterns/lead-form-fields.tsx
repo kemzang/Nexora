@@ -177,15 +177,20 @@ export function Honeypot({
  */
 export function PhoneField({
   country, value, onChange, error,
+  label = 'Phone', placeholder = 'Phone number', sansPays = 'Select a country first',
 }: {
   country: string
   value: string
   onChange: (v: string) => void
   error?: string | null
+  label?: string
+  placeholder?: string
+  /** Affiche tant qu'aucun pays n'est choisi. */
+  sansPays?: string
 }) {
   const c = findCountry(country)
   return (
-    <Field label="Phone" hint={error ?? undefined}>
+    <Field label={label} hint={error ?? undefined}>
       <div className="flex items-stretch gap-2">
         <span
           className={`flex items-center gap-1.5 px-3 rounded-lg border text-sm whitespace-nowrap ${
@@ -200,7 +205,7 @@ export function PhoneField({
           value={value}
           disabled={!c}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={c ? 'Phone number' : 'Select a country first'}
+          placeholder={c ? placeholder : sansPays}
           aria-invalid={!!error}
           className={`flex-1 min-w-0 bg-transparent border rounded-lg px-3 py-2 text-sm outline-none transition-colors disabled:opacity-50 ${
             error

@@ -46,5 +46,6 @@ export async function recordSubmission(key: string, windowSeconds = 3600) {
   await cacheSet(`${key}:ok`, n + 1, windowSeconds)
 }
 
-export const bad = (message: string, status = 400) =>
-  NextResponse.json({ error: message }, { status })
+/** `code` permet au formulaire d'afficher l'erreur dans la langue du visiteur. */
+export const bad = (message: string, status = 400, code?: string) =>
+  NextResponse.json({ error: message, code }, { status })

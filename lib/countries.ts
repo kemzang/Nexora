@@ -287,9 +287,16 @@ export function findCountry(code: string): Country | undefined {
 export function checkPhone(
   raw: string,
   countryCode: string,
-): { ok: true } | { ok: false; reason: string } {
+): { ok: true } | {
+  ok: false
+  /** En anglais. Pour un texte traduit, partir de `code`. */
+  reason: string
+  code: 'country' | 'short' | 'long' | 'length'
+  /** Nombre de chiffres attendu, avec `length` seulement. */
+  attendu?: string
+} {
   const country = findCountry(countryCode)
-  if (!country) return { ok: false, reason: 'Select a country first' }
+  if (!country) return { ok: false, reason: 'Select a country first', code: 'country' }
 
   const digits = raw.replace(/\D/g, '')
   if (!digits) return { ok: true } // Le telephone reste facultatif.
@@ -297,11 +304,11 @@ export function checkPhone(
   const national = toNational(digits, country.dial)
 
   if (national.length < 4) {
-    return { ok: false, reason: 'This number looks too short' }
+    return { ok: false, reason: 'This number looks too short', code: 'short' }
   }
   // E.164 plafonne a 15 chiffres, indicatif compris.
   if (country.dial.length + national.length > 15) {
-    return { ok: false, reason: 'This number looks too long' }
+    return { ok: false, reason: 'This number looks too long', code: 'long' }
   }
 
   if (country.len !== undefined) {
@@ -309,8 +316,13 @@ export function checkPhone(
       ? country.len
       : [country.len, country.len]
     if (national.length < min || national.length > max) {
-      const attendu = min === max ? `${min} digits` : `${min}–${max} digits`
-      return { ok: false, reason: `${country.name} numbers have ${attendu}` }
+      const attendu = min === max ? `${min}` : `${min}–${max}`
+      return {
+        ok: false,
+        reason: `${country.name} numbers have ${attendu} digits`,
+        code: 'length',
+        attendu,
+      }
     }
   }
 

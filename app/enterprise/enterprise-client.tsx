@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CheckCircle, Loader2, ArrowRight, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -8,76 +8,13 @@ import {
   TextField, SelectField, TextArea, CheckGroup, Honeypot, PhoneField,
 } from '@/components/patterns/lead-form-fields'
 import { COUNTRIES, checkPhone, toE164 } from '@/lib/countries'
+import { useTranslation } from '@/lib/i18n/context'
+import { TEXTES } from './textes'
 
-const SIZES = [
-  { value: '1-10', label: '1–10 employees' },
-  { value: '11-50', label: '11–50' },
-  { value: '51-200', label: '51–200' },
-  { value: '201-1000', label: '201–1000' },
-  { value: '1000+', label: 'More than 1000' },
-]
-const TIMELINE = [
-  { value: 'immediate', label: 'Right away' },
-  { value: '1-3m', label: 'Within 1–3 months' },
-  { value: '3-6m', label: 'Within 3–6 months' },
-  { value: 'exploring', label: 'Just exploring' },
-]
-const IDE_OPTIONS = [
-  { value: 'vscode', label: 'VS Code' },
-  { value: 'jetbrains', label: 'JetBrains IDEs' },
-  { value: 'cli', label: 'Command line' },
-]
-/*
- * Les modeles vises decident du cout par siege, donc de ce qu'il y a a
- * negocier : une equipe qui met tout son volume sur Claude ne se chiffre pas
- * comme une equipe qui apporte sa propre clef. La question se posait
- * jusqu'ici en creux, dans le champ libre.
- */
-const MODEL_OPTIONS = [
-  { value: 'claude', label: 'Claude', desc: 'Anthropic — the strongest at agent work on existing code.' },
-  { value: 'gemini', label: 'Gemini', desc: 'Google — a very large context window, to query an entire repository.' },
-  { value: 'deepseek', label: 'DeepSeek', desc: 'The best value in our catalog for everyday volume.' },
-  { value: 'byok', label: 'Bring your own key', desc: 'Your own Anthropic, Google, DeepSeek or OpenRouter keys. Your provider bills these calls, and they do not use your Nexora credits.' },
-]
-/*
- * Chaque exigence dit ce qu'elle engage concretement.
- *
- * « SSO / SAML » ou « Data residency » sont du jargon de decideur technique.
- * Quelqu'un qui remplit le formulaire sans savoir ce qu'ils recouvrent coche
- * au hasard ou ne coche rien — et la demande arrive moins exploitable.
- */
-const REQ_OPTIONS = [
-  {
-    value: 'sso',
-    label: 'SSO / SAML',
-    desc: 'Your team signs in with your company identity provider (Okta, Entra ID, Google Workspace) instead of a separate Nexora password. New hires get access automatically, departures lose it.',
-  },
-  {
-    value: 'sla',
-    label: 'Contractual SLA',
-    desc: 'A written uptime and support-response commitment, with agreed consequences if we miss it.',
-  },
-  {
-    value: 'invoicing',
-    label: 'Invoice & PO billing',
-    desc: 'Pay by bank transfer against an invoice and a purchase order, instead of a card charged monthly.',
-  },
-  {
-    value: 'residency',
-    label: 'Data residency',
-    desc: 'Your requests are processed in a region you choose — typically the EU — rather than wherever capacity is available.',
-  },
-  {
-    value: 'zdr',
-    label: 'Zero data retention',
-    desc: 'Prompts pass through our proxy to reach the model and are never written to our database or our logs. There is no copy to retain, to leak, or to hand over.',
-  },
-  {
-    value: 'onprem',
-    label: 'Self-hosted',
-    desc: 'Nexora runs inside your own infrastructure, so no code or prompt leaves your network.',
-  },
-]
+/** `{ valeur: texte }` ou `{ valeur: { label, desc } }` vers les options d'un champ. */
+const options = (o: Record<string, string | { label: string; desc: string }>) =>
+  Object.entries(o).map(([value, v]) =>
+    typeof v === 'string' ? { value, label: v } : { value, ...v })
 
 /** Les champs que l'etape 1 doit avoir remplis avant de laisser passer. */
 const ETAPE_1_REQUIS = [
@@ -85,6 +22,19 @@ const ETAPE_1_REQUIS = [
 ] as const
 
 export function EnterpriseForm() {
+  const { lang } = useTranslation()
+  const t = TEXTES[lang]
+
+  // Les noms viennent du navigateur dans la langue du visiteur, puis sont
+  // retries : « Allemagne » ne doit pas rester a la place de « Germany ».
+  const pays = useMemo(() => {
+    const noms = lang === 'en' ? null : new Intl.DisplayNames([lang], { type: 'region' })
+    return COUNTRIES
+      .map((c) => ({ code: c.code, flag: c.flag, nom: noms?.of(c.code) ?? c.name }))
+      .sort((a, b) => a.nom.localeCompare(b.nom, lang))
+      .map((c) => ({ value: c.code, label: `${c.flag}  ${c.nom}` }))
+  }, [lang])
+
   const [f, setF] = useState({
     companyName: '', companyWebsite: '', companySize: '', country: '',
     contactName: '', contactRole: '', workEmail: '', phone: '',
@@ -95,7 +45,8 @@ export function EnterpriseForm() {
   const [models, setModels] = useState<string[]>([])
   const [trap, setTrap] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
-  const [error, setError] = useState<string | null>(null)
+  // La clef et non le texte : l'erreur suit un changement de langue.
+  const [error, setError] = useState<keyof typeof t.erreurs | null>(null)
   const [etape, setEtape] = useState<1 | 2>(1)
 
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
@@ -103,7 +54,9 @@ export function EnterpriseForm() {
   // Le numero n'est verifie qu'une fois le pays choisi : sans lui on ne sait
   // ni quel indicatif attendre, ni combien de chiffres.
   const phone = f.country ? checkPhone(f.phone, f.country) : { ok: true as const }
-  const phoneError = phone.ok ? null : phone.reason
+  const phoneError = phone.ok
+    ? null
+    : t.erreursTelephone[phone.code].replace('{n}', phone.attendu ?? '')
   const toggle = (list: string[], setList: (v: string[]) => void) => (v: string) =>
     setList(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -126,11 +79,11 @@ export function EnterpriseForm() {
     }
 
     if (!f.contactName.trim()) {
-      setError('Please tell us your name.')
+      setError('nom')
       return
     }
     if (phoneError) {
-      setError(phoneError)
+      // Deja affichee sous le champ.
       return
     }
     setState('sending')
@@ -151,13 +104,13 @@ export function EnterpriseForm() {
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error ?? 'Something went wrong.')
+        setError(data.code in t.erreurs ? data.code : 'inconnue')
         setState('idle')
         return
       }
       setState('sent')
     } catch {
-      setError('Network error. Please try again.')
+      setError('reseau')
       setState('idle')
     }
   }
@@ -169,10 +122,9 @@ export function EnterpriseForm() {
                         flex items-center justify-center mx-auto mb-4">
           <CheckCircle className="w-6 h-6 text-emerald-400" />
         </div>
-        <h3 className="text-lg font-semibold mb-2">Thank you — we have your request</h3>
+        <h3 className="text-lg font-semibold mb-2">{t.merciTitre}</h3>
         <p className="text-sm text-muted-foreground max-w-md mx-auto">
-          We reply within one business day, from a real person who has read what you wrote.
-          Check your spam folder if nothing arrives.
+          {t.merciTexte}
         </p>
       </GlassCard>
     )
@@ -183,10 +135,10 @@ export function EnterpriseForm() {
       <div className="mb-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold tracking-tight">
-            {etape === 1 ? 'Tell us about your team' : 'How can we reach you?'}
+            {etape === 1 ? t.titreEtape1 : t.titreEtape2}
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums shrink-0 ml-3">
-            Step {etape} of 2
+            {t.etape.replace('{n}', String(etape))}
           </span>
         </div>
         {/* Deux segments plutot qu'une barre continue : a deux etapes, un
@@ -205,25 +157,25 @@ export function EnterpriseForm() {
         {etape === 1 ? (
           <>
             <div className="grid sm:grid-cols-2 gap-4">
-              <TextField label="Company name" required value={f.companyName}
+              <TextField label={t.entreprise} required value={f.companyName}
                 onChange={(e) => set('companyName')(e.target.value)} placeholder="Acme Inc." />
-              <TextField label="Company website" required value={f.companyWebsite}
+              <TextField label={t.site} required value={f.companyWebsite}
                 onChange={(e) => set('companyWebsite')(e.target.value)} placeholder="acme.com" />
-              <SelectField label="Company size" required value={f.companySize}
-                onChange={set('companySize')} options={SIZES} />
+              <SelectField label={t.taille} placeholder={t.choisir} required value={f.companySize}
+                onChange={set('companySize')} options={options(t.tailles)} />
               {/* Liste fermee : en champ libre on recevait « cameroun »,
                   « Cameroun » et « CMR » pour un meme endroit. On stocke le
                   code ISO, jamais le nom saisi. */}
-              <SelectField label="Country" required value={f.country}
+              <SelectField label={t.pays} placeholder={t.choisir} required value={f.country}
                 onChange={set('country')}
-                options={COUNTRIES.map((c) => ({ value: c.code, label: `${c.flag}  ${c.name}` }))} />
-              <TextField label="Work email" type="email" required value={f.workEmail}
-                hint="Your company address — personal mailboxes are not accepted."
+                options={pays} />
+              <TextField label={t.email} type="email" required value={f.workEmail}
+                hint={t.emailAide}
                 onChange={(e) => set('workEmail')(e.target.value)} placeholder="you@acme.com" />
               {/* `min` n'est qu'une indication : le navigateur laisse taper
                   -87, et les fleches du champ descendent sous zero. On filtre
                   donc la saisie plutot que de faire confiance a l'attribut. */}
-              <TextField label="Developers to equip" type="number" min={1} step={1} required
+              <TextField label={t.developpeurs} type="number" min={1} step={1} required
                 value={f.developers}
                 onChange={(e) => {
                   const n = e.target.value.replace(/[^0-9]/g, '')
@@ -233,50 +185,51 @@ export function EnterpriseForm() {
             </div>
 
             <Button type="submit" className="w-full lg:mt-auto" disabled={!etape1Complete}>
-              Continue <ArrowRight className="w-4 h-4 ml-1.5" />
+              {t.continuer} <ArrowRight className="w-4 h-4 ml-1.5" />
             </Button>
           </>
         ) : (
           <>
             <div className="grid sm:grid-cols-2 gap-4">
-              <TextField label="Your name" required value={f.contactName}
+              <TextField label={t.nom} required value={f.contactName}
                 onChange={(e) => set('contactName')(e.target.value)} />
-              <TextField label="Your role" value={f.contactRole}
-                onChange={(e) => set('contactRole')(e.target.value)} placeholder="Head of Engineering" />
+              <TextField label={t.role} value={f.contactRole}
+                onChange={(e) => set('contactRole')(e.target.value)} placeholder={t.roleExemple} />
             </div>
 
-            <PhoneField country={f.country} value={f.phone}
+            <PhoneField label={t.telephone} placeholder={t.telephoneExemple}
+              sansPays={t.telephonePays} country={f.country} value={f.phone}
               onChange={set('phone')} error={phoneError} />
 
-            <CheckGroup label="Which editors does your team use?" options={IDE_OPTIONS}
+            <CheckGroup label={t.editeurs} options={options(t.ides)}
               selected={ides} onToggle={toggle(ides, setIdes)} />
-            <CheckGroup label="Preferred AI models" options={MODEL_OPTIONS}
+            <CheckGroup label={t.modeles} options={options(t.choixModeles)}
               selected={models} onToggle={toggle(models, setModels)} />
-            <CheckGroup label="Any specific requirements?" options={REQ_OPTIONS}
+            <CheckGroup label={t.besoins} options={options(t.exigences)}
               selected={reqs} onToggle={toggle(reqs, setReqs)} />
 
-            <SelectField label="Timeline" value={f.timeline}
-              onChange={set('timeline')} options={TIMELINE} />
+            <SelectField label={t.delai} placeholder={t.choisir} value={f.timeline}
+              onChange={set('timeline')} options={options(t.delais)} />
 
-            <TextArea label="Anything else we should know?" value={f.message}
+            <TextArea label={t.message} value={f.message}
               onChange={set('message')}
-              placeholder="Your current setup, what you are trying to solve, constraints…" />
+              placeholder={t.messageExemple} />
 
             {error && (
               <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20
-                            rounded-lg px-3 py-2">{error}</p>
+                            rounded-lg px-3 py-2">{t.erreurs[error]}</p>
             )}
 
             <div className="flex gap-3">
               <Button type="button" variant="outline" className="shrink-0"
                 onClick={() => { setError(null); setEtape(1) }}
                 disabled={state === 'sending'}>
-                <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> {t.retour}
               </Button>
               <Button type="submit" className="flex-1" disabled={state === 'sending'}>
                 {state === 'sending'
-                  ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Sending…</>
-                  : <>Talk to us <ArrowRight className="w-4 h-4 ml-1.5" /></>}
+                  ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> {t.envoi}</>
+                  : <>{t.envoyer} <ArrowRight className="w-4 h-4 ml-1.5" /></>}
               </Button>
             </div>
           </>

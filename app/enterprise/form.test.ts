@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { COMPANY_SIZES, TIMELINES, REQUIREMENTS, IDES, PREFERRED_MODELS } from '@/lib/leads'
+import { TEXTES } from './textes'
 
 const lire = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 const form = lire('app/enterprise/enterprise-client.tsx')
@@ -9,8 +11,8 @@ describe('formulaire Enterprise', () => {
   it('ferme la liste des pays', () => {
     // En champ libre on recevait « cameroun », « Cameroun » et « CMR » pour
     // un meme endroit : impossible a regrouper ou a compter.
-    expect(form).toContain('COUNTRIES.map')
-    expect(form).not.toMatch(/label="Country"[\s\S]{0,80}TextField/)
+    expect(form).toMatch(/COUNTRIES\s*\.map/)
+    expect(form).toMatch(/<SelectField label=\{t\.pays\}/)
   })
 
   it('verifie le numero contre le pays choisi', () => {
@@ -36,9 +38,31 @@ describe('formulaire Enterprise', () => {
     // « SSO / SAML » ou « Data residency » sont du jargon : sans explication
     // on coche au hasard, ou pas du tout.
     for (const v of ['sso', 'sla', 'invoicing', 'residency', 'zdr', 'onprem']) {
-      const bloc = form.slice(form.indexOf(`value: '${v}'`))
-      expect(bloc.slice(0, 400), `${v} sans explication`).toContain('desc:')
+      for (const [lang, t] of Object.entries(TEXTES)) {
+        const e = t.exigences[v as keyof typeof t.exigences]
+        expect(e.desc.length, `${v} sans explication en ${lang}`).toBeGreaterThan(40)
+      }
     }
+  })
+
+  it('propose exactement les valeurs que le serveur accepte', () => {
+    // Le serveur jette en silence une valeur inconnue : une clef renommee
+    // dans les textes ferait perdre la reponse sans aucune erreur.
+    for (const t of Object.values(TEXTES)) {
+      expect(Object.keys(t.tailles).sort()).toEqual([...COMPANY_SIZES].sort())
+      expect(Object.keys(t.delais).sort()).toEqual([...TIMELINES].sort())
+      expect(Object.keys(t.exigences).sort()).toEqual([...REQUIREMENTS].sort())
+      expect(Object.keys(t.ides).sort()).toEqual([...IDES].sort())
+      expect(Object.keys(t.choixModeles).sort()).toEqual([...PREFERRED_MODELS].sort())
+    }
+  })
+
+  it('traduit chaque erreur du serveur', () => {
+    const route = lire('app/api/leads/enterprise/route.ts')
+    const codes = [...route.matchAll(/4\d\d, '(\w+)'\)/g)].map((m) => m[1])
+    codes.push('email_free', 'email_disposable', 'email_invalid')
+    expect(codes).toContain('too_many')
+    for (const c of codes) expect(Object.keys(TEXTES.en.erreurs), c).toContain(c)
   })
 
   it('garde le champ piege', () => {
@@ -80,12 +104,12 @@ describe('formulaire Enterprise', () => {
     )
     const etape2 = form.slice(form.indexOf(') : (', debutForm))
     expect(etape1.length, 'tranche d_etape 1 vide').toBeGreaterThan(200)
-    for (const champ of ['Company name', 'Company website', 'Company size',
-      'Country', 'Work email', 'Developers to equip']) {
+    for (const champ of ['t.entreprise', 't.site', 't.taille',
+      't.pays', 't.email', 't.developpeurs']) {
       expect(etape1, `${champ} absent de l_etape 1`).toContain(champ)
     }
-    for (const champ of ['Your name', 'Your role', 'Which editors',
-      'Preferred AI models', 'Timeline', 'Anything else']) {
+    for (const champ of ['t.nom', 't.role', 't.editeurs',
+      't.modeles', 't.delai', 't.message']) {
       expect(etape2, `${champ} absent de l_etape 2`).toContain(champ)
     }
     // Le telephone a besoin du pays, choisi a l'etape 1.

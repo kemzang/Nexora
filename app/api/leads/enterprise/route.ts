@@ -18,12 +18,14 @@ export async function POST(req: NextRequest) {
 
     const rlKey = `lead:ent:${clientIp(req)}`
     if (await tooManyAttempts(rlKey) || await tooManySubmissions(rlKey)) {
-      return bad('Too many requests. Please try again later.', 429)
+      return bad('Too many requests. Please try again later.', 429, 'too_many')
     }
 
     const required = ['companyName', 'companyWebsite', 'companySize', 'country', 'contactName', 'workEmail']
     for (const f of required) {
-      if (!body[f] || String(body[f]).trim().length < 2) return bad(`Missing field: ${f}`)
+      if (!body[f] || String(body[f]).trim().length < 2) {
+        return bad(`Missing field: ${f}`, 400, 'missing_field')
+      }
     }
 
     const email = checkWorkEmail(body.workEmail)
@@ -34,12 +36,16 @@ export async function POST(req: NextRequest) {
           : email.reason === 'disposable'
             ? 'Disposable email addresses are not accepted.'
             : 'This email address is not valid.',
+        400,
+        `email_${email.reason}`,
       )
     }
     if (await estEmailJetable(body.workEmail)) {
-      return bad('Disposable email addresses are not accepted.')
+      return bad('Disposable email addresses are not accepted.', 400, 'email_disposable')
     }
-    if (!siteDomain(body.companyWebsite)) return bad('Please enter a valid company website.')
+    if (!siteDomain(body.companyWebsite)) {
+      return bad('Please enter a valid company website.', 400, 'website_invalid')
+    }
     if (!COMPANY_SIZES.includes(body.companySize)) return bad('Invalid company size.')
     if (body.timeline && !TIMELINES.includes(body.timeline)) return bad('Invalid timeline.')
 

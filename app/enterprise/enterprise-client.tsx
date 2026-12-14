@@ -34,10 +34,10 @@ const IDE_OPTIONS = [
  * jusqu'ici en creux, dans le champ libre.
  */
 const MODEL_OPTIONS = [
-  { value: 'claude', label: 'Claude', desc: 'Anthropic — le plus fort en mode agent sur du code existant.' },
-  { value: 'gemini', label: 'Gemini', desc: 'Google — tres grande fenetre de contexte, pour interroger un depot entier.' },
-  { value: 'deepseek', label: 'DeepSeek', desc: 'Le meilleur rapport cout/qualite du catalogue pour le volume courant.' },
-  { value: 'byok', label: 'Bring your own key', desc: 'Vos clefs Anthropic, Google, DeepSeek ou OpenRouter. Ces appels sont factures par votre fournisseur et ne consomment pas vos credits Nexora.' },
+  { value: 'claude', label: 'Claude', desc: 'Anthropic — the strongest at agent work on existing code.' },
+  { value: 'gemini', label: 'Gemini', desc: 'Google — a very large context window, to query an entire repository.' },
+  { value: 'deepseek', label: 'DeepSeek', desc: 'The best value in our catalog for everyday volume.' },
+  { value: 'byok', label: 'Bring your own key', desc: 'Your own Anthropic, Google, DeepSeek or OpenRouter keys. Your provider bills these calls, and they do not use your Nexora credits.' },
 ]
 /*
  * Chaque exigence dit ce qu'elle engage concretement.
@@ -164,7 +164,7 @@ export function EnterpriseForm() {
 
   if (state === 'sent') {
     return (
-      <GlassCard className="p-8 text-center">
+      <GlassCard className="flex flex-1 flex-col justify-center p-8 text-center">
         <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20
                         flex items-center justify-center mx-auto mb-4">
           <CheckCircle className="w-6 h-6 text-emerald-400" />
@@ -179,7 +179,7 @@ export function EnterpriseForm() {
   }
 
   return (
-    <GlassCard className="p-6 sm:p-7">
+    <GlassCard className="flex flex-1 flex-col p-6 sm:p-7">
       <div className="mb-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold tracking-tight">
@@ -199,7 +199,7 @@ export function EnterpriseForm() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="relative space-y-5">
+      <form onSubmit={submit} className="relative flex flex-1 flex-col gap-5">
         <Honeypot value={trap} onChange={setTrap} />
 
         {etape === 1 ? (
@@ -232,7 +232,7 @@ export function EnterpriseForm() {
                 placeholder="25" />
             </div>
 
-            <Button type="submit" className="w-full" disabled={!etape1Complete}>
+            <Button type="submit" className="w-full lg:mt-auto" disabled={!etape1Complete}>
               Continue <ArrowRight className="w-4 h-4 ml-1.5" />
             </Button>
           </>

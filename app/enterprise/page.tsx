@@ -53,35 +53,42 @@ const PILIERS = [
 
 export default function EnterprisePage() {
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-clip">
       <SiteHeader />
 
-      <section className="relative pt-28 sm:pt-32 pb-20 overflow-hidden">
+      <section className="relative pt-28 sm:pt-32 pb-20 overflow-clip">
         <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
         <div className="orb orb-float-2 w-[600px] h-[600px] bg-foreground/[0.03] top-[-10%] right-[-10%]" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/*
-            55 / 45 des `lg`. En dessous, une seule colonne et le formulaire
-            passe sous les piliers : sur un telephone, une carte de
-            formulaire a cote d'un texte ne tient pas, et la sticky n'a
-            aucun sens sur un ecran plus court que la carte elle-meme.
-          */}
-          <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-10 lg:gap-14 items-start">
-            <div>
-              <Badge variant="primary" className="mb-5">
-                <ShieldCheck className="w-3 h-3" />
-                Enterprise
-              </Badge>
-              <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4 text-balance">
-                Nexora for your whole engineering team
-              </h1>
-              <p className="text-muted-foreground text-lg mb-10 max-w-xl">
-                Beyond the self-serve plans: a contractual SLA, invoice billing, pooled
-                credits and a named contact. We shape the terms around how your team
-                actually works.
-              </p>
+          <header className="mb-10 lg:mb-12">
+            <Badge variant="primary" className="mb-5">
+              <ShieldCheck className="w-3 h-3" />
+              Enterprise
+            </Badge>
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4 text-balance">
+              Nexora for your whole engineering team
+            </h1>
+            <p className="text-muted-foreground text-lg max-w-3xl">
+              Beyond the self-serve plans: a contractual SLA, invoice billing, pooled
+              credits and a named contact. We shape the terms around how your team
+              actually works.
+            </p>
+          </header>
 
+          {/*
+            55 / 45 des `lg`, une seule colonne en dessous. Les deux colonnes
+            partent de la meme ligne et finissent sur la meme : le formulaire
+            s'etire a la hauteur des piliers.
+
+            A l'etape 2 il devient bien plus long qu'eux : ce sont donc les
+            piliers qui restent a l'ecran au defilement. Cela exige
+            `overflow-clip` sur la section, jamais `overflow-hidden` : ce
+            dernier cree une zone de defilement, et la colonne collante se
+            retrouvait poussee de 96 px vers le bas, hors alignement.
+          */}
+          <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-10 lg:gap-8">
+            <div className="lg:sticky lg:top-24 lg:self-start">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {PILIERS.map((p) => (
                   <GlassCard key={p.title} variant="hover" className="p-5">
@@ -95,17 +102,14 @@ export default function EnterprisePage() {
                 ))}
               </div>
 
-              <p className="text-sm text-muted-foreground mt-8">
+              <p className="text-sm text-muted-foreground mt-5">
                 A real person reads every request and replies within one business day.
-                No automated sequence, no sales pressure.
               </p>
             </div>
 
-            {/* `top-24` degage la barre de navigation fixe ; sans cette marge
-                la carte vient se coller dessous au defilement. */}
-            <div className="lg:sticky lg:top-24">
+            <div className="flex flex-col">
               <EnterpriseForm />
-              <p className="text-center text-xs text-muted-foreground/70 mt-5">
+              <p className="text-center text-sm text-muted-foreground mt-5">
                 Looking for individual or small team plans?{' '}
                 <Link
                   href="/pricing"

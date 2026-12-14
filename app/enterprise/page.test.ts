@@ -29,8 +29,8 @@ const pageBrute = lire('app/enterprise/page.tsx')
  * Elle empilait huit cartes sur trois rangees, dont une de cinq lignes,
  * avant d'arriver au formulaire : un acheteur devait franchir un ecran et
  * demi pour voir ce qu'on lui demande de faire. Les huit sujets sont
- * conserves, regroupes en quatre piliers de deux lignes, a gauche ; le
- * formulaire occupe une colonne collante a droite.
+ * conserves, regroupes en quatre piliers a gauche ; le formulaire occupe la
+ * colonne de droite, alignee sur eux en haut comme en bas.
  */
 describe('page Enterprise', () => {
   it('pose deux colonnes 55/45, repliees en une seule sur petit ecran', () => {
@@ -38,9 +38,12 @@ describe('page Enterprise', () => {
     expect(page).toContain('grid-cols-1')
   })
 
-  it('rend la colonne du formulaire collante, sous la barre de navigation', () => {
-    // Sans la marge haute, la carte vient se coller sous la barre fixe.
+  it('garde les piliers a l ecran sans decaler les colonnes', () => {
+    // Sans la marge haute, la colonne vient se coller sous la barre fixe.
     expect(page).toMatch(/lg:sticky[^"]*lg:top-\d+/)
+    // `overflow-hidden` cree une zone de defilement : la colonne collante
+    // etait poussee de 96 px sous le titre, et la page paraissait de travers.
+    expect(page).not.toMatch(/overflow-(x-)?hidden/)
   })
 
   it('tient en quatre piliers, en grille 2x2', () => {

@@ -57,13 +57,19 @@ export function SiteHeader() {
         navigation contre les boutons de compte a droite.
       */}
       <div className="px-5 lg:px-8">
-        <div className="grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-6">
+        {/*
+          Trois colonnes seulement quand les trois blocs sont affiches. En
+          dessous de `xl` il n'en reste que deux, et le bouton du menu se
+          retrouvait dans la colonne du milieu. Le menu complet ne tient pas
+          non plus sous 1280 px, surtout en francais et en espagnol.
+        */}
+        <div className="flex h-20 items-center justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
           <Link href="/" className="flex items-center gap-3 group">
             <BrandLogo size={36} className="rounded-xl shadow-none" />
             <span className="text-xl font-bold tracking-tight gradient-text-strong">Nexora</span>
           </Link>
 
-          <div className="hidden md:flex items-center justify-center gap-1">
+          <div className="hidden xl:flex items-center justify-center gap-1">
             {navLinks.map(([href, label]) => (
               <Link
                 key={href}
@@ -80,7 +86,7 @@ export function SiteHeader() {
             ))}
           </div>
 
-          <div className="hidden md:flex items-center justify-end gap-2">
+          <div className="hidden xl:flex items-center justify-end gap-2">
             <div className="flex items-center gap-2">
               <LanguageSwitcher />
               <ThemeToggle />
@@ -108,10 +114,10 @@ export function SiteHeader() {
             </div>
           </div>
 
-          <div className="ml-auto flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 xl:hidden">
             <LanguageSwitcher compact />
             <ThemeToggle />
-            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Menu">
+            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Menu" aria-expanded={menuOpen}>
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
@@ -121,7 +127,7 @@ export function SiteHeader() {
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="md:hidden py-4 border-t border-border space-y-2"
+            className="xl:hidden py-4 border-t border-border space-y-2"
           >
             {navLinks.map(([href, label]) => (
               <Link key={href} href={href} onClick={() => setMenuOpen(false)} className="block px-2 py-2 text-base text-foreground/75 hover:text-foreground transition-colors">{label}</Link>

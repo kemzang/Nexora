@@ -8,6 +8,8 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
+const ROLES = ['user', 'assistant', 'agent_status']
+
 async function assertMember(roomId: string, userId: string): Promise<boolean> {
   const { data } = await supabase
     .from('room_members')
@@ -34,11 +36,11 @@ export async function GET(
 ) {
   try {
     const userId = await resolveUser(req)
-    if (!userId) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
     const { id: roomId } = await params
     if (!(await assertMember(roomId, userId))) {
-      return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const since = req.nextUrl.searchParams.get('since')
@@ -46,7 +48,9 @@ export async function GET(
       .from('collab_messages')
       .select('id, sender_id, sender_name, role, content, model_id, created_at')
       .eq('room_id', roomId)
-      .order('created_at', { ascending: true })
+      // Sans curseur, on veut les DERNIERS messages : l'ordre croissant
+      // rendait les cinquante plus anciens du salon.
+      .order('created_at', { ascending: Boolean(since) })
       .limit(50)
 
     if (since) query = query.gt('created_at', since)
@@ -54,10 +58,11 @@ export async function GET(
     const { data: messages, error } = await query
     if (error) {
       captureServerError(error, { route: 'collab/messages', method: 'GET', roomId })
-      return NextResponse.json({ error: 'Erreur lecture messages' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not load the messages' }, { status: 500 })
     }
 
-    return NextResponse.json({ messages: messages ?? [] })
+    const liste = messages ?? []
+    return NextResponse.json({ messages: since ? liste : liste.reverse() })
   } catch (err) {
     captureServerError(err, { route: 'collab/messages', method: 'GET' })
     return NextResponse.json({ error: String(err) }, { status: 500 })
@@ -74,22 +79,36 @@ export async function POST(
 ) {
   try {
     const userId = await resolveUser(req)
-    if (!userId) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
     const { id: roomId } = await params
     if (!(await assertMember(roomId, userId))) {
-      return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const { content, role, senderName, modelId } = await req.json()
-    if (!content?.trim()) return NextResponse.json({ error: 'Contenu requis' }, { status: 400 })
+    if (typeof content !== 'string' || !content.trim()) {
+      return NextResponse.json({ error: 'Message content required' }, { status: 400 })
+    }
+    if (role && !ROLES.includes(role)) {
+      return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+    }
+
+    const { data: room } = await supabase
+      .from('collaboration_rooms')
+      .select('is_active')
+      .eq('id', roomId)
+      .single()
+    if (!room?.is_active) {
+      return NextResponse.json({ error: 'This session is closed' }, { status: 410 })
+    }
 
     const { data: message, error } = await supabase
       .from('collab_messages')
       .insert({
         room_id: roomId,
         sender_id: userId,
-        sender_name: senderName?.trim() || 'Développeur',
+        sender_name: String(senderName ?? '').trim().slice(0, 100) || 'Developer',
         role: role || 'user',
         content: content.trim(),
         model_id: modelId || null,
@@ -99,7 +118,7 @@ export async function POST(
 
     if (error || !message) {
       captureServerError(error, { route: 'collab/messages', method: 'POST', roomId })
-      return NextResponse.json({ error: 'Erreur envoi message' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not send the message' }, { status: 500 })
     }
 
     return NextResponse.json({ message }, { status: 201 })

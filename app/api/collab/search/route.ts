@@ -24,16 +24,16 @@ export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+      return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     }
     const userId = await verifyToken(authHeader.slice(7))
     if (!userId) {
-      return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
     }
 
     const q = req.nextUrl.searchParams.get('q')?.trim()
     if (!q || q.length < 2) {
-      return NextResponse.json({ error: 'Requête trop courte' }, { status: 400 })
+      return NextResponse.json({ error: 'Search text too short' }, { status: 400 })
     }
 
     // Salons où l'utilisateur est membre (couvre aussi les salons qu'il possède,
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
 
     if (error) {
       captureServerError(error, { route: 'collab/search', userId })
-      return NextResponse.json({ error: 'Erreur de recherche' }, { status: 500 })
+      return NextResponse.json({ error: 'Search failed' }, { status: 500 })
     }
 
     if (!candidates || candidates.length === 0) {
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
       return {
         messageId: msg.id,
         roomId: msg.room_id,
-        roomName: roomNames.get(msg.room_id) ?? 'Session Nexora',
+        roomName: roomNames.get(msg.room_id) ?? 'Nexora session',
         senderName: msg.sender_name,
         role: msg.role,
         content: msg.content,

@@ -19,12 +19,12 @@ export async function POST(
 ) {
   const authHeader = req.headers.get('Authorization')
   if (!authHeader?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
   }
 
   const userId = await verifyToken(authHeader.slice(7))
   if (!userId) {
-    return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
   }
 
   const { id: roomId } = await params

@@ -137,7 +137,7 @@ export default function CollaborationsSection() {
           <p className="text-xs text-foreground/70 leading-relaxed">
             Sessions are created from the VS Code extension (the “Collab” button).
             They appear here — share the web link so a colleague can join
-            depuis son navigateur, sans VS Code.
+            from a browser, without VS Code.
           </p>
         </CardContent>
       </Card>
@@ -147,7 +147,7 @@ export default function CollaborationsSection() {
         <CardHeader className="pb-4">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Users className="w-4 h-4 text-foreground/70" />
-            Sessions actives
+            Active sessions
             {!loading && (
               <span className="ml-1 px-2 py-0.5 rounded-full bg-muted text-foreground/70 text-xs font-medium">
                 {rooms.length}
@@ -189,7 +189,7 @@ export default function CollaborationsSection() {
                       {room.memberCount > 0 && (
                         <span className="badge-success flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          {room.memberCount} en ligne
+                          {room.memberCount} online
                         </span>
                       )}
                     </div>
@@ -202,7 +202,7 @@ export default function CollaborationsSection() {
                       size="sm"
                       variant="ghost"
                       onClick={() => handleCopy(room)}
-                      title="Copier le lien d'invitation"
+                      title="Copy the invite link"
                       className="text-muted-foreground hover:text-foreground"
                     >
                       {copiedId === room.id

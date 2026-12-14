@@ -33,15 +33,15 @@ export async function GET(
 ) {
   const auth = req.headers.get('Authorization')
   if (!auth?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
   }
   const userId = await verifyToken(auth.split(' ')[1])
-  if (!userId) return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+  if (!userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
 
   const { id: roomId } = await params
 
   if (!(await assertMember(roomId, userId))) {
-    return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 })
   }
 
   const cutoff = new Date(Date.now() - 30_000).toISOString()

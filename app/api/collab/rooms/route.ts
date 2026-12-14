@@ -37,16 +37,16 @@ export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+      return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     }
     const userId = await verifyToken(authHeader.split(' ')[1])
-    if (!userId) return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
 
     const body = await req.json().catch(() => ({}))
     const parsed = createRoomSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Requête invalide', details: parsed.error.flatten().fieldErrors },
+        { error: 'Invalid request', details: parsed.error.flatten().fieldErrors },
         { status: 400 },
       )
     }
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     if (maxMembers < 2) {
       return NextResponse.json(
         {
-          error: 'La collaboration nécessite un plan payant. Passe à un plan supérieur pour inviter des collègues.',
+          error: 'Shared sessions need a paid plan. Upgrade to invite your colleagues.',
           code: 'UPGRADE_REQUIRED',
         },
         { status: 403 }
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
       .from('collaboration_rooms')
       .insert({
         owner_id: userId,
-        name: name?.trim() || 'Session partagée',
+        name: name?.trim() || 'Shared session',
         invite_token: inviteToken,
         max_members: maxMembers,
       })
@@ -84,15 +84,21 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (error || !room) {
-      return NextResponse.json({ error: 'Erreur création room' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not create the session' }, { status: 500 })
     }
 
     // L'owner rejoint automatiquement son room
-    await supabase.from('room_members').insert({
+    const { error: memberError } = await supabase.from('room_members').insert({
       room_id: room.id,
       user_id: userId,
-      display_name: displayName?.trim() || 'Propriétaire',
+      display_name: displayName?.trim() || 'Owner',
     })
+    // Un salon dont le proprietaire n'est pas membre lui refuserait tout.
+    if (memberError) {
+      captureServerError(memberError, { route: 'collab/rooms', method: 'POST' })
+      await supabase.from('collaboration_rooms').delete().eq('id', room.id)
+      return NextResponse.json({ error: 'Could not create the session' }, { status: 500 })
+    }
 
     const baseUrl = appUrlFromRequest(req)
     const inviteLink = `vscode://nexoracoding.nexora-ai/collab?room=${room.id}&token=${inviteToken}`
@@ -111,10 +117,10 @@ export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+      return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     }
     const userId = await verifyToken(authHeader.split(' ')[1])
-    if (!userId) return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
 
     const { data: ownedRooms } = await supabase
       .from('collaboration_rooms')

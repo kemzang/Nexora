@@ -37,9 +37,9 @@ export async function GET(
   const { id: roomId } = await params
   try {
     const userId = await resolveUser(req)
-    if (!userId) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     if (!(await assertMember(roomId, userId))) {
-      return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const { data: annotations, error } = await supabase
@@ -50,7 +50,7 @@ export async function GET(
 
     if (error) {
       captureServerError(error, { route: 'collab/annotations/GET', roomId })
-      return NextResponse.json({ error: 'Erreur lecture annotations' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not load the comments' }, { status: 500 })
     }
 
     return NextResponse.json({ annotations: annotations ?? [] })
@@ -71,14 +71,14 @@ export async function POST(
   const { id: roomId } = await params
   try {
     const userId = await resolveUser(req)
-    if (!userId) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     if (!(await assertMember(roomId, userId))) {
-      return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const { messageId, content, authorName } = await req.json()
     if (!messageId || !content?.trim()) {
-      return NextResponse.json({ error: 'messageId et content requis' }, { status: 400 })
+      return NextResponse.json({ error: 'messageId and content required' }, { status: 400 })
     }
 
     const { data: message } = await supabase
@@ -88,7 +88,7 @@ export async function POST(
       .eq('room_id', roomId)
       .single()
     if (!message) {
-      return NextResponse.json({ error: 'Message introuvable dans ce salon' }, { status: 404 })
+      return NextResponse.json({ error: 'Message not found in this session' }, { status: 404 })
     }
 
     const { data: annotation, error } = await supabase
@@ -97,7 +97,7 @@ export async function POST(
         message_id: messageId,
         room_id: roomId,
         author_id: userId,
-        author_name: authorName?.trim() || 'Développeur',
+        author_name: authorName?.trim() || 'Developer',
         content: content.trim(),
       })
       .select()
@@ -105,7 +105,7 @@ export async function POST(
 
     if (error || !annotation) {
       captureServerError(error, { route: 'collab/annotations/POST', roomId })
-      return NextResponse.json({ error: 'Erreur ajout annotation' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not add the comment' }, { status: 500 })
     }
 
     return NextResponse.json({ annotation }, { status: 201 })

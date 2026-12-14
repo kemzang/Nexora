@@ -16,16 +16,16 @@ export async function POST(
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+      return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
     }
     const userId = await verifyToken(authHeader.split(' ')[1])
-    if (!userId) return NextResponse.json({ error: 'Token invalide' }, { status: 401 })
+    if (!userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
 
     const { id: roomId } = await params
     const { inviteToken, displayName } = await req.json().catch(() => ({}))
 
     if (!inviteToken) {
-      return NextResponse.json({ error: "Token d'invitation requis" }, { status: 400 })
+      return NextResponse.json({ error: 'Invite token required' }, { status: 400 })
     }
 
     const { data: room, error: roomError } = await supabase
@@ -37,37 +37,51 @@ export async function POST(
       .single()
 
     if (roomError || !room) {
-      return NextResponse.json({ error: 'Room introuvable ou lien invalide' }, { status: 404 })
+      return NextResponse.json({ error: 'This session is closed, or the link is invalid' }, { status: 404 })
     }
+
+    // Un membre qui REVIENT n'occupe pas une place de plus : sans cela, un
+    // salon complet refusait ses propres participants, proprietaire compris.
+    const { data: dejaMembre } = await supabase
+      .from('room_members')
+      .select('id')
+      .eq('room_id', roomId)
+      .eq('user_id', userId)
+      .maybeSingle()
 
     const { count } = await supabase
       .from('room_members')
       .select('*', { count: 'exact', head: true })
       .eq('room_id', roomId)
 
-    if ((count ?? 0) >= room.max_members) {
+    if (!dejaMembre && (count ?? 0) >= room.max_members) {
       return NextResponse.json(
-        { error: `Session pleine (max ${room.max_members} personne${room.max_members > 1 ? 's' : ''} pour le plan du propriétaire). Le propriétaire doit passer à un plan supérieur pour inviter plus de monde.`, code: 'ROOM_FULL' },
+        { error: `This session is full (${room.max_members} people on the owner's plan). The owner needs a higher plan to invite more.`, code: 'ROOM_FULL' },
         { status: 403 }
       )
     }
 
-    await supabase.from('room_members').upsert(
+    const { error: joinError } = await supabase.from('room_members').upsert(
       {
         room_id: roomId,
         user_id: userId,
-        display_name: displayName?.trim() || 'Développeur',
+        display_name: String(displayName ?? '').trim().slice(0, 100) || 'Developer',
         last_seen_at: new Date().toISOString(),
       },
       { onConflict: 'room_id,user_id' }
     )
+    // Sans ce controle on annoncait « joined » a quelqu'un qui ne l'etait pas.
+    if (joinError) {
+      captureServerError(joinError, { route: 'collab/join', roomId })
+      return NextResponse.json({ error: 'Could not join the session' }, { status: 500 })
+    }
 
     const { data: members } = await supabase
       .from('room_members')
       .select('user_id, display_name, joined_at, last_seen_at')
       .eq('room_id', roomId)
 
-    return NextResponse.json({ room, members: members ?? [], joined: true })
+    return NextResponse.json({ room, members: members ?? [], joined: true, userId })
   } catch (err) {
     captureServerError(err, { route: 'collab/join' })
     return NextResponse.json({ error: String(err) }, { status: 500 })

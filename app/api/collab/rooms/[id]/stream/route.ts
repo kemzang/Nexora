@@ -80,7 +80,7 @@ export async function GET(
 ) {
   const authHeader = req.headers.get('Authorization')
   if (!authHeader?.startsWith('Bearer ')) {
-    return new Response('Non autorisé', { status: 401 })
+    return new Response('Not signed in', { status: 401 })
   }
 
   const supabase = createClient(
@@ -89,10 +89,10 @@ export async function GET(
   )
 
   const userId = await verifyTokenEdge(authHeader.slice(7), supabase)
-  if (!userId) return new Response('Token invalide', { status: 401 })
+  if (!userId) return new Response('Invalid token', { status: 401 })
 
   if (isRateLimited(userId)) {
-    return new Response('Trop de connexions — réessaie dans 60s', { status: 429 })
+    return new Response('Too many connections, try again in 60s', { status: 429 })
   }
 
   const { id: roomId } = await params
@@ -129,7 +129,7 @@ export async function GET(
     .eq('user_id', userId)
     .single()
 
-  if (!member) return new Response('Accès refusé', { status: 403 })
+  if (!member) return new Response('Access denied', { status: 403 })
 
   let since =
     req.nextUrl.searchParams.get('since') ??
@@ -186,11 +186,13 @@ export async function GET(
       const presenceInterval = setInterval(() => void presencePoll(), PRESENCE_INTERVAL_MS)
 
       const maxTimer = setTimeout(() => {
-        closed = true
         clearInterval(interval)
         clearInterval(presenceInterval)
+        // AVANT `closed` : enqueue n'ecrit plus rien ensuite, et le curseur
+        // de reprise n'arrivait donc jamais au client.
         enqueue(sseChunk('reconnect', { since }))
-        controller.close()
+        closed = true
+        try { controller.close() } catch { /* déjà fermé */ }
       }, SSE_MAX_MS)
 
       req.signal.addEventListener('abort', () => {

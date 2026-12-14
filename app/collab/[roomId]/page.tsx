@@ -171,7 +171,7 @@ export default function CollabRoomPage() {
   const router = useRouter()
   // Le jeton n'est lu qu'UNE fois, puis efface de l'URL ci-dessous. Le relire
   // a chaque rendu renverrait une chaine vide apres ce nettoyage.
-  const [inviteToken] = useState(() => searchParams.get('token') ?? '')
+  const [inviteToken, setInviteToken] = useState(() => searchParams.get('token') ?? '')
 
   // ── Retire le jeton d'invitation de la barre d'adresse ───────────────────
   //
@@ -211,6 +211,7 @@ export default function CollabRoomPage() {
   const [connected, setConnected] = useState(false)
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [sendFailed, setSendFailed] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -239,6 +240,8 @@ export default function CollabRoomPage() {
           const data = await res.json()
           setRoomName(data.room.name)
           setRoomActive(data.room.is_active)
+          // Membre revenu sans lien : il doit pouvoir inviter quand meme.
+          if (data.room.invite_token) setInviteToken(data.room.invite_token)
           setJoined(true)
         }
       } finally {
@@ -270,9 +273,9 @@ export default function CollabRoomPage() {
       const { data: msgs } = await (supabase.from('collab_messages') as any)
         .select('id, sender_id, sender_name, role, content, model_id, created_at')
         .eq('room_id', roomId)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(200)
-      if (msgs) setMessages(msgs as CollabMessage[])
+      if (msgs) setMessages((msgs as CollabMessage[]).reverse())
       await refreshMembers()
 
       if (authToken) {
@@ -349,11 +352,11 @@ export default function CollabRoomPage() {
         body: JSON.stringify({ inviteToken, displayName: displayName.trim() }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Erreur de connexion')
+      if (!res.ok) throw new Error(data.error ?? 'Could not join')
       setRoomName(data.room.name)
       setJoined(true)
     } catch (e: unknown) {
-      setJoinError(e instanceof Error ? e.message : 'Erreur inconnue')
+      setJoinError(e instanceof Error ? e.message : 'Unknown error')
     } finally {
       setJoining(false)
     }
@@ -366,7 +369,7 @@ export default function CollabRoomPage() {
     setInput('')
     setSending(true)
     try {
-      await fetch(`/api/collab/rooms/${roomId}/messages`, {
+      const res = await fetch(`/api/collab/rooms/${roomId}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -374,8 +377,11 @@ export default function CollabRoomPage() {
         },
         body: JSON.stringify({ content, role: 'user', senderName: displayName }),
       })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setSendFailed(false)
     } catch {
       setInput(content)
+      setSendFailed(true)
     } finally {
       setSending(false)
     }
@@ -398,7 +404,10 @@ export default function CollabRoomPage() {
   }
 
   const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href).then(() => {
+    // Pas l'adresse affichee : le jeton en a ete retire, le lien serait mort.
+    const url = new URL(`/collab/${roomId}`, window.location.origin)
+    if (inviteToken) url.searchParams.set('token', inviteToken)
+    navigator.clipboard.writeText(url.toString()).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     })
@@ -434,9 +443,9 @@ export default function CollabRoomPage() {
             Sign in
           </button>
           <p className="text-xs text-muted-foreground mt-4">
-            Pas encore de compte ?{' '}
+            No account yet?{' '}
             <a href={`/auth/register?return=${returnUrl}`} className="text-foreground/80 hover:underline">
-              Créer un compte
+              Create an account
             </a>
           </p>
         </div>
@@ -471,7 +480,7 @@ export default function CollabRoomPage() {
           {inviteToken ? (
             <>
               <p className="text-sm text-muted-foreground mb-5">
-                Tu as été invité à rejoindre une session de collaboration. Confirme ton prénom pour continuer.
+                You were invited to a shared session. Confirm your name to continue.
               </p>
               <div className="space-y-3">
                 <input
@@ -528,7 +537,7 @@ export default function CollabRoomPage() {
                   ? <Wifi className="w-3 h-3 text-emerald-500" />
                   : <WifiOff className="w-3 h-3 text-muted-foreground/60 animate-pulse" />}
                 <span className={`text-xs ${connected ? 'text-emerald-500' : 'text-muted-foreground'}`}>
-                  {connected ? 'Connecté' : 'Reconnexion…'}
+                  {connected ? 'Connected' : 'Reconnecting…'}
                 </span>
               </>
             ) : (
@@ -559,7 +568,7 @@ export default function CollabRoomPage() {
             <div key={m.user_id} className="flex items-center gap-2 px-3 py-2">
               <div className={`w-2 h-2 rounded-full flex-shrink-0 ${m.user_id === user.id ? 'bg-foreground' : 'bg-emerald-400'}`} />
               <span className="text-xs text-foreground/80 truncate">
-                {m.display_name}{m.user_id === user.id ? ' (vous)' : ''}
+                {m.display_name}{m.user_id === user.id ? ' (you)' : ''}
               </span>
             </div>
           ))}
@@ -569,7 +578,7 @@ export default function CollabRoomPage() {
           <div className="mt-auto border-t border-border p-3">
             <a href={vscodeLink} className="flex items-center gap-1.5 text-xs text-foreground/80 hover:text-foreground font-medium">
               <ExternalLink className="w-3 h-3" />
-              Ouvrir dans VS Code
+              Open in VS Code
             </a>
           </div>
         </aside>
@@ -625,13 +634,13 @@ export default function CollabRoomPage() {
                 </button>
               </div>
               <p className="text-xs text-muted-foreground mt-1.5 px-1">
-                AI responses stream in live from VS Code
+                {sendFailed ? 'Message not sent. Try again.' : 'Messages and agent activity from VS Code appear here live'}
               </p>
             </div>
           ) : (
             <div className="border-t border-border bg-muted px-4 py-3 text-center">
               <p className="text-xs text-muted-foreground">
-                Cette session est fermée — consultation en lecture seule uniquement
+                This session is closed. You can still read it.
               </p>
             </div>
           )}

@@ -43,6 +43,30 @@ export function echecDuCompte(status: number, texte = ''): boolean {
   )
 }
 
+/** Au-dela, attendre coute plus cher que changer de modele. */
+const ATTENTE_MAX_MS = 5_000
+
+/**
+ * Combien attendre avant de redemander au MEME modele, ou null pour passer
+ * tout de suite au suivant.
+ *
+ * Une surcharge ou une coupure reseau dure souvent moins d'une seconde. On
+ * retente donc une fois : l'utilisateur garde le modele qu'il a choisi. Quand
+ * le fournisseur annonce son delai (`Retry-After`), on le croit ; s'il est
+ * long, inutile d'insister.
+ */
+export function delaiAvantNouvelEssai(reponse: Response, texte = ''): number | null {
+  if (echecDuCompte(reponse.status, texte)) return null
+  // 504 : il nous a deja fait attendre, une seconde attente serait de trop.
+  if (reponse.status === 504 || (reponse.status !== 429 && reponse.status < 500)) return null
+  const brut = reponse.headers.get('retry-after-ms') ?? reponse.headers.get('retry-after')
+  if (!brut) return reponse.status === 429 ? null : 400
+  const n = Number(brut)
+  if (!Number.isFinite(n)) return null
+  const ms = reponse.headers.has('retry-after-ms') ? n : n * 1000
+  return ms <= ATTENTE_MAX_MS ? Math.max(0, ms) : null
+}
+
 export interface Preparation {
   /**
    * L'appel part avec la clef d'une equipe, pas la notre. Son refus ne dit
@@ -65,10 +89,24 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
   /** null : modele non deployable (pas de clef), on passe sans compter. */
   preparer: (c: C) => Promise<P | null>
   envoyer: (c: C, p: P) => Promise<Response>
+  /** Remplace en test, pour ne pas attendre vraiment. */
+  attendre?: (ms: number) => Promise<void>
   surSucces?: (c: C) => void
   surEchec?: (c: C, status: number, texte: string, relance: boolean) => void
 }): Promise<IssueDesTentatives<C, P>> {
   const { candidats, max, fournisseur, preparer, envoyer } = options
+  const attendre = options.attendre ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  // Une connexion refusee ou un DNS en panne LEVE au lieu de repondre. Sans
+  // ceci, l'exception sautait par-dessus le repli et finissait en 500, alors
+  // qu'un autre fournisseur pouvait repondre.
+  const appeler = async (c: C, p: P): Promise<Response> => {
+    try {
+      return await envoyer(c, p)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'network error'
+      return new Response(JSON.stringify({ error: { message } }), { status: 502 })
+    }
+  }
   const comptesEnPanne = new Set<string>()
   const tentes: C[] = []
   let dernierEchec: IssueDesTentatives<C, P>['dernierEchec'] = null
@@ -81,13 +119,21 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
     if (!preparation) continue
 
     tentes.push(candidat)
-    const reponse = await envoyer(candidat, preparation)
+    let reponse = await appeler(candidat, preparation)
+    let texte = reponse.ok ? '' : await reponse.text()
+    if (!reponse.ok) {
+      const ms = delaiAvantNouvelEssai(reponse, texte)
+      if (ms !== null) {
+        await attendre(ms)
+        reponse = await appeler(candidat, preparation)
+        texte = reponse.ok ? '' : await reponse.text()
+      }
+    }
     if (reponse.ok) {
       options.surSucces?.(candidat)
       return { gagnant: { candidat, preparation, reponse }, dernierEchec, tentes }
     }
 
-    const texte = await reponse.text()
     dernierEchec = { candidat, status: reponse.status, texte }
     const relance = vautUnAutreEssai(reponse.status, texte)
     options.surEchec?.(candidat, reponse.status, texte, relance)

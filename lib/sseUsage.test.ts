@@ -87,7 +87,7 @@ describe('trackSseUsage', () => {
     expect(sortie).not.toContain('prompt_cache_hit_tokens')
     expect(sortie).toContain('salut')
     expect(sortie).toContain('[DONE]')
-    expect(usage).toEqual({
+    expect(usage).toMatchObject({
       inputTokens: 55_000,
       outputTokens: 40,
       cachedInputTokens: 54_000,

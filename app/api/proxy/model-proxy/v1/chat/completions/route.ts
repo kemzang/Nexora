@@ -12,6 +12,16 @@ import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/
 import { createClient } from '@supabase/supabase-js'
 import { applyAnthropicCache, expectedBillableInput } from '@/lib/promptCache'
 import { readOpenAIUsage, trackSseUsage, type SseUsage as UpstreamUsage } from '@/lib/sseUsage'
+import { reparerMessages } from '@/lib/reparer-messages'
+import {
+  anthropicNonStreamingToOpenAI,
+  anthropicStreamToOpenAI,
+  buildGeminiContents,
+  geminiNonStreamingToOpenAI,
+  geminiStreamToOpenAI,
+} from '@/lib/flux-fournisseurs'
+import { amorcer, terminerProprement } from '@/lib/flux-solide'
+import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
@@ -21,7 +31,7 @@ import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import { captureServerError } from '@/lib/sentry'
 import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
 import { quotaWindow } from '@/lib/billingWindow'
-import { buildAnthropicBody, buildAnthropicMessages } from '@/lib/anthropicMessages'
+import { buildAnthropicBody } from '@/lib/anthropicMessages'
 import { adresseAutorisee, adresseDuClient } from '@/lib/ip-autorisees'
 
 export const runtime = 'nodejs'
@@ -198,10 +208,16 @@ interface UsageContext {
    * et ended_at existaient mais n'etaient jamais remplies.
    */
   startedAt: number
+  /** La ligne d'usage est deja ecrite. */
+  enregistre?: boolean
 }
 
 /** Enregistre la consommation finale (entrée + sortie, pondérée par le crédit du modèle). */
 async function recordUsage(ctx: UsageContext, outputTokens: number): Promise<void> {
+  // Une seule ligne par appel : la fin normale du flux et son interruption
+  // passent toutes les deux par ici.
+  if (ctx.enregistre) return
+  ctx.enregistre = true
   const realInput = ctx.upstream.inputTokens
   const inputTokens = typeof realInput === 'number' && realInput > 0 ? realInput : ctx.inputTokens
   const cachedInput = ctx.upstream.cachedInputTokens ?? 0
@@ -272,14 +288,31 @@ async function recordUsage(ctx: UsageContext, outputTokens: number): Promise<voi
 }
 
 /**
- * Wrappe un flux SSE OpenAI : laisse passer les chunks tels quels vers le client
- * tout en comptant le texte de sortie (delta.content), puis enregistre la conso.
+ * Dernier etage avant le client : compte la consommation, entretient la
+ * connexion, et garantit une fin explicite (lib/flux-solide.ts).
  */
-function trackOutputStream(
+function versLeClient(
   body: ReadableStream<Uint8Array>,
   ctx: UsageContext,
+  avantLe: number,
+  entreeFacturable: () => number,
 ): ReadableStream<Uint8Array> {
-  return trackSseUsage(body, ctx.upstream, (outputTokens) => recordUsage(ctx, outputTokens))
+  const compte = trackSseUsage(body, ctx.upstream, (outputTokens) => recordUsage(ctx, outputTokens))
+  return terminerProprement(compte, {
+    modelId: ctx.modelId,
+    avantLe,
+    surFin: ({ issue, detail }) => {
+      if (issue === 'interrompu') console.error(`[model-proxy] flux interrompu (${ctx.modelId}) : ${detail}`)
+      if (ctx.enregistre) return
+      // Flux arrete avant le decompte du fournisseur : on compte ce qui a
+      // ete relaye, et l'entree avec la remise de cache attendue pour ne pas
+      // faire payer plein tarif a qui appuie sur Stop.
+      const sortie = Math.ceil((ctx.upstream.outputChars ?? 0) / 4)
+      if ((ctx.upstream.outputTokens ?? 0) < sortie) ctx.upstream.outputTokens = sortie
+      if (!ctx.upstream.inputTokens) ctx.inputTokens = entreeFacturable()
+      enArrierePlan(recordUsage(ctx, sortie), 'usage interrompu')
+    },
+  })
 }
 
 // ── Plan helpers ─────────────────────────────────────────────────────────────
@@ -556,203 +589,7 @@ async function usageMensuel(userId: string): Promise<number> {
   return usage
 }
 
-// ── Anthropic ─────────────────────────────────────────────────────────────────
-
-
-
-function anthropicNonStreamingToOpenAI(json: any, modelId: string): any {
-  const content: any[] = json.content ?? []
-  const texts = content.filter((c: any) => c.type === 'text').map((c: any) => c.text)
-  const toolUses = content.filter((c: any) => c.type === 'tool_use')
-  const message: any = { role: 'assistant', content: texts.join('') || null }
-  if (toolUses.length > 0) {
-    message.tool_calls = toolUses.map((tc: any) => ({
-      id: tc.id,
-      type: 'function',
-      function: { name: tc.name, arguments: JSON.stringify(tc.input ?? {}) },
-    }))
-    if (!message.content) message.content = null
-  }
-  return {
-    id: json.id ?? `msg_${Date.now()}`,
-    object: 'chat.completion',
-    created: Math.floor(Date.now() / 1000),
-    model: modelId,
-    choices: [{
-      index: 0,
-      message,
-      finish_reason: json.stop_reason === 'tool_use' ? 'tool_calls' : 'stop',
-      logprobs: null,
-    }],
-    usage: {
-      // Meme regle que dans le flux : on recompose le total d'entree, cache
-      // compris, et on expose la part relue pour la facturation.
-      prompt_tokens:
-        (json.usage?.input_tokens ?? 0) +
-        (json.usage?.cache_read_input_tokens ?? 0) +
-        (json.usage?.cache_creation_input_tokens ?? 0),
-      completion_tokens: json.usage?.output_tokens ?? 0,
-      total_tokens:
-        (json.usage?.input_tokens ?? 0) +
-        (json.usage?.cache_read_input_tokens ?? 0) +
-        (json.usage?.cache_creation_input_tokens ?? 0) +
-        (json.usage?.output_tokens ?? 0),
-      prompt_cache_hit_tokens: json.usage?.cache_read_input_tokens ?? 0,
-    },
-  }
-}
-
-// Transforms Anthropic SSE → OpenAI SSE
-function anthropicStreamToOpenAI(
-  stream: ReadableStream<Uint8Array>,
-  modelId: string,
-  usage?: UpstreamUsage,
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  const msgId = `chatcmpl-${Date.now()}`
-  // Map: Anthropic content block index → OpenAI tool_call index
-  const blockToToolIndex = new Map<number, number>()
-  let nextToolIndex = 0
-
-  return stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      buffer += decoder.decode(chunk, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const dataStr = line.slice(6).trim()
-        if (!dataStr) continue
-
-        let event: any
-        try { event = JSON.parse(dataStr) } catch { continue }
-
-        const emit = (delta: any, finishReason: string | null = null) => {
-          const c: any = { id: msgId, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: modelId, choices: [{ index: 0, delta, finish_reason: finishReason, logprobs: null }] }
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(c)}\n\n`))
-        }
-
-        if (event.type === 'message_start' && usage) {
-          // `input_tokens` chez Anthropic ne compte QUE le reste non mis en
-          // cache. Le total d'entree est donc la somme des trois, et c'est ce
-          // total que la facturation doit voir : sans ca, un prefixe
-          // integralement relu afficherait une entree quasi nulle et la
-          // remise serait appliquee deux fois.
-          const u = event.message?.usage ?? {}
-          const fresh = u.input_tokens ?? 0
-          const read = u.cache_read_input_tokens ?? 0
-          const written = u.cache_creation_input_tokens ?? 0
-          usage.inputTokens = fresh + read + written
-          usage.cachedInputTokens = read
-          if (typeof u.output_tokens === 'number') usage.outputTokens = u.output_tokens
-        } else if (event.type === 'message_delta' && usage && event.usage?.output_tokens != null) {
-          usage.outputTokens = event.usage.output_tokens
-        }
-
-        if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use') {
-          const toolIdx = nextToolIndex++
-          blockToToolIndex.set(event.index, toolIdx)
-          emit({ tool_calls: [{ index: toolIdx, id: event.content_block.id, type: 'function', function: { name: event.content_block.name, arguments: '' } }] })
-        } else if (event.type === 'content_block_delta') {
-          const d = event.delta
-          if (d?.type === 'text_delta') {
-            emit({ content: d.text })
-          } else if (d?.type === 'input_json_delta') {
-            const toolIdx = blockToToolIndex.get(event.index)
-            if (toolIdx !== undefined) {
-              emit({ tool_calls: [{ index: toolIdx, function: { arguments: d.partial_json } }] })
-            }
-          }
-        } else if (event.type === 'message_delta' && event.delta?.stop_reason) {
-          emit({}, event.delta.stop_reason === 'tool_use' ? 'tool_calls' : 'stop')
-        } else if (event.type === 'message_stop') {
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        }
-      }
-    },
-    flush(controller) {
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-    },
-  }))
-}
-
-// ── Gemini ────────────────────────────────────────────────────────────────────
-
-/**
- * Traduit le contenu d'un message du format OpenAI vers celui de Gemini.
- *
- * Le code precedent faisait `JSON.stringify(msg.content)` : une capture
- * d'ecran devenait des centaines de milliers de caracteres de base64
- * envoyes comme de la prose. Pas d'erreur visible, mais le modele recevait
- * du bruit et le quota de l'utilisateur fondait pour rien.
- */
-function toGeminiParts(content: any): any[] {
-  if (typeof content === 'string') return [{ text: content }]
-  if (!Array.isArray(content)) return [{ text: String(content ?? '') }]
-
-  const parts = content
-    .map((p: any) => {
-      if (!p || typeof p !== 'object') return null
-      if (p.type === 'text') return { text: p.text ?? '' }
-      if (p.type === 'image_url') {
-        const url = p.image_url?.url ?? p.image_url
-        if (typeof url !== 'string') return null
-        const m = url.match(/^data:([^;,]+);base64,(.*)$/)
-        if (m) return { inlineData: { mimeType: m[1], data: m[2] } }
-        if (/^https?:\/\//.test(url)) return { fileData: { mimeType: 'image/*', fileUri: url } }
-        return null
-      }
-      return null
-    })
-    .filter(Boolean)
-
-  return parts.length > 0 ? parts : [{ text: '' }]
-}
-
-function buildGeminiContents(messages: any[]): any[] {
-  const result: any[] = []
-  let i = 0
-  while (i < messages.length) {
-    const msg = messages[i]
-    if (msg.role === 'system') { i++; continue }
-
-    if (msg.role === 'tool') {
-      const parts: any[] = []
-      while (i < messages.length && messages[i].role === 'tool') {
-        parts.push({
-          functionResponse: {
-            name: messages[i].name ?? 'tool_result',
-            response: { content: messages[i].content ?? '' },
-          },
-        })
-        i++
-      }
-      result.push({ role: 'user', parts })
-      continue
-    }
-
-    if (msg.role === 'assistant' && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
-      const parts: any[] = []
-      if (msg.content) parts.push({ text: msg.content })
-      for (const tc of msg.tool_calls) {
-        let args: any = {}
-        try { args = JSON.parse(tc.function.arguments) } catch { /* use {} */ }
-        parts.push({ functionCall: { name: tc.function.name, args } })
-      }
-      result.push({ role: 'model', parts })
-      i++
-      continue
-    }
-
-    const role = msg.role === 'assistant' ? 'model' : 'user'
-    result.push({ role, parts: toGeminiParts(msg.content) })
-    i++
-  }
-  return result
-}
+// ── Gemini ─────────────────────────────────────────────────────────────────────
 
 function buildGeminiBody(body: any): any {
   const system = body.messages
@@ -796,104 +633,6 @@ function buildGeminiBody(body: any): any {
     }]
   }
   return req
-}
-
-function geminiNonStreamingToOpenAI(json: any, modelId: string): any {
-  const candidate = json.candidates?.[0]
-  const parts: any[] = candidate?.content?.parts ?? []
-  const texts = parts.filter((p: any) => p.text != null).map((p: any) => p.text)
-  const toolCalls = parts.filter((p: any) => p.functionCall).map((p: any, idx: number) => ({
-    id: `call_g${Date.now()}_${idx}`,
-    type: 'function',
-    function: { name: p.functionCall.name, arguments: JSON.stringify(p.functionCall.args ?? {}) },
-  }))
-  const message: any = { role: 'assistant', content: texts.join('') || null }
-  if (toolCalls.length > 0) { message.tool_calls = toolCalls; message.content ??= null }
-  return {
-    id: `chatcmpl-g${Date.now()}`,
-    object: 'chat.completion',
-    created: Math.floor(Date.now() / 1000),
-    model: modelId,
-    choices: [{ index: 0, message, finish_reason: toolCalls.length > 0 ? 'tool_calls' : 'stop', logprobs: null }],
-    usage: {
-      prompt_tokens: json.usageMetadata?.promptTokenCount ?? 0,
-      completion_tokens: json.usageMetadata?.candidatesTokenCount ?? 0,
-      total_tokens: json.usageMetadata?.totalTokenCount ?? 0,
-      prompt_cache_hit_tokens: json.usageMetadata?.cachedContentTokenCount ?? 0,
-    },
-  }
-}
-
-// Transforms Gemini SSE → OpenAI SSE
-function geminiStreamToOpenAI(
-  stream: ReadableStream<Uint8Array>,
-  modelId: string,
-  usage?: UpstreamUsage,
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  const msgId = `chatcmpl-g${Date.now()}`
-  let toolCallIndex = 0
-
-  return stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      buffer += decoder.decode(chunk, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const dataStr = line.slice(6).trim()
-        if (!dataStr || dataStr === '[DONE]') continue
-
-        let event: any
-        try { event = JSON.parse(dataStr) } catch { continue }
-
-        if (usage && event.usageMetadata) {
-          // Google ne facture pas separement la mise en cache implicite : le
-          // prefixe retrouve apparait dans `cachedContentTokenCount`, deja
-          // compris dans `promptTokenCount`.
-          const m = event.usageMetadata
-          if (typeof m.promptTokenCount === 'number') usage.inputTokens = m.promptTokenCount
-          if (typeof m.cachedContentTokenCount === 'number') {
-            usage.cachedInputTokens = m.cachedContentTokenCount
-          }
-          if (typeof m.candidatesTokenCount === 'number') usage.outputTokens = m.candidatesTokenCount
-        }
-
-        const candidate = event.candidates?.[0]
-        if (!candidate) continue
-
-        const parts: any[] = candidate.content?.parts ?? []
-        for (const part of parts) {
-          let delta: any = null
-          if (part.text != null) {
-            delta = { content: part.text }
-          } else if (part.functionCall) {
-            const idx = toolCallIndex++
-            delta = {
-              tool_calls: [{ index: idx, id: `call_g${Date.now()}_${idx}`, type: 'function', function: { name: part.functionCall.name, arguments: JSON.stringify(part.functionCall.args ?? {}) } }],
-            }
-          }
-          if (delta) {
-            const c = { id: msgId, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: modelId, choices: [{ index: 0, delta, finish_reason: null, logprobs: null }] }
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify(c)}\n\n`))
-          }
-        }
-
-        if (candidate.finishReason) {
-          const fr = candidate.finishReason === 'STOP' ? 'stop' : 'tool_calls'
-          const c = { id: msgId, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: modelId, choices: [{ index: 0, delta: {}, finish_reason: fr, logprobs: null }] }
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(c)}\n\n`))
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        }
-      }
-    },
-    flush(controller) {
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-    },
-  }))
 }
 
 // ── Main handler ──────────────────────────────────────────────────────────────
@@ -958,7 +697,7 @@ export async function POST(req: NextRequest) {
     tAuth = Date.now() - t0
 
     // Validate messages
-    const { messages, model: preferredModel, stream = true, ...rest } = body
+    const { messages: messagesRecus, model: preferredModel, stream = true, ...rest } = body
 
     /*
      * L'utilisateur a-t-il NOMME son modele, ou nous a-t-il delegue le choix ?
@@ -978,15 +717,13 @@ export async function POST(req: NextRequest) {
       req.headers.get('x-nexora-model-choice')?.toLowerCase() === 'auto'
         ? 'auto'
         : 'explicite'
-    if (!Array.isArray(messages) || messages.length === 0) {
+    if (!Array.isArray(messagesRecus) || messagesRecus.length === 0) {
       return NextResponse.json({ error: 'messages must be a non-empty array' }, { status: 400 })
     }
-    // Garde-fou contre l'abus, pas une limite d'usage : la taille reelle est
-    // verifiee plus bas. A 200, un agent etait arrete net apres une centaine
-    // d'appels d'outils, chacun comptant deux messages.
-    if (messages.length > 2000) {
-      return NextResponse.json({ error: 'Too many messages (max 2000)' }, { status: 400 })
-    }
+    // Pas de plafond sur le NOMBRE de messages : il ne mesurait ni le cout ni
+    // la taille, et arretait un agent apres cent petites lectures de fichiers.
+    // La taille, elle, est verifiee plus bas contre la fenetre du modele.
+    const messages = reparerMessages(messagesRecus)
     let totalChars = 0
     for (const msg of messages) {
       if (typeof msg !== 'object' || msg === null) {
@@ -1347,7 +1084,7 @@ export async function POST(req: NextRequest) {
             // facturer un contexte identique au plein tarif alors qu'il ne
             // nous coute plus rien. Le morceau de fin qu'il ajoute (un
             // `usage` avec un `choices` vide) est retire du flux par
-            // trackOutputStream, donc le client ne voit aucun changement.
+            // versLeClient, donc le client ne voit aucun changement.
             ...(stream ? { stream_options: { include_usage: true } } : {}),
           }),
         })
@@ -1383,7 +1120,6 @@ export async function POST(req: NextRequest) {
     let selectedModel: AIModel | null = null
     let route: any = null
     let upstreamResp: Response | null = null
-    let effectiveMessages: any[] = messages
     let lastFailure: { status: number; text: string; modelId: string } | null = null
     const attempted: string[] = []
     // Vrai si l'appel retenu est parti avec la clef de l'equipe et non la
@@ -1451,9 +1187,12 @@ export async function POST(req: NextRequest) {
           msgs: prevenirSansOutils(messagesFor(candidate), avecOutils),
         }
       },
-      envoyer: (candidate, p) => {
-        attempted.push(candidate.id)
-        return sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+      envoyer: async (candidate, p) => {
+        if (attempted[attempted.length - 1] !== candidate.id) attempted.push(candidate.id)
+        const reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+        // Un fournisseur surcharge repond souvent 200 puis envoie l'erreur
+        // dans le flux : on attend le vrai debut avant de s'engager.
+        return stream ? amorcer(reponse) : reponse
       },
       // Remet le compteur a zero : trois echecs isoles sur une journee ne
       // sont pas une panne.
@@ -1471,7 +1210,6 @@ export async function POST(req: NextRequest) {
       selectedModel = issue.gagnant.candidat
       route = issue.gagnant.preparation.route
       upstreamResp = issue.gagnant.reponse
-      effectiveMessages = issue.gagnant.preparation.msgs
     }
     if (issue.dernierEchec) {
       lastFailure = {
@@ -1570,6 +1308,11 @@ export async function POST(req: NextRequest) {
     // reelle, pas seulement celle du modele qui a fini par repondre.
     tModel = Date.now() - tAvantModele
 
+    // Juste avant que l'hebergeur ne coupe : le client reprend la suite dans
+    // une nouvelle requete.
+    const avantLe = t0 + (maxDuration - 15) * 1000
+    const entreeFacturable = () => expectedBillableInput(selectedModel!.id, messages as any[])
+
     const responseHeaders: Record<string, string> = {
       'Content-Type': 'text/event-stream',
       // Memes mesures que la route FIM, lisibles par l'extension.
@@ -1617,7 +1360,7 @@ export async function POST(req: NextRequest) {
       )
       if (stream && upstreamResp.body) {
         const flux = deepseek ? filtrerFlux(upstreamResp.body, nomsOutils) : upstreamResp.body
-        return new NextResponse(trackOutputStream(flux, usageCtx), { status: 200, headers: responseHeaders })
+        return new NextResponse(versLeClient(flux, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
       }
       const json = await upstreamResp.json()
       await recordFromJson(json)
@@ -1636,7 +1379,7 @@ export async function POST(req: NextRequest) {
     if (route.format === 'anthropic') {
       if (stream) {
         const converted = anthropicStreamToOpenAI(upstreamResp.body!, selectedModel.id, upstreamUsage)
-        return new NextResponse(trackOutputStream(converted, usageCtx), { status: 200, headers: responseHeaders })
+        return new NextResponse(versLeClient(converted, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
       } else {
         const json = await upstreamResp.json()
         const converted = anthropicNonStreamingToOpenAI(json, selectedModel.id)
@@ -1648,7 +1391,7 @@ export async function POST(req: NextRequest) {
     // For Gemini: convert SSE or JSON to OpenAI format
     if (stream) {
       const converted = geminiStreamToOpenAI(upstreamResp.body!, selectedModel.id, upstreamUsage)
-      return new NextResponse(trackOutputStream(converted, usageCtx), { status: 200, headers: responseHeaders })
+      return new NextResponse(versLeClient(converted, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
     } else {
       const json = await upstreamResp.json()
       const converted = geminiNonStreamingToOpenAI(json, selectedModel.id)

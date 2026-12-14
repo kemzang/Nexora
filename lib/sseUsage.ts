@@ -25,6 +25,11 @@ export interface SseUsage {
   /** Part de l'entree servie depuis le cache du fournisseur. */
   cachedInputTokens?: number
   outputTokens?: number
+  /**
+   * Caracteres deja relayes au client, tenus a jour en direct : seule mesure
+   * disponible quand le flux s'arrete avant le decompte du fournisseur.
+   */
+  outputChars?: number
 }
 
 /** Lit un bloc `usage` OpenAI. Tolere les noms propres a chaque fournisseur. */
@@ -69,7 +74,10 @@ export function trackSseUsage(
       return true
     }
     const delta = json?.choices?.[0]?.delta?.content
-    if (typeof delta === 'string') outputChars += delta.length
+    if (typeof delta === 'string') {
+      outputChars += delta.length
+      usage.outputChars = outputChars
+    }
     if (!json?.usage) return true
     readOpenAIUsage(json.usage, usage)
     // Morceau de fin porteur du seul `usage` : a consommer, pas a relayer.

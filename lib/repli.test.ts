@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { echecDuCompte, essayerDansLOrdre, vautUnAutreEssai } from './repli'
+import { delaiAvantNouvelEssai, echecDuCompte, essayerDansLOrdre, vautUnAutreEssai } from './repli'
 
 type M = { id: string; provider: string }
 const SONNET = { id: 'claude-sonnet', provider: 'Anthropic' }
@@ -21,6 +21,7 @@ function scenario(reponses: Record<string, () => Response>, sansClef: string[] =
       fournisseur: (c) => c.provider,
       preparer: async (c) => (sansClef.includes(c.id) ? null : { clefDuClient: false }),
       envoyer: async (c) => reponses[c.id](),
+      attendre: async () => {},
     })
 }
 
@@ -87,5 +88,32 @@ describe('repli entre fournisseurs', () => {
     })
     expect(appelsHaiku).toBe(1)
     expect(issue.gagnant?.candidat.id).toBe('claude-haiku')
+  })
+})
+
+describe('nouvel essai avant de changer de modele', () => {
+  it('une surcharge passagere : le modele choisi repond au deuxieme essai', async () => {
+    let n = 0
+    const issue = await scenario({
+      'claude-sonnet': () => (n++ === 0 ? new Response('', { status: 529 }) : new Response('{}', { status: 200 })),
+    })([SONNET, DEEPSEEK])
+    expect(issue.gagnant?.candidat.id).toBe('claude-sonnet')
+  })
+
+  it('une connexion refusee passe au suivant au lieu de tout casser', async () => {
+    const issue = await scenario({
+      'claude-sonnet': () => { throw new TypeError('fetch failed') },
+      'deepseek-chat': () => new Response('{}', { status: 200 }),
+    })([SONNET, DEEPSEEK])
+    expect(issue.gagnant?.candidat.id).toBe('deepseek-chat')
+  })
+
+  it('croit le delai annonce, et n attend pas s il est long', () => {
+    const r = (status: number, h = {}) => new Response('', { status, headers: h })
+    expect(delaiAvantNouvelEssai(r(429, { 'retry-after': '2' }))).toBe(2000)
+    expect(delaiAvantNouvelEssai(r(429, { 'retry-after': '60' }))).toBeNull()
+    expect(delaiAvantNouvelEssai(r(429))).toBeNull()
+    expect(delaiAvantNouvelEssai(r(400))).toBeNull()
+    expect(delaiAvantNouvelEssai(r(504))).toBeNull()
   })
 })

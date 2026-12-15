@@ -64,26 +64,20 @@ la question qui suit immédiatement le SSO chez un acheteur entreprise.
 
 ---
 
-## 5. Deux défauts vus dans Sentry, pas urgents
+## 5. Deux défauts vus dans Sentry — corrigés le 15 décembre 2026
 
-Relevés le 1er décembre 2026 en lisant la liste des incidents. Faibles
-volumes, donc pas prioritaires — mais ils ne doivent pas se perdre dans une
-conversation.
+À vérifier dans Sentry une fois la prochaine version IntelliJ (2.1.8) publiée :
+les deux doivent cesser d'apparaître.
 
-**`SideEffectGuard$SideEffectNotAllowedException: INVOKE_LATER`** — 6
-événements, greffon JetBrains. On appelle `invokeLater` dans un contexte où
-la plateforme IntelliJ l'interdit. C'est un vrai défaut de notre code, pas
-du bruit : la pile pointe `com.intellij.model.SideEffectGuard` dans
-`checkSideEffectAllowed`. À chercher du côté des écritures de document
-déclenchées pendant une lecture.
+**`SideEffectGuard$SideEffectNotAllowedException: INVOKE_LATER`** — nos
+écouteurs réagissaient à la copie invisible qu'IntelliJ modifie pour l'aperçu
+d'Alt+Entrée, où tout effet de bord est interdit. Ils l'ignorent désormais
+(`listeners/VraiFichier.kt`). Cause déduite du code, faute de trace complète :
+si l'erreur revient, la trace dira où.
 
-**`NoSuchFileException` sur un chemin `.../codeium/...`** — 1 événement.
-Ce n'est pas notre fichier : on remonte l'erreur d'un **autre** greffon.
-Deux explications possibles, et il faut trancher avant de toucher quoi que
-ce soit : ou notre gestionnaire d'erreurs est trop large et avale ce qui ne
-le regarde pas, ou Android Studio nous transmet les exceptions de tous les
-greffons. Le second cas ne se corrige pas chez nous, mais il fausse nos
-statistiques — et pollue un quota Sentry déjà étroit.
+**`NoSuchFileException` sur `.../codeium/...`** — le SDK Sentry installait un
+capteur d'exceptions global à la JVM, donc recevait les plantages de tous les
+plugins. Désactivé : seules partent les erreurs que notre code signale.
 
 ---
 
@@ -193,22 +187,20 @@ directeur technique, et personne ne la traite.
 
 ## 11. Dettes connues, petites
 
-- **Features de plan dupliquées.** `PLANS.features` (anglais, vrai par
-  construction) et `translations.planFeatures` (quatre langues) disent la
-  même chose deux fois. La copie traduite a déjà dérivé deux fois : « 6
-  modèles » au lieu de 9, et un SSO promis qui n'existe pas. On ne peut pas
-  dériver l'une de l'autre sans perdre la traduction. Reste à écrire un test
-  qui compare les FAITS vérifiables — crédits, requêtes par jour, sièges,
-  fonctionnalités nommées — et refuse la divergence.
+- **Features de plan dupliquées.** Réglé : `lib/offres-coherentes.test.ts`
+  compare les faits (crédits, requêtes par jour, sièges) dans les quatre
+  langues depuis le 5 décembre.
 - **`user_subscriptions.tokens_remaining`** est écrite à chaque paiement et
   **lue nulle part**. Colonne morte. À supprimer, ou à utiliser.
 - **Images collées** : elles s'insèrent au curseur, alors que le texte collé
   est désormais épinglé en tête. Incohérent.
 - **Icônes fusée** sur `/about` et le bas de `/pricing` : décoratives, pas
   des logos. À trancher.
-- **Tests morts.** `core` n'exécute que `*.vitest.ts`. Deux fichiers
-  `*.test.ts` dormaient depuis leur écriture ; réveillés le 1er décembre.
-  Vérifier qu'il n'en reste pas ailleurs dans le dépôt.
+- **Tests morts.** Réglé le 15 décembre : la suite Jest de `core` (56
+  fichiers `*.test.ts`) ne tournait plus du tout — `sqlite3` cassé par la
+  construction des paquets, lanceur `cross-env` non exécutable. Elle passe :
+  835 tests. Si `npm test` répond « cross-env: Permission denied » après une
+  réinstallation : `chmod +x core/node_modules/cross-env/src/bin/cross-env.js`.
 
 ---
 

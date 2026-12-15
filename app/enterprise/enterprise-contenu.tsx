@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Key, ScrollText, ShieldCheck, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -23,6 +24,12 @@ const PILIERS = [
 export function EnterpriseContenu() {
   const { lang } = useTranslation()
   const t = TEXTES[lang]
+
+  // Le titre de l'onglet vient des metadonnees du serveur, qui ne connait
+  // pas la langue choisie (elle vit dans le navigateur).
+  useEffect(() => {
+    document.title = t.ongletTitre
+  }, [t])
 
   return (
     <>

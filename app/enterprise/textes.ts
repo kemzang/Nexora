@@ -13,6 +13,7 @@ import type { Lang } from '@/lib/i18n/translations'
  * SSO n'apparait donc que dans `exigences`, comme un besoin a exprimer.
  */
 const en = {
+  ongletTitre: 'Nexora for Enterprise',
   badge: 'Enterprise',
   titre: 'Nexora for your whole engineering team',
   intro:
@@ -144,6 +145,7 @@ const en = {
 export type TextesEnterprise = typeof en
 
 const fr: TextesEnterprise = {
+  ongletTitre: 'Nexora pour les entreprises',
   badge: 'Entreprise',
   titre: "Nexora pour toute votre équipe d'ingénierie",
   intro:
@@ -271,6 +273,7 @@ const fr: TextesEnterprise = {
 }
 
 const es: TextesEnterprise = {
+  ongletTitre: 'Nexora para empresas',
   badge: 'Empresas',
   titre: 'Nexora para todo tu equipo de ingeniería',
   intro:
@@ -398,6 +401,7 @@ const es: TextesEnterprise = {
 }
 
 const pt: TextesEnterprise = {
+  ongletTitre: 'Nexora para empresas',
   badge: 'Empresas',
   titre: 'Nexora para toda a sua equipe de engenharia',
   intro:

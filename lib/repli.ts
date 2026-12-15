@@ -12,6 +12,14 @@
  *      tous les modeles du meme fournisseur pour cette requete. Sinon les
  *      trois tentatives partaient sur Sonnet, Haiku puis Opus — trois refus
  *      identiques — et DeepSeek, qui pouvait repondre, n'etait jamais tente.
+ *   3. un refus du COMPTE ne consomme pas de tentative. Le 15 decembre 2026,
+ *      Anthropic, OpenRouter et Google refusaient tous nos appels (credits
+ *      epuises, offre gratuite) : les trois tentatives partaient sur ces
+ *      trois fournisseurs, et DeepSeek, quatrieme, n'etait jamais essaye.
+ *      Les utilisateurs recevaient « tous les modeles sont occupes » alors
+ *      qu'un modele de leur forfait repondait. Un tel refus arrive en
+ *      quelques millisecondes : il ne fait pas attendre l'utilisateur, et le
+ *      plafond de tentatives n'existe que pour borner l'attente.
  */
 
 export const OUT_OF_CREDIT =
@@ -67,6 +75,41 @@ export function delaiAvantNouvelEssai(reponse: Response, texte = ''): number | n
   return ms <= ATTENTE_MAX_MS ? Math.max(0, ms) : null
 }
 
+/**
+ * Longueur de reponse a demander a CE modele.
+ *
+ * La longueur est calculee pour le premier modele, puis servait telle quelle
+ * aux replis : un repli de Sonnet demandait 64 000 jetons a GLM via
+ * OpenRouter, qui reserve le prix de toute la reponse d'avance et refusait
+ * des que notre credit chez lui passait sous ce montant. Chaque modele garde
+ * ses propres bornes : sa sortie maximale, et un quart de sa fenetre.
+ */
+export function sortiePourLeModele(
+  maxTokens: number,
+  modele: { maxOutput: number; contextWindow: number },
+): number {
+  return Math.max(
+    1,
+    Math.min(maxTokens, modele.maxOutput, Math.floor(modele.contextWindow / 4)),
+  )
+}
+
+/** En dessous, une reponse ne sert a rien : mieux vaut passer au suivant. */
+const SORTIE_UTILE_MIN = 256
+
+/**
+ * Longueur de reponse que le credit restant chez le fournisseur permet
+ * encore, quand il le dit (« can only afford 14093 » chez OpenRouter), ou
+ * null. On garde une marge : le prix de l'entree bouge entre deux appels.
+ */
+export function sortieAbordable(status: number, texte = ''): number | null {
+  if (status !== 402) return null
+  const m = texte.match(/can only afford (\d+)/i)
+  if (!m) return null
+  const n = Math.floor(Number(m[1]) * 0.9)
+  return n >= SORTIE_UTILE_MIN ? n : null
+}
+
 export interface Preparation {
   /**
    * L'appel part avec la clef d'une equipe, pas la notre. Son refus ne dit
@@ -109,10 +152,13 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
   }
   const comptesEnPanne = new Set<string>()
   const tentes: C[] = []
+  // Appels qui ont fait ATTENDRE l'utilisateur : seuls ceux-la comptent pour
+  // le plafond (regle 3).
+  let essais = 0
   let dernierEchec: IssueDesTentatives<C, P>['dernierEchec'] = null
 
   for (const candidat of candidats) {
-    if (tentes.length >= max) break
+    if (essais >= max) break
     if (comptesEnPanne.has(fournisseur(candidat))) continue
 
     const preparation = await preparer(candidat)
@@ -142,6 +188,8 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
     if (!relance) break
     if (!preparation.clefDuClient && echecDuCompte(reponse.status, texte)) {
       comptesEnPanne.add(fournisseur(candidat))
+    } else {
+      essais++
     }
   }
 

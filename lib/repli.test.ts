@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { delaiAvantNouvelEssai, echecDuCompte, essayerDansLOrdre, vautUnAutreEssai } from './repli'
+import {
+  delaiAvantNouvelEssai,
+  echecDuCompte,
+  essayerDansLOrdre,
+  sortieAbordable,
+  sortiePourLeModele,
+  vautUnAutreEssai,
+} from './repli'
 
 type M = { id: string; provider: string }
 const SONNET = { id: 'claude-sonnet', provider: 'Anthropic' }
@@ -7,6 +14,7 @@ const HAIKU = { id: 'claude-haiku', provider: 'Anthropic' }
 const OPUS = { id: 'claude-opus', provider: 'Anthropic' }
 const DEEPSEEK = { id: 'deepseek-chat', provider: 'DeepSeek' }
 const GLM = { id: 'glm-flash', provider: 'OpenRouter' }
+const GEMINI = { id: 'gemini-flash', provider: 'Google' }
 
 const ANTHROPIC_A_SEC = new Response(
   JSON.stringify({ error: { message: 'Your credit balance is too low to access the Anthropic API.' } }),
@@ -88,6 +96,63 @@ describe('repli entre fournisseurs', () => {
     })
     expect(appelsHaiku).toBe(1)
     expect(issue.gagnant?.candidat.id).toBe('claude-haiku')
+  })
+})
+
+describe('panne de credit chez plusieurs fournisseurs (15 decembre 2026)', () => {
+  const OPENROUTER_A_SEC = () =>
+    new Response(
+      JSON.stringify({ error: { message: 'This request requires more credits, or fewer max_tokens.', code: 402 } }),
+      { status: 402 },
+    )
+  const GOOGLE_GRATUIT = () =>
+    new Response(
+      JSON.stringify({ error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details.' } }),
+      { status: 429 },
+    )
+
+  it('trois fournisseurs a sec ne consomment pas les trois tentatives : DeepSeek repond', async () => {
+    const issue = await scenario({
+      'claude-sonnet': () => ANTHROPIC_A_SEC.clone(),
+      'glm-flash': OPENROUTER_A_SEC,
+      'gemini-flash': GOOGLE_GRATUIT,
+      'deepseek-chat': () => new Response('{}', { status: 200 }),
+    })([SONNET, GLM, GEMINI, DEEPSEEK])
+    expect(issue.gagnant?.candidat.id).toBe('deepseek-chat')
+    expect(issue.tentes.map((c) => c.id)).toEqual([
+      'claude-sonnet',
+      'glm-flash',
+      'gemini-flash',
+      'deepseek-chat',
+    ])
+  })
+
+  it('les vraies pannes restent plafonnees a trois tentatives', async () => {
+    const DS2 = { id: 'deepseek-2', provider: 'DeepSeek2' }
+    const issue = await scenario({
+      'claude-sonnet': () => new Response('', { status: 500 }),
+      'glm-flash': () => new Response('', { status: 500 }),
+      'gemini-flash': () => new Response('', { status: 500 }),
+      'deepseek-2': () => new Response('{}', { status: 200 }),
+    })([SONNET, GLM, GEMINI, DS2])
+    expect(issue.gagnant).toBeNull()
+    expect(issue.tentes).toHaveLength(3)
+  })
+})
+
+describe('longueur de reponse par modele', () => {
+  it('un repli ne recoit pas la longueur prevue pour le premier modele', () => {
+    expect(sortiePourLeModele(64_000, { maxOutput: 16_384, contextWindow: 131_000 })).toBe(16_384)
+    expect(sortiePourLeModele(64_000, { maxOutput: 943_718, contextWindow: 128_000 })).toBe(32_000)
+    expect(sortiePourLeModele(4_096, { maxOutput: 64_000, contextWindow: 1_000_000 })).toBe(4_096)
+  })
+
+  it("credit bas chez OpenRouter : on redemande plus court, avec une marge", () => {
+    const texte = 'You requested up to 64000 tokens, but can only afford 14093.'
+    expect(sortieAbordable(402, texte)).toBe(12_683)
+    expect(sortieAbordable(402, 'can only afford 100')).toBeNull()
+    expect(sortieAbordable(429, texte)).toBeNull()
+    expect(sortieAbordable(402, 'payment required')).toBeNull()
   })
 })
 

@@ -5,7 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
-import { essayerDansLOrdre, OUT_OF_CREDIT } from '@/lib/repli'
+import { essayerDansLOrdre, OUT_OF_CREDIT, sortieAbordable, sortiePourLeModele } from '@/lib/repli'
 import { messageDuFournisseur } from '@/lib/erreur-fournisseur'
 import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
 import { ecarterMalades, fournisseursMalades, noterEchec, noterSucces } from '@/lib/sante-fournisseurs'
@@ -1071,23 +1071,31 @@ export async function POST(req: NextRequest) {
     // Calcule depuis le modele REELLEMENT appele, pas depuis le primaire :
     // `sendUpstream` sert aussi aux replis, et envoyer `reasoning` a un
     // modele qui ne le declare pas produit un 400.
-    const budgetRaisonnement = (m: AIModel) =>
+    const budgetRaisonnement = (m: AIModel, sortie: number) =>
       RAISONNEURS.has(m.id)
-        ? { reasoning: { max_tokens: Math.floor(maxTokens / 4) } }
+        ? { reasoning: { max_tokens: Math.floor(sortie / 4) } }
         : {}
 
-    const sendUpstream = (model: AIModel, modelRoute: any, apiKey: string, msgs: any[]) => {
+    const sendUpstream = (
+      model: AIModel,
+      modelRoute: any,
+      apiKey: string,
+      msgs: any[],
+      // Plus court que prevu : le credit chez le fournisseur ne permet pas plus.
+      sortieImposee?: number,
+    ) => {
+      const sortie = sortieImposee ?? sortiePourLeModele(maxTokens, model)
       if (modelRoute.format === 'openai') {
         return fetch(modelRoute.baseUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
           body: JSON.stringify({
             ...rest,
-            ...budgetRaisonnement(model),
+            ...budgetRaisonnement(model, sortie),
             model: model.apiIdentifier,
             messages: msgs,
             stream,
-            max_tokens: maxTokens,
+            max_tokens: sortie,
             // DeepSeek met son contexte en cache tout seul, cote serveur : il
             // n'y a rien a demander, mais le decompte des jetons relus ne
             // remonte qu'avec ce drapeau. Sans lui, on continuerait a
@@ -1100,7 +1108,7 @@ export async function POST(req: NextRequest) {
         })
       }
       if (modelRoute.format === 'anthropic') {
-        const anthropicBody = buildAnthropicBody({ ...rest, messages: msgs, stream, max_tokens: maxTokens }, model.apiIdentifier)
+        const anthropicBody = buildAnthropicBody({ ...rest, messages: msgs, stream, max_tokens: sortie }, model.apiIdentifier)
         return fetch(modelRoute.baseUrl, {
           method: 'POST',
           headers: {
@@ -1111,7 +1119,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify(anthropicBody),
         })
       }
-      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: maxTokens })
+      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: sortie })
       const endpoint = stream
         ? `${modelRoute.baseUrl}/models/${model.apiIdentifier}:streamGenerateContent?alt=sse`
         : `${modelRoute.baseUrl}/models/${model.apiIdentifier}:generateContent`
@@ -1199,7 +1207,18 @@ export async function POST(req: NextRequest) {
       },
       envoyer: async (candidate, p) => {
         if (attempted[attempted.length - 1] !== candidate.id) attempted.push(candidate.id)
-        const reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+        let reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+        // Credit bas chez le fournisseur : il dit ce qu'il accepte encore.
+        // Une reponse plus courte vaut mieux qu'un refus.
+        if (reponse.status === 402) {
+          const abordable = sortieAbordable(402, await reponse.clone().text())
+          if (abordable) {
+            console.warn(
+              `[model-proxy] credit bas chez ${candidate.provider} : ${candidate.id} limite a ${abordable} jetons`,
+            )
+            reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs, abordable)
+          }
+        }
         // Un fournisseur surcharge repond souvent 200 puis envoie l'erreur
         // dans le flux : on attend le vrai debut avant de s'engager.
         return stream ? amorcer(reponse) : reponse
@@ -1249,7 +1268,9 @@ export async function POST(req: NextRequest) {
             code: 'UPSTREAM_SATURATED',
             retry_after: 60,
             models_attempted: attempted,
-            details: lastFailure.text,
+            // Pas le corps du fournisseur : celui de Google renvoyait vers
+            // NOTRE console AI Studio et nos quotas. Le detail est deja dans
+            // les journaux (surEchec), c'est la qu'on le lit.
           },
           { status: 429, headers: { 'Retry-After': '60' } }
         )

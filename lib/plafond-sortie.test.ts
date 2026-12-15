@@ -115,14 +115,15 @@ describe('budget de raisonnement', () => {
   it('se calcule sur le modele reellement appele', () => {
     // `sendUpstream` sert aussi aux replis : calculer sur le modele
     // primaire enverrait `reasoning` a un modele qui ne l_accepte pas.
-    expect(SOURCE).toContain('budgetRaisonnement(model)')
+    expect(SOURCE).toContain('budgetRaisonnement(model, sortie)')
     expect(SOURCE).not.toMatch(/RAISONNEURS\.has\(primary\.id\)/)
   })
 
   it('laisse la majorite du budget a la reponse', () => {
     // Un quart suffit pour decider quoi faire ; les trois quarts restants
-    // servent a le faire.
-    expect(SOURCE).toMatch(/max_tokens: Math\.floor\(maxTokens \/ 4\)/)
+    // servent a le faire. Calcule sur la longueur de CE modele, pas sur
+    // celle prevue pour le premier.
+    expect(SOURCE).toMatch(/max_tokens: Math\.floor\(sortie \/ 4\)/)
   })
 })
 

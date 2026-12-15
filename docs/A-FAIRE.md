@@ -217,10 +217,23 @@ directeur technique, et personne ne la traite.
   commercial.
 - **Sauvegardes Supabase.** Aucune sur le plan gratuit. À prendre avant de
   prospecter, pas après : le risque croît avec le nombre de clients.
-- **Solde OpenRouter.** Sans crédits, les modèles OpenRouter ne répondent
-  pas — le routeur les saute, sans casse. 10 $ couvrent une cinquantaine
-  d'utilisateurs gratuits allant au bout de leurs 500 000 crédits (0,155 $
-  l'un sur GLM Flash).
+- **Crédit chez les fournisseurs : la panne du 15 décembre 2026.** Ce jour-là,
+  vers 13 h 30, trois fournisseurs sur quatre refusaient nos appels en même
+  temps : Anthropic (crédit prépayé épuisé), OpenRouter (crédit presque à
+  zéro) et Google (clé sur l'offre gratuite, 20 requêtes par jour pour Gemini
+  Flash). Seul DeepSeek répondait, et le serveur ne l'essayait jamais : les
+  utilisateurs recevaient « tous les modèles sont occupés ». Corrigé côté code
+  le même jour (`lib/repli.ts`, règle 3 : un refus de compte ne consomme plus
+  de tentative). Mais le code ne remplace pas le crédit :
+  - **Anthropic** : activer la recharge automatique et une alerte de solde
+    (console.anthropic.com → Plans & Billing) ;
+  - **OpenRouter** : même chose (openrouter.ai/settings/credits). 10 $
+    couvrent une cinquantaine d'utilisateurs gratuits allant au bout de
+    leurs 500 000 crédits (0,155 $ l'un sur GLM Flash) ;
+  - **Google** : la clé doit être sur un projet avec facturation, sinon
+    Gemini reste plafonné à 20 requêtes par jour pour tous les clients ;
+  - **pour le voir venir** : `vercel logs --environment production --level
+    error --since 1h`, chercher « credit balance » et « free_tier ».
 - **Le `TypeError` sur `tokensPerMonth` s'est-il arrêté ?** Dernière
   occurrence vue à ~12 h 15 le 1er décembre, correctif déployé à ~11 h 40.
   Cohérent, mais non prouvé : Sentry arrondit. Rouvrir Issues et regarder la

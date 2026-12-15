@@ -23,6 +23,24 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (saved && LANGS.includes(saved)) setLangState(saved)
   }, [])
 
+  /*
+   * `<html lang>` restait « en » quelle que soit la langue choisie : un
+   * lecteur d'ecran lisait le francais avec une prononciation anglaise, et
+   * le navigateur proposait de « traduire » une page deja en francais.
+   */
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+
+  /*
+   * `<html lang>` restait « en » quelle que soit la langue choisie : un
+   * lecteur d'ecran lisait le francais avec une prononciation anglaise, et
+   * le navigateur proposait de « traduire » une page deja en francais.
+   */
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+
   const setLang = (l: Lang) => {
     setLangState(l)
     localStorage.setItem('nexora_lang', l)

@@ -40,19 +40,23 @@ export function EnterpriseContenu() {
       </header>
 
       {/*
-        55 / 45 des `lg`, une seule colonne en dessous. Les deux colonnes
-        partent de la meme ligne et finissent sur la meme : le formulaire
-        s'etire a la hauteur des piliers.
+        55 / 45 des `lg`, une seule colonne en dessous. Deux rangees : les
+        piliers face au formulaire, puis les deux phrases du bas face a face.
+        Etre sur la meme rangee de grille les aligne quelle que soit leur
+        longueur ; dans deux colonnes separees, le lien passait sur deux
+        lignes vers 1024 px et decalait le bas du formulaire de 22 px.
 
-        A l'etape 2 il devient bien plus long qu'eux : ce sont donc les
-        piliers qui restent a l'ecran au defilement. Cela exige
-        `overflow-clip` sur la section, jamais `overflow-hidden` : ce
+        A l'etape 2 le formulaire devient bien plus long que les piliers : ce
+        sont eux qui restent a l'ecran au defilement, dans leur case. Cela
+        exige `overflow-clip` sur la section, jamais `overflow-hidden` : ce
         dernier cree une zone de defilement, et la colonne collante se
-        retrouvait poussee de 96 px vers le bas, hors alignement.
+        retrouvait poussee de 96 px vers le bas.
+
+        Sur telephone l'ordre est piliers, phrase, formulaire, lien.
       */}
-      <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-10 lg:gap-8">
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-y-5 lg:grid-cols-[55fr_45fr] lg:gap-x-8">
+        <div className="lg:col-start-1 lg:row-start-1">
+          <div className="lg:sticky lg:top-24 grid grid-cols-1 sm:grid-cols-2 gap-4">
             {PILIERS.map(({ id, icon: Icon }) => (
               <GlassCard key={id} variant="hover" className="p-5">
                 <div className="w-9 h-9 rounded-xl bg-muted border border-border
@@ -64,26 +68,27 @@ export function EnterpriseContenu() {
               </GlassCard>
             ))}
           </div>
-
-          <p className="text-sm text-muted-foreground mt-5">
-            {t.reponse}
-          </p>
         </div>
 
-        <div className="flex flex-col">
+        <p className="text-sm text-muted-foreground lg:col-start-1 lg:row-start-2">
+          {t.reponse}
+        </p>
+
+        <div className="flex flex-col mt-5 lg:mt-0 lg:col-start-2 lg:row-start-1">
           <EnterpriseForm />
-          <p className="text-center text-sm text-muted-foreground mt-5">
-            {t.libreService}{' '}
-            <Link
-              href="/pricing"
-              className="text-foreground/80 hover:text-foreground underline underline-offset-4
-                         inline-flex items-center gap-1 transition-colors"
-            >
-              {t.voirTarifs}
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          </p>
         </div>
+
+        <p className="text-center text-sm text-muted-foreground text-balance lg:col-start-2 lg:row-start-2">
+          {t.libreService}{' '}
+          <Link
+            href="/pricing"
+            className="text-foreground/80 hover:text-foreground underline underline-offset-4
+                       inline-flex items-center gap-1 transition-colors"
+          >
+            {t.voirTarifs}
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </p>
       </div>
     </>
   )

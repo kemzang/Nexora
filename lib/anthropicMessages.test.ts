@@ -203,3 +203,48 @@ describe('identifiants d\'appels venus d\'un autre fournisseur', () => {
     expect(idPourAnthropic('toolu_abc-1')).toBe('toolu_abc-1')
   })
 })
+
+describe('appels sans resultat', () => {
+  const ids = (m: any) => m.content.map((p: any) => p.id ?? p.tool_use_id)
+
+  it("relie un appel sans identifiant a son resultat (cas toolu_45h)", () => {
+    const out = buildAnthropicMessages([
+      { role: 'user', content: 'go' },
+      { role: 'assistant', content: '', tool_calls: [
+        { id: '', type: 'function', function: { name: '', arguments: '{}' } },
+        { id: 'call_ok', type: 'function', function: { name: 'read', arguments: '{}' } },
+      ] },
+      { role: 'tool', tool_call_id: '', content: 'Tool not found' },
+      { role: 'tool', tool_call_id: 'call_ok', content: 'contenu' },
+      { role: 'user', content: 'suite' },
+    ])
+    expect(ids(out[2])).toEqual(ids(out[1]))
+    expect(new Set(ids(out[1])).size).toBe(2)
+  })
+
+  it('ajoute un resultat aux appels jamais repondus', () => {
+    const out = buildAnthropicMessages([
+      { role: 'user', content: 'go' },
+      { role: 'assistant', content: '', tool_calls: [
+        { id: 'a', type: 'function', function: { name: 'x', arguments: '{}' } },
+        { id: 'b', type: 'function', function: { name: 'y', arguments: '{}' } },
+      ] },
+      { role: 'tool', tool_call_id: 'a', content: 'ok' },
+      { role: 'user', content: 'suite' },
+    ])
+    expect(ids(out[2])).toEqual(['a', 'b'])
+    expect(out[3].role).toBe('user')
+  })
+
+  it('retire un resultat sans appel', () => {
+    const out = buildAnthropicMessages([
+      { role: 'user', content: 'go' },
+      { role: 'assistant', content: '', tool_calls: [
+        { id: 'a', type: 'function', function: { name: 'x', arguments: '{}' } },
+      ] },
+      { role: 'tool', tool_call_id: 'a', content: 'ok' },
+      { role: 'tool', tool_call_id: 'fantome', content: '?' },
+    ])
+    expect(ids(out[2])).toEqual(['a'])
+  })
+})

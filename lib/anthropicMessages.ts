@@ -48,8 +48,20 @@ export function toAnthropicContent(content: any): any {
   return parts.length > 0 ? parts : ''
 }
 
+/** Resultat donne a un appel que rien n'a jamais repondu. */
+const SANS_RESULTAT =
+  'No result: this tool call was invalid or interrupted, and was not run.'
+
 export function buildAnthropicMessages(messages: any[]): any[] {
   const result: any[] = []
+  let appelsEnAttente: { origine: string; id: string; repondu: boolean }[] = []
+  const resultatsManquants = () =>
+    appelsEnAttente
+      .filter((a) => !a.repondu)
+      .map((a) => {
+        a.repondu = true
+        return { type: 'tool_result', tool_use_id: a.id, content: SANS_RESULTAT }
+      })
   let i = 0
   while (i < messages.length) {
     const msg = messages[i]
@@ -58,31 +70,21 @@ export function buildAnthropicMessages(messages: any[]): any[] {
     // Consecutive tool results → single user message with tool_result parts
     if (msg.role === 'tool') {
       /*
-       * Anthropic impose UN resultat par appel d'outil, et refuse toute la
-       * requete sinon : « each tool_use must have a single result ». Un seul
-       * doublon rend donc la conversation definitivement inenvoyable —
-       * l'utilisateur reessaie, le meme historique repart, le meme refus
-       * revient. On garde le premier resultat de chaque identifiant.
-       *
-       * Et un resultat sans appel correspondant dans le message precedent
-       * est refuse de la meme facon. Dans les deux cas, mieux vaut une
-       * requete amputee qu'une conversation morte.
+       * Anthropic impose UN resultat par appel, dans le message qui suit
+       * l'appel, et refuse toute la requete sinon. Les resultats sont relies
+       * a leurs appels par l'identifiant d'ORIGINE, dans l'ordre : deux
+       * appels sans identifiant (un modele a emis une action vide) gardent
+       * chacun le leur, et un resultat sans appel est retire.
        */
-      const contenuPrecedent = result[result.length - 1]?.content
-      const idsAppeles = new Set<string>(
-        (Array.isArray(contenuPrecedent) ? contenuPrecedent : [])
-          .filter((c: any) => c?.type === 'tool_use')
-          .map((c: any) => c.id as string),
-      )
       const parts: any[] = []
-      const dejaVus = new Set<string>()
       while (i < messages.length && messages[i].role === 'tool') {
-        const id = messages[i].tool_call_id ? idPourAnthropic(messages[i].tool_call_id) : null
-        if (id && !dejaVus.has(id) && idsAppeles.has(id)) {
-          dejaVus.add(id)
+        const origine = typeof messages[i].tool_call_id === 'string' ? messages[i].tool_call_id : ''
+        const appel = appelsEnAttente.find((a) => !a.repondu && a.origine === origine)
+        if (appel) {
+          appel.repondu = true
           parts.push({
             type: 'tool_result',
-            tool_use_id: id,
+            tool_use_id: appel.id,
             content: typeof messages[i].content === 'string'
               ? messages[i].content
               : JSON.stringify(messages[i].content ?? ''),
@@ -90,25 +92,38 @@ export function buildAnthropicMessages(messages: any[]): any[] {
         }
         i++
       }
+      parts.push(...resultatsManquants())
       // Un message vide serait lui aussi refuse.
       if (parts.length > 0) result.push({ role: 'user', content: parts })
       continue
     }
 
+    // Un appel reste sans resultat si la conversation repart sans lui.
+    if (appelsEnAttente.some((a) => !a.repondu)) {
+      result.push({ role: 'user', content: resultatsManquants() })
+    }
+    appelsEnAttente = []
+
     // Assistant message with tool calls
     if (msg.role === 'assistant' && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
       const content: any[] = []
       if (msg.content) content.push({ type: 'text', text: msg.content })
-      for (const tc of msg.tool_calls) {
+      const vus = new Set<string>()
+      msg.tool_calls.forEach((tc: any, k: number) => {
         let input: any = {}
         try { input = JSON.parse(tc.function.arguments) } catch { /* use {} */ }
+        const origine = typeof tc.id === 'string' ? tc.id : ''
+        let id = idPourAnthropic(origine || `vide_${k}`)
+        if (vus.has(id)) id = `${id}_${k}`
+        vus.add(id)
+        appelsEnAttente.push({ origine, id, repondu: false })
         content.push({
           type: 'tool_use',
-          id: idPourAnthropic(tc.id),
+          id,
           name: nomPourAnthropic(tc.function?.name),
           input,
         })
-      }
+      })
       result.push({ role: 'assistant', content })
       i++
       continue
@@ -119,6 +134,9 @@ export function buildAnthropicMessages(messages: any[]): any[] {
       content: toAnthropicContent(msg.content),
     })
     i++
+  }
+  if (appelsEnAttente.some((a) => !a.repondu)) {
+    result.push({ role: 'user', content: resultatsManquants() })
   }
   return result
 }

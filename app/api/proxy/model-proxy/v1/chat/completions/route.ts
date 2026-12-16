@@ -23,6 +23,7 @@ import {
 import { amorcer, terminerProprement } from '@/lib/flux-solide'
 import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
+import { reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
@@ -1094,6 +1095,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             ...rest,
             ...budgetRaisonnement(model, sortie),
+            ...reglageRaisonnementDeepSeek(model, Array.isArray(rest.tools) && rest.tools.length > 0),
             model: model.apiIdentifier,
             messages: msgs,
             stream,

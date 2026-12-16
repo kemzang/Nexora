@@ -72,12 +72,12 @@ export function buildAnthropicMessages(messages: any[]): any[] {
       const idsAppeles = new Set<string>(
         (Array.isArray(contenuPrecedent) ? contenuPrecedent : [])
           .filter((c: any) => c?.type === 'tool_use')
-          .map((c: any) => c.id),
+          .map((c: any) => c.id as string),
       )
       const parts: any[] = []
       const dejaVus = new Set<string>()
       while (i < messages.length && messages[i].role === 'tool') {
-        const id = messages[i].tool_call_id
+        const id = messages[i].tool_call_id ? idPourAnthropic(messages[i].tool_call_id) : null
         if (id && !dejaVus.has(id) && idsAppeles.has(id)) {
           dejaVus.add(id)
           parts.push({
@@ -102,7 +102,12 @@ export function buildAnthropicMessages(messages: any[]): any[] {
       for (const tc of msg.tool_calls) {
         let input: any = {}
         try { input = JSON.parse(tc.function.arguments) } catch { /* use {} */ }
-        content.push({ type: 'tool_use', id: tc.id, name: tc.function.name, input })
+        content.push({
+          type: 'tool_use',
+          id: idPourAnthropic(tc.id),
+          name: nomPourAnthropic(tc.function?.name),
+          input,
+        })
       }
       result.push({ role: 'assistant', content })
       i++
@@ -117,6 +122,33 @@ export function buildAnthropicMessages(messages: any[]): any[] {
   }
   return result
 }
+/**
+ * Identifiant d'appel d'outil accepte par Anthropic.
+ *
+ * Anthropic exige `^[a-zA-Z0-9_-]+$`. D'autres fournisseurs produisent des
+ * identifiants avec `.` ou `:` (« functions.edit:3 »). Quand le secours fait
+ * passer une conversation d'un tel modele vers Claude, toute la requete est
+ * refusee (400 « tool_use.id: String should match pattern ») et la tache
+ * s'arrete net — vu le 16 decembre 2026 dans l'extension.
+ *
+ * La conversion est deterministe : l'appel et son resultat, convertis
+ * separement, retombent sur le meme identifiant. Un suffixe tire de
+ * l'original evite que deux identifiants differents se confondent.
+ */
+export function idPourAnthropic(id: unknown): string {
+  const brut = typeof id === 'string' ? id : ''
+  if (/^[a-zA-Z0-9_-]+$/.test(brut)) return brut
+  let h = 5381
+  for (let k = 0; k < brut.length; k++) h = ((h * 33) ^ brut.charCodeAt(k)) >>> 0
+  return `${brut.replace(/[^a-zA-Z0-9_-]/g, '_') || 'toolu'}_${h.toString(36)}`
+}
+
+/** Nom d'outil accepte par Anthropic : jamais vide. */
+function nomPourAnthropic(nom: unknown): string {
+  const brut = typeof nom === 'string' ? nom.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) : ''
+  return brut || 'unknown_tool'
+}
+
 export function buildAnthropicBody(body: any, modelApiId: string): any {
   const system = body.messages
     .filter((m: any) => m.role === 'system')

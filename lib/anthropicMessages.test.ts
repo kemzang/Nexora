@@ -171,3 +171,35 @@ describe('buildAnthropicBody — parametres d echantillonnage', () => {
     expect(corps.temperature).toBeUndefined()
   })
 })
+
+describe('identifiants d\'appels venus d\'un autre fournisseur', () => {
+  it('rend un identifiant invalide acceptable, le meme pour l\'appel et son resultat', async () => {
+    const { buildAnthropicBody, idPourAnthropic } = await import('./anthropicMessages')
+    const body = buildAnthropicBody(
+      {
+        max_tokens: 100,
+        messages: [
+          { role: 'user', content: 'go' },
+          {
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              { id: 'functions.edit:3', type: 'function', function: { name: 'edit', arguments: '{}' } },
+              { id: 'functions.edit_3', type: 'function', function: { name: '', arguments: '{}' } },
+            ],
+          },
+          { role: 'tool', tool_call_id: 'functions.edit:3', content: 'ok' },
+          { role: 'tool', tool_call_id: 'functions.edit_3', content: 'ok' },
+        ],
+      },
+      'claude-x',
+    )
+    const appels = body.messages[1].content.filter((c: any) => c.type === 'tool_use')
+    const resultats = body.messages[2].content
+    for (const a of appels) expect(a.id).toMatch(/^[a-zA-Z0-9_-]+$/)
+    expect(appels[0].id).not.toBe(appels[1].id)
+    expect(resultats.map((r: any) => r.tool_use_id)).toEqual(appels.map((a: any) => a.id))
+    expect(appels[1].name).toBe('unknown_tool')
+    expect(idPourAnthropic('toolu_abc-1')).toBe('toolu_abc-1')
+  })
+})

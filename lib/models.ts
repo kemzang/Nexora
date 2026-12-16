@@ -700,10 +700,21 @@ function extractText(content: unknown): string {
  * Juger sur la demande garde UN modele pour tout le tour. Sans message
  * utilisateur (appel direct a l'API), on retombe sur l'ancien comportement.
  */
+/**
+ * Messages que l'extension ou la CLI ajoutent d'elles-memes au nom de
+ * l'utilisateur : la verification avant de finir, la reprise apres un
+ * resume. Ce ne sont pas des demandes. Les juger faisait monter la note en
+ * pleine tache — la consigne de verification parle de « performance » — et
+ * le serveur changeait de modele au milieu du travail.
+ */
+const MESSAGE_AUTOMATIQUE =
+  /^\s*(\[Automatic check before finishing|Continue the task from where you left off)/
+
 function getLastMessage(messages: ComplexMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i]?.role !== 'user') continue
     const content = extractText(messages[i]?.content)
+    if (MESSAGE_AUTOMATIQUE.test(content)) continue
     if (content.trim().length > 0) return content
   }
   for (let i = messages.length - 1; i >= 0; i--) {

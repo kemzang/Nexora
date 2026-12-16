@@ -328,4 +328,19 @@ describe('routage : corrections du 16 dec 2026', () => {
     const tete = prefererAgentsMesures(candidates.filter((c) => c.capability >= 3), complexity)[0]
     expect(AGENT_MESURE.has(tete.id)).toBe(true)
   })
+
+  it("ignore les messages automatiques de verification et de reprise", () => {
+    const demande = u('ajoute un bouton de déconnexion')
+    const avec = [
+      ...demande,
+      { role: 'assistant', content: 'fait' },
+      {
+        role: 'user',
+        content:
+          '[Automatic check before finishing — this message was added by Nexora, not typed by the user.] Check performance, concurrency, security and edge cases.',
+      },
+      { role: 'user', content: 'Continue the task from where you left off, using the summary above.' },
+    ]
+    expect(analyzeComplexity(avec as any)).toBe(analyzeComplexity(demande as any))
+  })
 })

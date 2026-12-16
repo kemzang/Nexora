@@ -82,10 +82,10 @@ const CODE_PATTERNS = /```|\b(function|class|import\s|export\s|const\s+\w+\s*=\s
  * la longueur du message.
  */
 const DEEP_WORK_PATTERNS =
-  /\b(refactor|refonte|reecri|rewrite|architectur|concev|conception|design\s+(a|the|un|une)|migrat|port(er|ing)\s+(vers|to)|optimis|debug|deboguer|diagnosti|pourquoi\s+(ca|cela|ce)|why\s+(does|is|are)|implement|mettre\s+en\s+place|plan(ifier)?\s|strateg|comparer?\s+les|trade-?off|securis|secure|vulnerab|performance|scalab|concurren|race\s+condition|deadlock|algorithm|complexit)\b/i
+  /\b(refactor|refonte|reecri|rewrite|architectur|concev|conception|design\s+(a|the|un|une)|migrat|port(er|ing)\s+(vers|to)|optimis|debug|deboguer|diagnosti|pourquoi\s+(ca|cela|ce)|why\s+(does|is|are)|implement|mettre\s+en\s+place|plan(ifier)?\s|strateg|comparer?\s+les|trade-?off|securis|secure|vulnerab|performance|scalab|concurren|race\s+condition|deadlock|algorithm|complexit)\w*/i
 
-const TECHNICAL_TERMS = /\b(refactor|architecture|optimis|pattern\s+[a-z]|algorithme|asynchrone|performances?|sécurité|design\s+pattern|scalabilit|déploiement|microservice|api\s+rest|graphql|middleware|middleware|endpoint|thread|mutex|deadlock|race\s+condition|compliquit|big\s*o|time\s*complexity|espace\s*complexit)\b/i
-const COMPLEX_TERMS = /\b(architect|refactor|cache|cluster|load\s+balanc|index\s+compos|re-render|bundler|lazy\s+load|stream|webhook|orm|transaction|sharding|replicat|failover|container|docker|kubernetes|ci\/cd)\b/i
+const TECHNICAL_TERMS = /\b(refactor|architecture|optimis|pattern\s+[a-z]|algorithme|asynchrone|performances?|securit|design\s+pattern|scalabilit|deploiement|microservice|api\s+rest|graphql|middleware|endpoint|thread|mutex|deadlock|race\s+condition|compliquit|big\s*o|time\s*complexity|espace\s*complexit)\w*/gi
+const COMPLEX_TERMS = /\b(architect|refactor|cache|cluster|load\s+balanc|index\s+compos|re-render|bundler|lazy\s+load|stream|webhook|orm|transaction|sharding|replicat|failover|container|docker|kubernetes|ci\/cd)\w*/gi
 
 /**
  * Date a laquelle Google double le tarif de Gemini Flash (annonce officielle).
@@ -713,6 +713,10 @@ function getLastMessage(messages: ComplexMessage[]): string {
   return ''
 }
 
+function sansAccents(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
 function isGreeting(text: string): boolean {
   return GREETING_PATTERNS.test(text.trim())
 }
@@ -722,9 +726,11 @@ function hasCode(text: string): boolean {
 }
 
 function countTechnicalTerms(text: string): number {
-  const techMatches = text.match(TECHNICAL_TERMS)
-  const complexMatches = text.match(COMPLEX_TERMS)
-  return (techMatches?.length || 0) + (complexMatches?.length || 0)
+  const termes = [
+    ...(text.match(TECHNICAL_TERMS) ?? []),
+    ...(text.match(COMPLEX_TERMS) ?? []),
+  ].map((t) => t.toLowerCase())
+  return new Set(termes).size
 }
 
 function hasCodeBlocks(text: string): boolean {
@@ -770,8 +776,16 @@ function instructionOnly(text: string): string {
  */
 export function analyzeComplexity(messages: ComplexMessage[]): number {
   const raw = getLastMessage(messages)
-  const ask = instructionOnly(raw)
-  const msgCount = messages.length
+  // Les motifs sont ecrits sans accents (« reecri », « securis »). Un
+  // utilisateur francais tape « réécris » : sans cette normalisation, la
+  // moitie des verbes de conception ne se reconnaissaient jamais.
+  const ask = sansAccents(instructionOnly(raw))
+  // Les tours de l'UTILISATEUR, pas tous les messages. En mode agent, chaque
+  // appel d'outil ajoute deux messages : la note montait au milieu d'une
+  // tache et le serveur changeait de modele en plein travail.
+  const tours = messages.filter(
+    (m) => m?.role === 'user' && extractText(m.content).trim().length > 0,
+  ).length
 
   // Une salutation ou un remerciement n'a pas besoin d'un gros modele,
   // meme en fin de longue conversation.
@@ -803,9 +817,9 @@ export function analyzeComplexity(messages: ComplexMessage[]): number {
   if (hasCode(ask) && !hasCodeBlocks(raw)) score += 1
 
   // Axe 5 : une conversation tres longue a accumule des contraintes a tenir
-  // ensemble. Un seul point, au-dela de 20 messages — l'ancien seuil de 5 se
-  // franchissait en trois echanges.
-  if (msgCount > 20) score += 1
+  // ensemble. Un seul point, au-dela de 10 demandes de l'utilisateur.
+
+  if (tours > 10) score += 1
 
   // Le palier 5 ouvre le modele le plus cher du plan. On le reserve aux
   // demandes qui sont A LA FOIS une tache de conception et une specification
@@ -946,6 +960,38 @@ export function filtrerModelesAutorises(
     restreint: retenus.length !== candidats.length,
     configurationVide: false,
   }
+}
+
+/**
+ * Modeles dont le travail d'AGENT a ete mesure sur le banc de Nexora
+ * (depot Nexora, dossier eval/ : 17 taches avec tests caches).
+ *
+ *   deepseek-chat : 47/51 (92 %) le 15 dec 2026, puis 94 a 100 % avec la
+ *                   verification integree.
+ *
+ * Pourquoi ca compte : a capacite egale, le tri prenait le moins cher, donc
+ * gpt-oss (gratuit) ou qwen-coder (Pro) pour tout le travail d'agent en
+ * mode Auto — deux modeles jamais mesures, servis par un seul fournisseur.
+ * Un modele mesure passe maintenant devant, a capacite suffisante. Les
+ * autres ne sont pas exclus : ils restent dans la liste de repli. Ajouter un
+ * modele ici seulement apres un passage complet du banc.
+ */
+export const AGENT_MESURE: ReadonlySet<ModelId> = new Set<ModelId>(['deepseek-chat'])
+
+/**
+ * Remonte en tete les modeles mesures sur le banc, quand leur capacite
+ * suffit a la demande. Le reste garde son ordre (tri stable) : si la
+ * demande exige plus que ce que les modeles mesures savent faire, le
+ * modele plus capable reste premier.
+ */
+export function prefererAgentsMesures(candidats: AIModel[], complexity: number): AIModel[] {
+  // Si aucun candidat n'atteint la note (forfait gratuit et tache de niveau
+  // 4), on vise le meilleur niveau disponible : sinon le moins cher des
+  // modeles insuffisants passait devant le modele mesure de meme niveau.
+  const plafond = Math.max(0, ...candidats.map((m) => m.capability))
+  const vise = Math.min(complexity, plafond)
+  const rang = (m: AIModel) => (m.capability >= vise && AGENT_MESURE.has(m.id) ? 0 : 1)
+  return [...candidats].sort((a, b) => rang(a) - rang(b))
 }
 
 export function getFailoverCandidates(

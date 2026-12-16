@@ -118,6 +118,12 @@ finale sera au premier collage après installation de la 2.1.4.
 
 ---
 
+### Routage Auto : n'utiliser que des modèles mesurés (16 décembre 2026)
+
+En mode Auto, le travail d'agent va d'abord vers un modèle **mesuré sur le banc** (`AGENT_MESURE` dans `lib/models.ts`, aujourd'hui DeepSeek seul). Avant, il partait vers gpt-oss (gratuit) ou qwen-coder (Pro), jamais mesurés et servis par OpenRouter seul. Ces modèles restent dans la liste de repli.
+
+**À faire quand le crédit OpenRouter sera rechargé :** un passage du banc sur gpt-oss et qwen-coder (quelques centimes chacun). S'ils réussissent aussi bien que DeepSeek, ajoute-les à `AGENT_MESURE` : ils sont moins chers.
+
 ## 8. Répartition de charge préventive
 
 Ce qui existe est RÉACTIF : on essaie, on attend l'échec, on passe au

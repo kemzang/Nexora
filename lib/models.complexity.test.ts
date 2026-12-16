@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   analyzeComplexity,
+  AGENT_MESURE,
+  prefererAgentsMesures,
   getFailoverCandidates,
   getModelsForPlan,
   MODELS,
@@ -262,5 +264,68 @@ describe('marges', () => {
     const ent = parMillion(PLANS.enterprise.price, 40_000_000)
     const pro = parMillion(PLANS.pro.price, PLANS.pro.tokensPerMonth)
     expect(ent).toBeLessThanOrEqual(pro)
+  })
+})
+
+describe('routage : corrections du 16 dec 2026', () => {
+  const u = (content: string) => [{ role: 'user', content }]
+
+  it('reconnait les mots derives, pas seulement la racine exacte', () => {
+    // Le \b final empechait « architecture », « concurrency », « optimisation ».
+    for (const ask of [
+      "refais l'architecture du module de paiement",
+      'fix the concurrency bug in the withdraw function',
+      "fais l'optimisation de cette requete",
+    ]) {
+      expect(analyzeComplexity(u(ask)), ask).toBeGreaterThanOrEqual(4)
+    }
+  })
+
+  it('reconnait les verbes francais avec leurs accents', () => {
+    expect(analyzeComplexity(u('réécris ce module en entier'))).toBeGreaterThanOrEqual(4)
+    expect(analyzeComplexity(u('sécurise cette route'))).toBeGreaterThanOrEqual(4)
+  })
+
+  it("un seul terme technique ne compte plus comme deux", () => {
+    expect(analyzeComplexity(u('ajoute un cache simple'))).toBe(1)
+  })
+
+  it("les appels d'outils ne font pas monter la note en pleine tache", () => {
+    const debut = [{ role: 'system', content: 's' }, ...u('ajoute un bouton de déconnexion')]
+    const outils = Array.from({ length: 40 }, (_, i) => ({
+      role: i % 2 ? 'tool' : 'assistant',
+      content: 'ok',
+    }))
+    expect(analyzeComplexity([...debut, ...outils] as any)).toBe(analyzeComplexity(debut as any))
+  })
+
+  it('met un modele mesure en tete quand sa capacite suffit', () => {
+    for (const plan of ['free', 'pro'] as const) {
+      const { candidates, complexity } = getFailoverCandidates(plan, undefined, u('corrige ce bug'))
+      const tete = prefererAgentsMesures(candidates.filter((c) => c.capability >= 3), complexity)[0]
+      expect(AGENT_MESURE.has(tete.id), plan).toBe(true)
+    }
+  })
+
+  it('laisse le modele plus capable en tete quand la demande le demande', () => {
+    const { candidates, complexity } = getFailoverCandidates(
+      'pro',
+      undefined,
+      u("refais l'architecture du module de paiement"),
+    )
+    const tete = prefererAgentsMesures(candidates, complexity)[0]
+    expect(tete.capability).toBeGreaterThanOrEqual(complexity)
+    expect(AGENT_MESURE.has(tete.id)).toBe(false)
+  })
+
+  it("forfait gratuit et tache difficile : le modele mesure plutot que le moins cher", () => {
+    const { candidates, complexity } = getFailoverCandidates(
+      'free',
+      undefined,
+      u("refais l'architecture du module de paiement"),
+    )
+    expect(complexity).toBe(4)
+    const tete = prefererAgentsMesures(candidates.filter((c) => c.capability >= 3), complexity)[0]
+    expect(AGENT_MESURE.has(tete.id)).toBe(true)
   })
 })

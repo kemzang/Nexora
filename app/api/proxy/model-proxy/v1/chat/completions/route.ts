@@ -24,7 +24,7 @@ import { amorcer, terminerProprement } from '@/lib/flux-solide'
 import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
-import { MODELS, filtrerModelesAutorises, getFailoverCandidates, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -890,11 +890,13 @@ export async function POST(req: NextRequest) {
      * l'ordre d'origine plutot que de refuser de repondre.
      */
     const avecOutils = Array.isArray(body.tools) && body.tools.length > 0
+    //
+    // Toujours en Auto, un modele dont le travail d'agent a ete MESURE passe
+    // devant les autres a capacite suffisante (voir `AGENT_MESURE`).
+    const capables = candidates.filter((c) => c.capability >= 3)
     const candidatsPourAgent =
       avecOutils && choixModele === 'auto'
-        ? (candidates.filter((c) => c.capability >= 3).length > 0
-            ? candidates.filter((c) => c.capability >= 3)
-            : candidates)
+        ? prefererAgentsMesures(capables.length > 0 ? capables : candidates, complexity)
         : candidates
 
     /*

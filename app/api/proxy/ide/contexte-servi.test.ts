@@ -37,13 +37,15 @@ describe('fournisseurs de contexte servis', () => {
     },
   )
 
-  it('laisse codebase de cote tant qu aucun modele d embeddings n est servi', () => {
-    // Le garde-fou. `codebase` sans modele `embed` dans la meme liste
-    // echoue a l'usage, et il declenche l'indexation du depot de chaque
-    // utilisateur : c'est une decision separee, pas un oubli.
-    const sertUnEmbedder = /roles[^\n]*\bembed\b/.test(SOURCE)
-    const sertCodebase = SOURCE.includes("{ provider: 'codebase' }")
-    expect(sertCodebase).toBe(sertUnEmbedder)
+  it('sert codebase sans modele d embeddings cote serveur', () => {
+    // Verifie dans le moteur le 17 decembre 2026 : VS Code ajoute et
+    // selectionne lui-meme un modele local (transformers.js,
+    // core/config/yaml/loadYaml.ts et selectedModels.ts) ; IntelliJ, sans
+    // modele `embed`, cherche par mots-cles (core/context/retrieval/
+    // retrieval.ts : `includeEmbeddings` faux). Aucun des deux n'echoue.
+    // Servir un embedder payant ici serait une autre decision.
+    expect(SOURCE.includes("{ provider: 'codebase' }")).toBe(true)
+    expect(/roles[^\n]*\bembed\b/.test(SOURCE)).toBe(false)
   })
 
   it('affiche dans le YAML ce qui est reellement applique', () => {

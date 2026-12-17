@@ -221,10 +221,15 @@ export async function GET(req: NextRequest) {
      * vu `@web` — dont la cle Tavily est payee et le point d'entree
      * (/api/proxy/web) deploye depuis des semaines.
      *
-     * Volontairement absent : `codebase`. Il exige un modele d'embeddings
-     * dans cette meme liste et declenche l'indexation du depot de chaque
-     * utilisateur — un cout et un changement de comportement qui se
-     * decident a part.
+     * `codebase` ajoute le 17 decembre 2026. Il etait ecarte au motif
+     * qu'il exigerait un modele d'embeddings servi ici et declencherait
+     * l'indexation : c'etait inexact. Dans VS Code, le moteur ajoute
+     * lui-meme un modele local (transformers.js) et indexe deja chaque
+     * depot, sans rien couter au serveur. Dans IntelliJ, faute de modele
+     * local, il cherche par mots-cles seulement. Le seul cout : les
+     * passages joints a la question (quelques milliers de jetons, et
+     * seulement quand l'utilisateur tape @codebase), decomptes de ses
+     * credits comme le reste.
      */
     const context = [
       { provider: 'folder' },
@@ -233,6 +238,7 @@ export async function GET(req: NextRequest) {
       { provider: 'url' },
       { provider: 'search' },
       { provider: 'tree' },
+      { provider: 'codebase' },
     ]
 
     // AssistantUnrolled shape expected by PlatformProfileLoader

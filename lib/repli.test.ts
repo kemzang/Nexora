@@ -182,3 +182,19 @@ describe('nouvel essai avant de changer de modele', () => {
     expect(delaiAvantNouvelEssai(r(504))).toBeNull()
   })
 })
+
+describe('limite de depense atteinte chez le fournisseur', () => {
+  const texte = JSON.stringify({
+    error: {
+      message:
+        'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+    },
+  })
+  it('compte comme un refus du compte, donc on passe a un autre fournisseur', () => {
+    expect(vautUnAutreEssai(400, texte)).toBe(true)
+    expect(echecDuCompte(400, texte)).toBe(true)
+  })
+  it("une vraie erreur de requete n'est pas confondue", () => {
+    expect(vautUnAutreEssai(400, '{"error":{"message":"messages.0.content is required"}}')).toBe(false)
+  })
+})

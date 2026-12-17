@@ -22,8 +22,13 @@
  *      plafond de tentatives n'existe que pour borner l'attente.
  */
 
+/*
+ * « usage limits » : la limite de depense mensuelle fixee dans la console
+ * Anthropic. Atteinte le 17 decembre 2026, elle coupait Claude jusqu'au 1er
+ * janvier sans repli : le message ne ressemblait a aucun motif ci-dessous.
+ */
 export const OUT_OF_CREDIT =
-  /credit balance|insufficient[_ ]quota|insufficient credit|exceeded your current quota|billing|payment required|RESOURCE_EXHAUSTED|quota exceeded/i
+  /credit balance|insufficient[_ ]quota|insufficient credit|exceeded your current quota|billing|payment required|RESOURCE_EXHAUSTED|quota exceeded|usage limits?|spend(?:ing)? limit/i
 
 /**
  * L'echec vient-il du fournisseur (un autre pourrait repondre) plutot que de

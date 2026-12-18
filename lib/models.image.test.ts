@@ -83,3 +83,9 @@ describe('repartition du 18 decembre 2026', () => {
     }
   })
 })
+
+describe('fenetre de DeepSeek', () => {
+  it("annonce plus de 64 000 jetons, pour ne pas resumer la conversation trop tot", () => {
+    expect(MODELS['deepseek-chat'].contextWindow).toBeGreaterThanOrEqual(128_000)
+  })
+})

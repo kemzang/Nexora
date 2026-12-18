@@ -102,7 +102,12 @@ export const MODELS: Record<ModelId, AIModel> = {
     apiBaseUrl: 'https://api.deepseek.com/v1/chat/completions',
     inputCostPer1K: 0.0003,
     outputCostPer1K: 0.0012,
-    contextWindow: 64000,
+    // 1 M chez DeepSeek (V4.1 Flash, page des prix lue le 18 decembre 2026).
+    // L'ancien 64 000 venait de DeepSeek V3 : l'extension resumait la
+    // conversation des ~50 000 jetons, soit une dizaine d'etapes sur un vrai
+    // projet, et l'agent perdait le fil (banc Nexora_site, tache S02).
+    // list-assistants plafonne de toute facon ce qu'il annonce a 128 000.
+    contextWindow: 1048576,
     // Documente par DeepSeek (defaut 4096). A confirmer par un appel reel.
     maxOutput: 8192,
     capability: 3,

@@ -303,7 +303,7 @@ describe('routage : corrections du 16 dec 2026', () => {
     for (const plan of ['free', 'pro'] as const) {
       const { candidates, complexity } = getFailoverCandidates(plan, undefined, u('corrige ce bug'))
       const tete = prefererAgentsMesures(candidates.filter((c) => c.capability >= 3), complexity)[0]
-      expect(AGENT_MESURE.has(tete.id), plan).toBe(true)
+      expect(AGENT_MESURE.includes(tete.id), plan).toBe(true)
     }
   })
 
@@ -315,7 +315,7 @@ describe('routage : corrections du 16 dec 2026', () => {
     )
     const tete = prefererAgentsMesures(candidates, complexity)[0]
     expect(tete.capability).toBeGreaterThanOrEqual(complexity)
-    expect(AGENT_MESURE.has(tete.id)).toBe(false)
+    expect(AGENT_MESURE.includes(tete.id)).toBe(false)
   })
 
   it("forfait gratuit et tache difficile : le modele mesure plutot que le moins cher", () => {
@@ -326,7 +326,7 @@ describe('routage : corrections du 16 dec 2026', () => {
     )
     expect(complexity).toBe(4)
     const tete = prefererAgentsMesures(candidates.filter((c) => c.capability >= 3), complexity)[0]
-    expect(AGENT_MESURE.has(tete.id)).toBe(true)
+    expect(AGENT_MESURE.includes(tete.id)).toBe(true)
   })
 
   it("ignore les messages automatiques de verification et de reprise", () => {

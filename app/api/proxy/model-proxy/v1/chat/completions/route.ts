@@ -25,7 +25,7 @@ import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
-import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, garderCeuxQuiAgissent, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -167,10 +167,9 @@ const API_ROUTES: Record<string, { baseUrl: string; keyEnv: string; format: 'ope
   // d'entree est compatible OpenAI, donc `format: 'openai'` suffit — aucun
   // adaptateur a ecrire, contrairement a Gemini ou Anthropic.
   'glm-flash':        { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
-  'llama-scout':      { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
-  'qwen-coder':       { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
+  glm:                { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
+  'minimax-flash':    { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
   codestral:          { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
-  'qwen-flash':       { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
   'gpt-oss':          { baseUrl: 'https://openrouter.ai/api/v1/chat/completions',             keyEnv: 'OPENROUTER_API_KEY', format: 'openai'    },
 }
 
@@ -895,14 +894,10 @@ export async function POST(req: NextRequest) {
     // Toujours en Auto, un modele dont le travail d'agent a ete MESURE passe
     // devant les autres a capacite suffisante (voir `AGENT_MESURE`).
     const capables = candidates.filter((c) => c.capability >= 3)
-    const candidatsPourAgent = garderCeuxQuiAgissent(
+    const candidatsPourAgent =
       avecOutils && choixModele === 'auto'
         ? prefererAgentsMesures(capables.length > 0 ? capables : candidates, complexity)
-        : candidates,
-      // Meme en choix explicite : un modele qui ne peut pas executer les
-      // outils renverrait un 404, pas une reponse.
-      avecOutils,
-    )
+        : candidates
 
     /*
      * Controle centralise des modeles, promis par la page entreprise.
@@ -1071,10 +1066,10 @@ export async function POST(req: NextRequest) {
      * les trois quarts pour le faire. Le parametre n'est envoye qu'aux
      * modeles qui le declarent : releve le 6 decembre 2026 sur
      * `supported_parameters` du catalogue OpenRouter, trois de nos modeles
-     * l'acceptent (GLM Flash, Qwen Flash, GPT-OSS) et trois ne raisonnent
-     * pas du tout. L'envoyer aux autres produirait un 400.
+     * l'acceptent (GLM Flash, GPT-OSS ; GLM 5.3 et MiniMax M3.1 Flash le
+     * 18 decembre) et les autres ne raisonnent pas. L'envoyer aux autres produirait un 400.
      */
-    const RAISONNEURS = new Set(['glm-flash', 'qwen-flash', 'gpt-oss'])
+    const RAISONNEURS = new Set(['glm-flash', 'glm', 'minimax-flash', 'gpt-oss'])
     // Calcule depuis le modele REELLEMENT appele, pas depuis le primaire :
     // `sendUpstream` sert aussi aux replis, et envoyer `reasoning` a un
     // modele qui ne le declare pas produit un 400.

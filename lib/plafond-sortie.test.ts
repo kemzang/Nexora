@@ -109,7 +109,7 @@ describe('budget de raisonnement', () => {
     const m = SOURCE.match(/const RAISONNEURS = new Set\(\[([^\]]*)\]\)/)
     expect(m, 'liste RAISONNEURS introuvable').toBeTruthy()
     const liste = [...m![1].matchAll(/'([^']+)'/g)].map((x) => x[1])
-    expect(liste.sort()).toEqual(['glm-flash', 'gpt-oss', 'qwen-flash'])
+    expect(liste.sort()).toEqual(['glm', 'glm-flash', 'gpt-oss', 'minimax-flash'])
   })
 
   it('se calcule sur le modele reellement appele', () => {

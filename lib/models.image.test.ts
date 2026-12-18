@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { garderCeuxQuiAgissent, getFailoverCandidates, hasImageContent } from './models'
+import { AGENT_MESURE, getFailoverCandidates, getModelsForPlan, hasImageContent, MODELS, prefererAgentsMesures } from './models'
 import { vautUnAutreEssai } from './repli'
 
 /*
@@ -51,13 +51,35 @@ describe('repli quand OpenRouter n a aucun hebergeur', () => {
   })
 })
 
-describe('demandes avec outils', () => {
-  it("n'envoie pas un tour d'agent a Llama Scout", () => {
-    const liste = [{ id: 'llama-scout' }, { id: 'deepseek-chat' }]
-    expect(garderCeuxQuiAgissent(liste, true).map((c) => c.id)).toEqual(['deepseek-chat'])
-    expect(garderCeuxQuiAgissent(liste, false).map((c) => c.id)).toEqual(['llama-scout', 'deepseek-chat'])
+describe('repartition du 18 decembre 2026', () => {
+  it('donne 5 modeles au gratuit, sans Gemini Flash ni GPT-OSS', () => {
+    expect([...getModelsForPlan('free')].sort()).toEqual(
+      ['claude-haiku', 'deepseek-chat', 'glm', 'glm-flash', 'minimax-flash'],
+    )
   })
-  it('ne vide jamais la liste', () => {
-    expect(garderCeuxQuiAgissent([{ id: 'llama-scout' }], true).map((c) => c.id)).toEqual(['llama-scout'])
+  it('met Gemini Flash, GPT-OSS et Codestral a partir de Starter', () => {
+    for (const plan of ['starter', 'pro', 'business', 'enterprise'] as const) {
+      const m = getModelsForPlan(plan)
+      for (const id of ['gemini-flash', 'gpt-oss', 'codestral', 'glm', 'minimax-flash'] as const) {
+        expect(m, `${plan} ${id}`).toContain(id)
+      }
+    }
+    expect(getModelsForPlan('starter')).not.toContain('claude-sonnet')
+  })
+  it('ne sert plus les modeles retires', () => {
+    for (const id of ['qwen-flash', 'qwen-coder', 'llama-scout']) {
+      expect((MODELS as Record<string, unknown>)[id]).toBeUndefined()
+    }
+  })
+  it("classe les agents dans l'ordre du banc : DeepSeek, GLM 5.3, MiniMax", () => {
+    const tous = ['minimax-flash', 'glm', 'deepseek-chat'].map((id) => MODELS[id as keyof typeof MODELS])
+    expect(prefererAgentsMesures(tous, 3).map((m) => m.id)).toEqual([...AGENT_MESURE])
+  })
+  it('reste sous le plafond de 0,600 $ par million de credits', () => {
+    for (const id of ['glm', 'minimax-flash'] as const) {
+      const m = MODELS[id]
+      const parMtok = ((m.inputCostPer1K + m.outputCostPer1K) / 2) * 1000
+      expect(parMtok / m.creditMultiplier, id).toBeLessThan(0.6)
+    }
   })
 })

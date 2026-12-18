@@ -48,7 +48,7 @@ describe('plancher de capacité en mode agent', () => {
   it('ne vide jamais la liste', () => {
     // Si aucun candidat n'atteint 3, mieux vaut un modèle faible qu'un
     // refus de répondre.
-    const faibles: ModelId[] = ['glm-flash', 'qwen-flash']
+    const faibles: ModelId[] = ['glm-flash', 'gemini-flash']
     expect(candidatsPourAgent(faibles, true, 'auto')).toHaveLength(2)
   })
 

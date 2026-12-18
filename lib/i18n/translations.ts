@@ -209,8 +209,8 @@ const fr: Translations = {
     tabs: { individual: 'Individuel', team: 'Équipe & Entreprise' },
     teamDesc: "Une offre par siège, facturée à l'échelle. 10 sièges minimum, crédits mutualisés et contrôles d'entreprise.",
     models: {
-      free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
-      starter: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
+      free: 'DeepSeek Flash, GLM 5.3, MiniMax M3.1 Flash, Claude Haiku 5.5',
+      starter: '+ Gemini Flash, GPT-OSS, Codestral',
       pro: '+ Claude Sonnet 5.5, Gemini 3.1 Pro, Claude Opus 5.5',
       business: 'Tous les modèles inclus',
       enterprise: 'Tous les modèles inclus',
@@ -391,8 +391,8 @@ const en: Translations = {
     tabs: { individual: 'Individual', team: 'Team & Enterprise' },
     teamDesc: 'A per-seat offer, billed at scale. 10 seats minimum, pooled credits and enterprise controls.',
     models: {
-      free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
-      starter: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
+      free: 'DeepSeek Flash, GLM 5.3, MiniMax M3.1 Flash, Claude Haiku 5.5',
+      starter: '+ Gemini Flash, GPT-OSS, Codestral',
       pro: '+ Claude Sonnet 5.5, Gemini 3.1 Pro, Claude Opus 5.5',
       business: 'All models included',
       enterprise: 'All models included',
@@ -573,8 +573,8 @@ const es: Translations = {
     tabs: { individual: 'Individual', team: 'Equipos y empresas' },
     teamDesc: 'Una oferta por asiento, facturada a escala. Mínimo 10 asientos, créditos compartidos y controles de empresa.',
     models: {
-      free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
-      starter: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
+      free: 'DeepSeek Flash, GLM 5.3, MiniMax M3.1 Flash, Claude Haiku 5.5',
+      starter: '+ Gemini Flash, GPT-OSS, Codestral',
       pro: '+ Claude Sonnet 5.5, Gemini 3.1 Pro, Claude Opus 5.5',
       business: 'Todos los modelos incluidos',
       enterprise: 'Todos los modelos incluidos',
@@ -755,8 +755,8 @@ const pt: Translations = {
     tabs: { individual: 'Individual', team: 'Equipe e empresa' },
     teamDesc: 'Uma oferta por assento, faturada à escala. Mínimo de 10 assentos, créditos agrupados e controles de empresa.',
     models: {
-      free: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
-      starter: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5',
+      free: 'DeepSeek Flash, GLM 5.3, MiniMax M3.1 Flash, Claude Haiku 5.5',
+      starter: '+ Gemini Flash, GPT-OSS, Codestral',
       pro: '+ Claude Sonnet 5.5, Gemini 3.1 Pro, Claude Opus 5.5',
       business: 'Todos os modelos incluídos',
       enterprise: 'Todos os modelos incluídos',

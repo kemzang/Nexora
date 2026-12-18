@@ -148,14 +148,13 @@ function buildModels(plan: PlanId, token: string) {
     // premiere impression, et selectBestModel ira chercher le moins cher
     // des que la question s'y prete.
     starter: [
+      'deepseek-chat',
+      'glm',
+      'minimax-flash',
       'claude-haiku',
-      'qwen-coder',
       'codestral',
       'gemini-flash',
-      'deepseek-chat',
-      'llama-scout',
       'glm-flash',
-      'qwen-flash',
       'gpt-oss',
     ],
     // Sonnet d'abord : le meilleur rapport qualite/prix en mode agent.
@@ -165,7 +164,10 @@ function buildModels(plan: PlanId, token: string) {
     // Haiku d'abord aussi : le moins cher du catalogue et le plus convaincant
     // en premiere impression. Le quota gratuit dure quatre fois plus longtemps
     // qu'avec Gemini Flash.
-    free: ['claude-haiku', 'deepseek-chat', 'gemini-flash', 'glm-flash', 'qwen-flash', 'gpt-oss'],
+    // DeepSeek d'abord (18 decembre 2026) : le seul modele mesure a ~95 % sur
+    // le banc, et Claude est coupe jusqu'au 1er janvier. Haiku passait en
+    // tete et repliait aussitot.
+    free: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash'],
   }
 
   // Le plan fait foi. Un identifiant de l'ORDRE absent du plan est une

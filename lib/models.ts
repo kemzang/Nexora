@@ -1,4 +1,4 @@
-export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'qwen-flash' | 'gpt-oss' | 'llama-scout' | 'qwen-coder' | 'codestral'
+export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'glm' | 'minimax-flash' | 'gpt-oss' | 'codestral'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
 
@@ -232,30 +232,49 @@ export const MODELS: Record<ModelId, AIModel> = {
     // credits coute le meme prix quel que soit le modele.
     creditMultiplier: 0.2,
   },
-  'qwen-flash': {
-    id: 'qwen-flash',
-    name: 'Qwen 3.7 Flash',
+  /*
+   * GLM 5.3 et MiniMax M3.1 Flash : mesures sur le banc de 17 taches le
+   * 18 decembre 2026, en appel direct a OpenRouter. GLM 5.3 : 15/17, le plus
+   * rapide (9 min pour les 17). MiniMax : 16/17, mais en deux fois plus
+   * d'etapes. DeepSeek, la reference : environ 95 %. Ils remplacent Qwen
+   * Flash, Qwen Coder et Llama Scout, plus faibles ou mal heberges.
+   */
+  glm: {
+    id: 'glm',
+    name: 'GLM 5.3',
     provider: 'OpenRouter',
-    apiIdentifier: 'qwen/qwen3.7-flash',
+    apiIdentifier: 'z-ai/glm-5.3',
     apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // Catalogue OpenRouter du 30 novembre 2026 : 0,030 $ / 0,130 $ le
-    // million, majores des 5,5 % de commission.
-    inputCostPer1K: 0.0000317,
-    outputCostPer1K: 0.000137,
-    // Second modele a un million de jetons de contexte. Ce n'est pas une
-    // redite de GLM : c'est le repli quand GLM tombe. Un seul fournisseur
-    // pour la seule capacite qui nous distingue serait un point unique de
-    // defaillance.
-    contextWindow: 1000000,
-    // Releve sur OpenRouter le 6 decembre 2026.
-    maxOutput: 65536,
-    capability: 2,
-    sortOrder: 8,
+    // Releve sur OpenRouter le 18 decembre 2026 : 0,0697 $ et 1,40 $ par
+    // million, majores des 5,5 % de commission a l'achat de credits.
+    inputCostPer1K: 0.0000735,
+    outputCostPer1K: 0.001477,
+    contextWindow: 1048576,
+    maxOutput: 943718,
+    capability: 3,
+    sortOrder: 4,
     supportsVision: false,
-    // 0,25 : a 50/50 il coute 0,085 $/Mtok, soit 0,34 $/Mcr — conforme a la
-    // regle du fichier. Au pire cas (100 % de sortie) il reste a 0,55 $/Mcr,
-    // sous le plafond de 0,600.
-    creditMultiplier: 0.25,
+    // 1,4 : a 50/50 il coute 0,775 $/Mtok, soit 0,554 $/Mcr, sous le plafond
+    // de 0,600. En agent, ou l'entree domine, il revient bien moins cher.
+    creditMultiplier: 1.4,
+  },
+  'minimax-flash': {
+    id: 'minimax-flash',
+    name: 'MiniMax M3.1 Flash',
+    provider: 'OpenRouter',
+    apiIdentifier: 'minimax/minimax-m3.1-flash',
+    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+    // Releve le 18 decembre 2026 : 0,15 $ et 0,60 $ par million, + 5,5 %.
+    inputCostPer1K: 0.000158,
+    outputCostPer1K: 0.000633,
+    contextWindow: 1048576,
+    maxOutput: 524288,
+    capability: 3,
+    sortOrder: 5,
+    // Le catalogue OpenRouter le declare : texte, image et video en entree.
+    supportsVision: true,
+    // 0,7 : a 50/50 il coute 0,396 $/Mtok, soit 0,565 $/Mcr.
+    creditMultiplier: 0.7,
   },
   'gpt-oss': {
     id: 'gpt-oss',
@@ -294,50 +313,6 @@ export const MODELS: Record<ModelId, AIModel> = {
     sortOrder: 6,
     supportsVision: true,
     creditMultiplier: 22,
-  },
-  'llama-scout': {
-    id: 'llama-scout',
-    name: 'Llama 4 Scout',
-    provider: 'OpenRouter',
-    apiIdentifier: 'meta-llama/llama-4-scout',
-    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // Releve sur le catalogue OpenRouter le 5 decembre 2026 : 0,100 $ et
-    // 0,300 $ par million, majores des 5,5 % de commission a l'achat de
-    // credits.
-    inputCostPer1K: 0.0001055,
-    outputCostPer1K: 0.0003165,
-    // 1,31 MILLION de jetons, et il lit les images. C'est le plus grand
-    // contexte du catalogue, pour un tiers du prix de Gemini Flash : de quoi
-    // poser un depot entier dans une question.
-    contextWindow: 1310000,
-    // Releve sur OpenRouter le 6 decembre 2026 — le plus bride du catalogue.
-    maxOutput: 16384,
-    capability: 3,
-    sortOrder: 10,
-    supportsVision: true,
-    // 0,4 : a 50/50 il coute 0,211 $/Mtok, soit 0,528 $/Mcr. Sous le plafond
-    // de 0,600, avec de la marge pour une hausse de leur grille.
-    creditMultiplier: 0.4,
-  },
-  'qwen-coder': {
-    id: 'qwen-coder',
-    name: 'Qwen3 Coder 30B',
-    provider: 'OpenRouter',
-    apiIdentifier: 'qwen/qwen3-coder-30b-a3b-instruct',
-    apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // 0,070 $ et 0,280 $ par million au 5 decembre 2026, majores de 5,5 %.
-    inputCostPer1K: 0.00007385,
-    outputCostPer1K: 0.0002954,
-    // Entraine POUR le code, contrairement aux generalistes du meme prix.
-    // C'est ce qui le distingue de Qwen 3.7 Flash, deja au catalogue.
-    contextWindow: 262000,
-    // Releve sur OpenRouter le 6 decembre 2026.
-    maxOutput: 235929,
-    capability: 3,
-    sortOrder: 11,
-    supportsVision: false,
-    // 0,35 : 0,185 $/Mtok a 50/50, soit 0,528 $/Mcr.
-    creditMultiplier: 0.35,
   },
   codestral: {
     id: 'codestral',
@@ -399,14 +374,7 @@ export const PLANS: Record<PlanId, Plan> = {
     // sur un modele de capacite 2. Le choix reel passe par selectBestModel,
     // qui trie par capacite suffisante puis par cout : les modeles bon
     // marche sont donc bien retenus quand la question s'y prete.
-    models: [
-      'deepseek-chat',
-      'gemini-flash',
-      'claude-haiku',
-      'glm-flash',
-      'qwen-flash',
-      'gpt-oss',
-    ],
+    models: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash'],
     features: [
       '500K credits/month',
       '200 requests/day',
@@ -440,17 +408,7 @@ export const PLANS: Record<PlanId, Plan> = {
     // differente de Free, qui autrement n'achete que du quota. Deux d'entre
     // eux sont specialises code, et Llama Scout apporte 1,31M de contexte,
     // le seul de cette gamme de prix a tenir un gros depot en une fois.
-    models: [
-      'deepseek-chat',
-      'gemini-flash',
-      'claude-haiku',
-      'glm-flash',
-      'qwen-flash',
-      'gpt-oss',
-      'qwen-coder',
-      'llama-scout',
-      'codestral',
-    ],
+    models: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash', 'gemini-flash', 'gpt-oss', 'codestral'],
     features: [
       '4M credits/month',
       '500 requests/day',
@@ -471,20 +429,7 @@ export const PLANS: Record<PlanId, Plan> = {
     webSearchesPerMonth: 800,
     webCrawlsPerMonth: 100,
     maxCollaborators: 5,
-    models: [
-      'deepseek-chat',
-      'gemini-flash',
-      'claude-haiku',
-      'gemini-pro',
-      'claude-sonnet',
-      'claude-opus',
-      'glm-flash',
-      'qwen-flash',
-      'gpt-oss',
-      'llama-scout',
-      'qwen-coder',
-      'codestral',
-    ],
+    models: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash', 'gemini-flash', 'gpt-oss', 'codestral', 'gemini-pro', 'claude-sonnet', 'claude-opus'],
     features: [
       'Everything in Starter, plus:',
       '15M credits/month',
@@ -505,20 +450,7 @@ export const PLANS: Record<PlanId, Plan> = {
     webSearchesPerMonth: 2500,
     webCrawlsPerMonth: 300,
     maxCollaborators: 20,
-    models: [
-      'deepseek-chat',
-      'gemini-flash',
-      'claude-haiku',
-      'gemini-pro',
-      'claude-sonnet',
-      'claude-opus',
-      'glm-flash',
-      'qwen-flash',
-      'gpt-oss',
-      'llama-scout',
-      'qwen-coder',
-      'codestral',
-    ],
+    models: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash', 'gemini-flash', 'gpt-oss', 'codestral', 'gemini-pro', 'claude-sonnet', 'claude-opus'],
     features: [
       'Everything in Pro, plus:',
       '40M credits/month',
@@ -562,20 +494,7 @@ export const PLANS: Record<PlanId, Plan> = {
     webSearchesPerMonth: 99999,
     webCrawlsPerMonth: 99999,
     maxCollaborators: 99999,
-    models: [
-      'deepseek-chat',
-      'gemini-flash',
-      'claude-haiku',
-      'gemini-pro',
-      'claude-sonnet',
-      'claude-opus',
-      'glm-flash',
-      'qwen-flash',
-      'gpt-oss',
-      'llama-scout',
-      'qwen-coder',
-      'codestral',
-    ],
+    models: ['deepseek-chat', 'glm', 'minimax-flash', 'claude-haiku', 'glm-flash', 'gemini-flash', 'gpt-oss', 'codestral', 'gemini-pro', 'claude-sonnet', 'claude-opus'],
     features: [
       '40M credits per seat, pooled',
       'Unlimited requests',
@@ -1004,28 +923,7 @@ export function filtrerModelesAutorises(
  * autres ne sont pas exclus : ils restent dans la liste de repli. Ajouter un
  * modele ici seulement apres un passage complet du banc.
  */
-export const AGENT_MESURE: ReadonlySet<ModelId> = new Set<ModelId>(['deepseek-chat'])
-
-/**
- * Modeles a qui on n'envoie jamais une demande qui porte des outils.
- *
- * Llama 4 Scout n'a qu'un hebergeur sur OpenRouter (DeepInfra). Ses offres
- * qui acceptent les outils sont des tarifs « flex » et « priority » qu'OpenRouter
- * exclut par defaut : un tour d'agent finit en 404 « No endpoints found »
- * (verifie le 18 decembre 2026). Il reste servi pour le chat sans outils.
- */
-export const SANS_OUTILS_FIABLES: ReadonlySet<ModelId> = new Set<ModelId>(['llama-scout'])
-
-/**
- * Retire ces modeles d'une demande avec outils. Ne vide jamais la liste :
- * si rien d'autre ne reste, on garde l'ordre d'origine plutot que de
- * refuser de repondre.
- */
-export function garderCeuxQuiAgissent<T extends { id: string }>(candidats: T[], avecOutils: boolean): T[] {
-  if (!avecOutils) return candidats
-  const restants = candidats.filter((c) => !SANS_OUTILS_FIABLES.has(c.id as ModelId))
-  return restants.length > 0 ? restants : candidats
-}
+export const AGENT_MESURE: readonly ModelId[] = ['deepseek-chat', 'glm', 'minimax-flash']
 
 /**
  * Remonte en tete les modeles mesures sur le banc, quand leur capacite
@@ -1039,7 +937,12 @@ export function prefererAgentsMesures(candidats: AIModel[], complexity: number):
   // modeles insuffisants passait devant le modele mesure de meme niveau.
   const plafond = Math.max(0, ...candidats.map((m) => m.capability))
   const vise = Math.min(complexity, plafond)
-  const rang = (m: AIModel) => (m.capability >= vise && AGENT_MESURE.has(m.id) ? 0 : 1)
+  // Dans l'ordre du banc : DeepSeek, puis GLM 5.3 (rapide), puis MiniMax
+  // (excellent mais en deux fois plus d'etapes).
+  const rang = (m: AIModel) => {
+    const i = AGENT_MESURE.indexOf(m.id)
+    return m.capability >= vise && i !== -1 ? i : AGENT_MESURE.length
+  }
   return [...candidats].sort((a, b) => rang(a) - rang(b))
 }
 

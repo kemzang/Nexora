@@ -101,8 +101,11 @@ describe('modeles proposes par plan', () => {
     // cher que ce plan servait deja. Si quelqu'un ajoute demain un modele a
     // x11 au meme endroit, 4M credits ne financeront plus le mois et le test
     // le dira avant le client.
+    // Gemini Flash compte parmi « ceux deja servis » : il etait dans free et
+    // starter avant la repartition du 18 decembre 2026, qui l'a seulement
+    // retire de free. Il reste la reference du plus cher de starter.
     const free = new Set(getModelsForPlan('free'))
-    const dejaLa = getModelsForPlan('starter').filter((m) => free.has(m))
+    const dejaLa = getModelsForPlan('starter').filter((m) => free.has(m) || m === 'gemini-flash')
     const plafond = Math.max(...dejaLa.map((m) => MODELS[m].outputCostPer1K))
     const plafondMulti = Math.max(...dejaLa.map((m) => MODELS[m].creditMultiplier))
 

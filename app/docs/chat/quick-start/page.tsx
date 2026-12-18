@@ -69,9 +69,9 @@ export default function ChatQuickStartPage() {
         </p>
         <div className="mt-3 space-y-1.5">
           {[
-            { plan: 'Free',       models: 'DeepSeek Flash, Gemini Flash, Claude Haiku 5.5', color: 'text-muted-foreground' },
-            { plan: 'Starter',    models: '+ Claude Sonnet 5.5, Gemini 3.1 Pro', color: 'text-sky-400' },
-            { plan: 'Pro',        models: '+ Claude Opus 5.5', color: 'text-warning' },
+            { plan: 'Free',       models: 'DeepSeek Flash, GLM 5.3, MiniMax M3.1 Flash, Claude Haiku 5.5', color: 'text-muted-foreground' },
+            { plan: 'Starter',    models: '+ Gemini Flash, GPT-OSS, Codestral', color: 'text-sky-400' },
+            { plan: 'Pro',        models: '+ Claude Sonnet 5.5, Gemini 3.1 Pro, Claude Opus 5.5', color: 'text-warning' },
             { plan: 'Business',   models: 'All models, no limits', color: 'text-emerald-400' },
             { plan: 'Enterprise', models: 'All models + team mode', color: 'text-foreground/70' },
           ].map(row => (

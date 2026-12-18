@@ -46,9 +46,16 @@ export function prevenirSansOutils(messages: any[], avecOutils: boolean): any[] 
   return copie
 }
 
-const OUVERTURE = /<｜+DSML｜+/
+/**
+ * Deux balisages : celui de DeepSeek, et `<tool_call>nom<arg_key>…` (GLM, et
+ * d'autres modeles servis par OpenRouter quand l'hebergeur ne le traduit
+ * pas). Vu le 18 decembre 2026 : un repli de Claude Sonnet a ecrit un
+ * create_new_file entier en texte ; l'editeur l'a affiche et rien n'a ete cree.
+ */
+const OUVERTURE = /<｜+DSML｜+|<tool_call>/
 /** Debut possible d'une balise, coupee par la fin du morceau reseau. */
-const OUVERTURE_PARTIELLE = /<(?:｜+(?:D(?:S(?:M(?:L｜*)?)?)?)?)?$/
+const OUVERTURE_PARTIELLE =
+  /<(?:｜+(?:D(?:S(?:M(?:L｜*)?)?)?)?|t(?:o(?:o(?:l(?:_(?:c(?:a(?:l(?:l)?)?)?)?)?)?)?)?)?$/
 
 type Appel = { name: string; arguments: string }
 
@@ -57,7 +64,8 @@ type Appel = { name: string; arguments: string }
  * ou vise un outil que la requete ne propose pas : mieux vaut ne rien
  * executer que d'executer a moitie.
  */
-export function lireAppels(bloc: string, outils: Set<string>): Appel[] | null {
+export function lireAppels(bloc: string, outils: Set<string>, types?: TypesOutils): Appel[] | null {
+  if (bloc.trimStart().startsWith('<tool_call>')) return lireAppelsXml(bloc, outils, types)
   const simple = bloc.replace(/(<\/?)｜+DSML｜+\s*/g, '$1§')
   const entier = /^<§(\w*calls)>([\s\S]*)<\/§\1>\s*$/.exec(simple.trim())
   if (!entier) return null
@@ -87,6 +95,58 @@ export function lireAppels(bloc: string, outils: Set<string>): Appel[] | null {
   return appels.every((a) => outils.has(a.name)) ? appels : null
 }
 
+/** Type JSON de chaque parametre, par outil : `{ read_file: { filepath: 'string' } }`. */
+export type TypesOutils = Map<string, Record<string, string | undefined>>
+
+/** Les types declares par la requete, pour relire les valeurs du balisage XML. */
+export function typesDesOutils(tools: any[] | undefined): TypesOutils {
+  const types: TypesOutils = new Map()
+  for (const t of tools ?? []) {
+    const nom = t?.function?.name
+    if (!nom) continue
+    const props = t.function.parameters?.properties ?? {}
+    types.set(nom, Object.fromEntries(Object.entries(props).map(([k, v]: [string, any]) => [k, v?.type])))
+  }
+  return types
+}
+
+/**
+ * `<tool_call>nom<arg_key>cle</arg_key><arg_value>valeur</arg_value>…</tool_call>`,
+ * un ou plusieurs a la suite. Une valeur reste du texte si le parametre est
+ * declare `string` (ou inconnu) : le contenu d'un fichier ne doit jamais
+ * devenir un nombre. Sinon on tente le JSON.
+ */
+function lireAppelsXml(bloc: string, outils: Set<string>, types?: TypesOutils): Appel[] | null {
+  const appels: Appel[] = []
+  const reste = bloc.replace(/<tool_call>([\s\S]*?)<\/tool_call>/g, (_, corps: string) => {
+    const debut = corps.search(/<arg_key>|$/)
+    const name = corps.slice(0, debut).trim()
+    const args: Record<string, unknown> = {}
+    const paire = /<arg_key>([\s\S]*?)<\/arg_key>\s*<arg_value>([\s\S]*?)<\/arg_value>/g
+    for (const m of corps.slice(debut).matchAll(paire)) {
+      const cle = m[1].trim()
+      const valeur = m[2]
+      const type = types?.get(name)?.[cle]
+      if (type && type !== 'string') {
+        try {
+          args[cle] = JSON.parse(valeur)
+          continue
+        } catch {
+          // Pas du JSON : on garde le texte.
+        }
+      }
+      args[cle] = valeur
+    }
+    // Un morceau du corps que l'on n'a pas su lire : on n'invente rien.
+    const nonLu = corps.slice(debut).replace(paire, '')
+    if (nonLu.trim() || !name) appels.push({ name: '', arguments: '' })
+    else appels.push({ name, arguments: JSON.stringify(args) })
+    return ''
+  })
+  if (reste.trim() || appels.length === 0) return null
+  return appels.every((a) => a.name && outils.has(a.name)) ? appels : null
+}
+
 const MESSAGE_DE_REPLI =
   'I tried to use a tool to answer, but it could not run here. ' +
   'Switch to Agent mode so I can read your files, or paste the relevant code in the chat.'
@@ -100,14 +160,14 @@ const enToolCalls = (appels: Appel[]) =>
   }))
 
 /** Meme traitement pour une reponse recue d'un bloc. Modifie `json`. */
-export function nettoyerReponse(json: any, outils: Set<string>): void {
+export function nettoyerReponse(json: any, outils: Set<string>, types?: TypesOutils): void {
   const choix = json?.choices?.[0]
   const texte = choix?.message?.content
   if (typeof texte !== 'string') return
   const m = OUVERTURE.exec(texte)
   if (!m) return
   const avant = texte.slice(0, m.index).trimEnd()
-  const appels = lireAppels(texte.slice(m.index), outils)
+  const appels = lireAppels(texte.slice(m.index), outils, types)
   if (appels) {
     choix.message.content = avant || null
     choix.message.tool_calls = enToolCalls(appels).map(({ index: _, ...a }) => a)
@@ -126,6 +186,7 @@ export function nettoyerReponse(json: any, outils: Set<string>): void {
 export function filtrerFlux(
   body: ReadableStream<Uint8Array>,
   outils: Set<string>,
+  types?: TypesOutils,
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder()
   const encoder = new TextEncoder()
@@ -152,7 +213,7 @@ export function filtrerFlux(
     dansBloc = false
     if (!bloc) return { sortie: '', appel: false }
     if (!etaitBloc) return { sortie: ligne({ content: bloc }), appel: false }
-    const appels = lireAppels(bloc, outils)
+    const appels = lireAppels(bloc, outils, types)
     if (appels) return { sortie: ligne({ tool_calls: enToolCalls(appels) }), appel: true }
     return { sortie: aEcrit ? '' : ligne({ content: MESSAGE_DE_REPLI }), appel: false }
   }

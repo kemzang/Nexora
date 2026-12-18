@@ -25,7 +25,7 @@ import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { refusFauteDeReflexion, reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { capterRaisonnement, lireReponseComplete, memoriser, reinjecter, retrouver, type Raisonnements } from '@/lib/memoire-raisonnement'
-import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
+import { filtrerFlux, nettoyerReponse, prevenirSansOutils, typesDesOutils } from '@/lib/appels-dsml'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
@@ -1407,13 +1407,16 @@ export async function POST(req: NextRequest) {
 
     // For OpenAI format: pass through, counting output
     if (route.format === 'openai') {
-      // Seul DeepSeek ecrit ses appels d'outils dans ce balisage.
-      const deepseek = selectedModel.provider === 'DeepSeek'
+      // DeepSeek ecrit ses appels en texte meme sans outils (mode Chat) ;
+      // les autres (GLM, MiniMax… via OpenRouter) peuvent le faire des
+      // qu'il y a des outils, quand l'hebergeur ne traduit pas leur balisage.
+      const filtrer = selectedModel.provider === 'DeepSeek' || avecOutils
       const nomsOutils = new Set<string>(
         avecOutils ? body.tools.map((t: any) => t?.function?.name).filter(Boolean) : [],
       )
+      const types = typesDesOutils(avecOutils ? body.tools : [])
       if (stream && upstreamResp.body) {
-        const filtre = deepseek ? filtrerFlux(upstreamResp.body, nomsOutils) : upstreamResp.body
+        const filtre = filtrer ? filtrerFlux(upstreamResp.body, nomsOutils, types) : upstreamResp.body
         const flux = avecOutils
           ? capterRaisonnement(filtre, (r, ids) => enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee'))
           : filtre
@@ -1421,7 +1424,7 @@ export async function POST(req: NextRequest) {
       }
       const json = await upstreamResp.json()
       await recordFromJson(json)
-      if (deepseek) nettoyerReponse(json, nomsOutils)
+      if (filtrer) nettoyerReponse(json, nomsOutils, types)
       if (avecOutils) {
         const { r, ids } = lireReponseComplete(json)
         enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee')

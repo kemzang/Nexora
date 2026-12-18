@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrerFlux, lireAppels, nettoyerReponse, NOTE_SANS_OUTILS, prevenirSansOutils } from './appels-dsml'
+import { filtrerFlux, lireAppels, nettoyerReponse, NOTE_SANS_OUTILS, prevenirSansOutils, typesDesOutils } from './appels-dsml'
 
 // Texte exact vu par un utilisateur le 12 decembre 2026.
 const VU =
@@ -9,7 +9,7 @@ const VU =
 const OUTILS = new Set(['read_file', 'ls'])
 const AUCUN = new Set<string>()
 
-async function passer(textes: string[], outils: Set<string>, octets = 0) {
+async function passer(textes: string[], outils: Set<string>, octets = 0, types?: ReturnType<typeof typesDesOutils>) {
   const base = { id: 'x', model: 'm', created: 1 }
   const lignes = [
     ...textes.map((content) => ({ ...base, choices: [{ index: 0, delta: { content }, finish_reason: null }] })),
@@ -24,7 +24,7 @@ async function passer(textes: string[], outils: Set<string>, octets = 0) {
       c.close()
     },
   })
-  const sortie = await new Response(filtrerFlux(flux, outils)).text()
+  const sortie = await new Response(filtrerFlux(flux, outils, types)).text()
   const json = sortie
     .split('\n')
     .filter((l) => l.startsWith('data: {'))
@@ -126,5 +126,53 @@ describe('nettoyerReponse', () => {
     nettoyerReponse(avec, OUTILS)
     expect(avec.choices[0].message.tool_calls[0].function.name).toBe('read_file')
     expect(avec.choices[0].finish_reason).toBe('tool_calls')
+  })
+})
+
+// Texte vu le 18 decembre 2026 (repli de Claude Sonnet), raccourci.
+const CONTENU = '"use client";\n\nexport function ProductsView() {\n  return <aside className="flex">{1 < 2}</aside>;\n}'
+const XML =
+  '<tool_call>create_new_file<arg_key>contents</arg_key><arg_value>' + CONTENU +
+  '</arg_value><arg_key>filepath</arg_key><arg_value>components/products-view.tsx</arg_value></tool_call>'
+const TOOLS = [
+  { type: 'function', function: { name: 'create_new_file', parameters: { properties: { filepath: { type: 'string' }, contents: { type: 'string' } } } } },
+  { type: 'function', function: { name: 'read_file_range', parameters: { properties: { filepath: { type: 'string' }, startLine: { type: 'number' } } } } },
+]
+const OUTILS_XML = new Set(['create_new_file', 'read_file_range'])
+
+describe('balisage <tool_call> (GLM et autres)', () => {
+  it('le cas vu : devient un vrai appel, rien du balisage a l ecran, meme coupe partout', async () => {
+    for (const n of [1, 3, 11, 64]) {
+      const morceaux = XML.match(new RegExp(`[\\s\\S]{1,${n}}`, 'g'))!
+      const r = await passer(['Étapes 6-7 : je crée le composant.', ...morceaux], OUTILS_XML, 9, typesDesOutils(TOOLS))
+      expect(r.texte).toBe('Étapes 6-7 : je crée le composant.')
+      expect(r.appels).toHaveLength(1)
+      expect(r.appels[0].function.name).toBe('create_new_file')
+      expect(JSON.parse(r.appels[0].function.arguments)).toEqual({ contents: CONTENU, filepath: 'components/products-view.tsx' })
+      expect(r.fin).toEqual(['tool_calls'])
+    }
+  })
+  it('plusieurs appels, et les nombres relus selon le type declare', () => {
+    const bloc = '<tool_call>read_file_range<arg_key>filepath</arg_key><arg_value>42</arg_value><arg_key>startLine</arg_key><arg_value>10</arg_value></tool_call>\n' + XML
+    const a = lireAppels(bloc, OUTILS_XML, typesDesOutils(TOOLS))!
+    expect(a.map((x) => x.name)).toEqual(['read_file_range', 'create_new_file'])
+    expect(JSON.parse(a[0].arguments)).toEqual({ filepath: '42', startLine: 10 })
+  })
+  it('outil inconnu, ou bloc incomplet : aucun appel invente', () => {
+    expect(lireAppels(XML.replace(/create_new_file/, 'rm_rf'), OUTILS_XML)).toBeNull()
+    expect(lireAppels(XML.slice(0, -12), OUTILS_XML)).toBeNull()
+    expect(lireAppels(XML + ' et voila', OUTILS_XML)).toBeNull()
+  })
+  it('du code qui contient <table> ou <tool passe intact', async () => {
+    const r = await passer(['<t', 'able> et <tool', 'tip> et <to'], OUTILS_XML)
+    expect(r.texte).toBe('<table> et <tooltip> et <to')
+    expect(r.appels).toEqual([])
+  })
+  it('reponse non diffusee : meme traitement', () => {
+    const json: any = { choices: [{ message: { content: 'Je crée.' + XML }, finish_reason: 'stop' }] }
+    nettoyerReponse(json, OUTILS_XML, typesDesOutils(TOOLS))
+    expect(json.choices[0].message.content).toBe('Je crée.')
+    expect(json.choices[0].message.tool_calls[0].function.name).toBe('create_new_file')
+    expect(json.choices[0].finish_reason).toBe('tool_calls')
   })
 })

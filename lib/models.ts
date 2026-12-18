@@ -1007,6 +1007,27 @@ export function filtrerModelesAutorises(
 export const AGENT_MESURE: ReadonlySet<ModelId> = new Set<ModelId>(['deepseek-chat'])
 
 /**
+ * Modeles a qui on n'envoie jamais une demande qui porte des outils.
+ *
+ * Llama 4 Scout n'a qu'un hebergeur sur OpenRouter (DeepInfra). Ses offres
+ * qui acceptent les outils sont des tarifs « flex » et « priority » qu'OpenRouter
+ * exclut par defaut : un tour d'agent finit en 404 « No endpoints found »
+ * (verifie le 18 decembre 2026). Il reste servi pour le chat sans outils.
+ */
+export const SANS_OUTILS_FIABLES: ReadonlySet<ModelId> = new Set<ModelId>(['llama-scout'])
+
+/**
+ * Retire ces modeles d'une demande avec outils. Ne vide jamais la liste :
+ * si rien d'autre ne reste, on garde l'ordre d'origine plutot que de
+ * refuser de repondre.
+ */
+export function garderCeuxQuiAgissent<T extends { id: string }>(candidats: T[], avecOutils: boolean): T[] {
+  if (!avecOutils) return candidats
+  const restants = candidats.filter((c) => !SANS_OUTILS_FIABLES.has(c.id as ModelId))
+  return restants.length > 0 ? restants : candidats
+}
+
+/**
  * Remonte en tete les modeles mesures sur le banc, quand leur capacite
  * suffit a la demande. Le reste garde son ordre (tri stable) : si la
  * demande exige plus que ce que les modeles mesures savent faire, le

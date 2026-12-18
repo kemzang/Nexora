@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFailoverCandidates, hasImageContent } from './models'
+import { garderCeuxQuiAgissent, getFailoverCandidates, hasImageContent } from './models'
 import { vautUnAutreEssai } from './repli'
 
 /*
@@ -48,5 +48,16 @@ describe('repli quand OpenRouter n a aucun hebergeur', () => {
   })
   it("ne relance pas un 404 ordinaire", () => {
     expect(vautUnAutreEssai(404, 'Not Found')).toBe(false)
+  })
+})
+
+describe('demandes avec outils', () => {
+  it("n'envoie pas un tour d'agent a Llama Scout", () => {
+    const liste = [{ id: 'llama-scout' }, { id: 'deepseek-chat' }]
+    expect(garderCeuxQuiAgissent(liste, true).map((c) => c.id)).toEqual(['deepseek-chat'])
+    expect(garderCeuxQuiAgissent(liste, false).map((c) => c.id)).toEqual(['llama-scout', 'deepseek-chat'])
+  })
+  it('ne vide jamais la liste', () => {
+    expect(garderCeuxQuiAgissent([{ id: 'llama-scout' }], true).map((c) => c.id)).toEqual(['llama-scout'])
   })
 })

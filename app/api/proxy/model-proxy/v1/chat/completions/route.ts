@@ -25,7 +25,7 @@ import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
-import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, garderCeuxQuiAgissent, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -895,10 +895,14 @@ export async function POST(req: NextRequest) {
     // Toujours en Auto, un modele dont le travail d'agent a ete MESURE passe
     // devant les autres a capacite suffisante (voir `AGENT_MESURE`).
     const capables = candidates.filter((c) => c.capability >= 3)
-    const candidatsPourAgent =
+    const candidatsPourAgent = garderCeuxQuiAgissent(
       avecOutils && choixModele === 'auto'
         ? prefererAgentsMesures(capables.length > 0 ? capables : candidates, complexity)
-        : candidates
+        : candidates,
+      // Meme en choix explicite : un modele qui ne peut pas executer les
+      // outils renverrait un 404, pas une reponse.
+      avecOutils,
+    )
 
     /*
      * Controle centralise des modeles, promis par la page entreprise.

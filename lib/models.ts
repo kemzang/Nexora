@@ -108,8 +108,11 @@ export const MODELS: Record<ModelId, AIModel> = {
     // projet, et l'agent perdait le fil (banc Nexora_site, tache S02).
     // list-assistants plafonne de toute facon ce qu'il annonce a 128 000.
     contextWindow: 1048576,
-    // Documente par DeepSeek (defaut 4096). A confirmer par un appel reel.
-    maxOutput: 8192,
+    // 384K documente par DeepSeek (V4.1 Flash). 32 768 suffit : depuis le
+    // 18 decembre il reflechit aussi en mode agent, et sa reflexion se compte
+    // dans ce budget ; a 8 192 elle pouvait le manger avant la reponse. Le
+    // plafond du plan (16 384 en gratuit) reste la borne effective.
+    maxOutput: 32768,
     capability: 3,
     sortOrder: 1,
     supportsVision: false,

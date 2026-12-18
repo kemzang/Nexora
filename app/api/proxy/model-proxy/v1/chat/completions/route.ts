@@ -23,7 +23,8 @@ import {
 import { amorcer, terminerProprement } from '@/lib/flux-solide'
 import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
-import { reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
+import { refusFauteDeReflexion, reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
+import { capterRaisonnement, lireReponseComplete, memoriser, reinjecter, retrouver, type Raisonnements } from '@/lib/memoire-raisonnement'
 import { filtrerFlux, nettoyerReponse, prevenirSansOutils } from '@/lib/appels-dsml'
 import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
@@ -591,7 +592,7 @@ async function usageMensuel(userId: string): Promise<number> {
 
 // ── Gemini ─────────────────────────────────────────────────────────────────────
 
-function buildGeminiBody(body: any): any {
+function buildGeminiBody(body: any, signatures?: Map<string, string>): any {
   const system = body.messages
     .filter((m: any) => m.role === 'system')
     .map((m: any) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
@@ -599,7 +600,7 @@ function buildGeminiBody(body: any): any {
 
   const maxSortie = body.max_tokens ?? 4096
   const req: any = {
-    contents: buildGeminiContents(body.messages),
+    contents: buildGeminiContents(body.messages, signatures),
     generationConfig: {
       temperature: body.temperature ?? 0.7,
       maxOutputTokens: maxSortie,
@@ -762,6 +763,12 @@ export async function POST(req: NextRequest) {
      */
     const journalierP = org ? null : compterAppelQuotidien(userId, userPlan)
     const maladesP = fournisseursMalades(TOUS_LES_FOURNISSEURS)
+    // Reflexions des etapes d'agent precedentes, gardees par le serveur
+    // (lib/memoire-raisonnement) : un seul aller-retour, en parallele.
+    const reflexionsP: Promise<Raisonnements> =
+      Array.isArray(body.tools) && body.tools.length > 0
+        ? retrouver(userId, messages as any[]).catch(() => ({ parPosition: new Map(), signatures: new Map(), tourComplet: false }))
+        : Promise.resolve({ parPosition: new Map(), signatures: new Map(), tourComplet: true })
 
     // Plan et equipe sont lus plus haut, en parallele. Membre d'une equipe :
     // c'est le pot commun qui fait foi, pas le plan personnel. Un membre sans
@@ -1043,7 +1050,9 @@ export async function POST(req: NextRequest) {
     }
 
     /** Retire les images quand le modèle retenu ne sait pas les lire (sinon 400 côté provider). */
-    const messagesFor = (model: AIModel) =>
+    const reflexions = await reflexionsP
+    const messagesFor = (model: AIModel) => reinjecter(messagesSansImagesSiAveugle(model), reflexions, model.provider)
+    const messagesSansImagesSiAveugle = (model: AIModel) =>
       hasImageContent(messages) && !model.supportsVision
         ? (messages as any[]).map((msg: any) => {
             if (!Array.isArray(msg.content)) return msg
@@ -1085,6 +1094,8 @@ export async function POST(req: NextRequest) {
       msgs: any[],
       // Plus court que prevu : le credit chez le fournisseur ne permet pas plus.
       sortieImposee?: number,
+      // DeepSeek a refuse faute d'une reflexion : on relance sans reflechir.
+      sansReflexion = false,
     ) => {
       const sortie = sortieImposee ?? sortiePourLeModele(maxTokens, model)
       if (modelRoute.format === 'openai') {
@@ -1094,7 +1105,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             ...rest,
             ...budgetRaisonnement(model, sortie),
-            ...reglageRaisonnementDeepSeek(model, Array.isArray(rest.tools) && rest.tools.length > 0),
+            ...reglageRaisonnementDeepSeek(model, Array.isArray(rest.tools) && rest.tools.length > 0, reflexions.tourComplet && !sansReflexion),
             model: model.apiIdentifier,
             messages: msgs,
             stream,
@@ -1122,7 +1133,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify(anthropicBody),
         })
       }
-      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: sortie })
+      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: sortie }, reflexions.signatures)
       const endpoint = stream
         ? `${modelRoute.baseUrl}/models/${model.apiIdentifier}:streamGenerateContent?alt=sse`
         : `${modelRoute.baseUrl}/models/${model.apiIdentifier}:generateContent`
@@ -1211,6 +1222,15 @@ export async function POST(req: NextRequest) {
       envoyer: async (candidate, p) => {
         if (attempted[attempted.length - 1] !== candidate.id) attempted.push(candidate.id)
         let reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs)
+        // Une reflexion manquait malgre tout (DeepSeek) : on relance la meme
+        // etape sans reflechir plutot que d'echouer.
+        if (candidate.provider === 'DeepSeek' && reponse.status === 400) {
+          const texte = await reponse.clone().text()
+          if (refusFauteDeReflexion(400, texte)) {
+            console.warn('[model-proxy] DeepSeek : reflexion manquante, etape relancee sans reflechir')
+            reponse = await sendUpstream(candidate, p.route, p.apiKey, p.msgs, undefined, true)
+          }
+        }
         // Credit bas chez le fournisseur : il dit ce qu'il accepte encore.
         // Une reponse plus courte vaut mieux qu'un refus.
         if (reponse.status === 402) {
@@ -1393,12 +1413,19 @@ export async function POST(req: NextRequest) {
         avecOutils ? body.tools.map((t: any) => t?.function?.name).filter(Boolean) : [],
       )
       if (stream && upstreamResp.body) {
-        const flux = deepseek ? filtrerFlux(upstreamResp.body, nomsOutils) : upstreamResp.body
+        const filtre = deepseek ? filtrerFlux(upstreamResp.body, nomsOutils) : upstreamResp.body
+        const flux = avecOutils
+          ? capterRaisonnement(filtre, (r, ids) => enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee'))
+          : filtre
         return new NextResponse(versLeClient(flux, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
       }
       const json = await upstreamResp.json()
       await recordFromJson(json)
       if (deepseek) nettoyerReponse(json, nomsOutils)
+      if (avecOutils) {
+        const { r, ids } = lireReponseComplete(json)
+        enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee')
+      }
       return NextResponse.json(json, {
         headers: {
           'X-Nexora-Model': selectedModel.id,
@@ -1424,11 +1451,19 @@ export async function POST(req: NextRequest) {
 
     // For Gemini: convert SSE or JSON to OpenAI format
     if (stream) {
-      const converted = geminiStreamToOpenAI(upstreamResp.body!, selectedModel.id, upstreamUsage)
-      return new NextResponse(versLeClient(converted, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
+      let signature: { id: string; signature: string } | null = null
+      const converted = geminiStreamToOpenAI(upstreamResp.body!, selectedModel.id, upstreamUsage, (id, sig) => {
+        if (!signature) signature = { id, signature: sig }
+      })
+      const flux = avecOutils
+        ? capterRaisonnement(converted, (r, ids) => enArrierePlan(memoriser(userId, r, ids), 'signature gardee'), () => signature)
+        : converted
+      return new NextResponse(versLeClient(flux, usageCtx, avantLe, entreeFacturable), { status: 200, headers: responseHeaders })
     } else {
       const json = await upstreamResp.json()
-      const converted = geminiNonStreamingToOpenAI(json, selectedModel.id)
+      const converted = geminiNonStreamingToOpenAI(json, selectedModel.id, (id, sig) => {
+        if (avecOutils) enArrierePlan(memoriser(userId, { signature: sig }, [id]), 'signature gardee')
+      })
       await recordFromJson(converted)
       return NextResponse.json(converted, { headers: { 'X-Nexora-Model': selectedModel.id } })
     }

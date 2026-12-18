@@ -47,6 +47,28 @@ export async function cacheSet(key: string, value: unknown, ttlSeconds: number):
   await pipeline([['SET', key, JSON.stringify(value), 'EX', Math.max(1, Math.floor(ttlSeconds))]])
 }
 
+/** Plusieurs lectures en un seul aller-retour. Rend null si Upstash ne repond pas. */
+export async function cacheGetMany<T>(keys: string[]): Promise<(T | null)[] | null> {
+  if (keys.length === 0) return []
+  const results = await pipeline(keys.map((k) => ['GET', k]))
+  if (!results) return null
+  return results.map((r) => {
+    if (typeof r?.result !== 'string') return null
+    try {
+      return JSON.parse(r.result) as T
+    } catch {
+      return null
+    }
+  })
+}
+
+/** Plusieurs ecritures, meme expiration, en un seul aller-retour. */
+export async function cacheSetMany(entries: readonly (readonly [string, unknown])[], ttlSeconds: number): Promise<void> {
+  if (entries.length === 0) return
+  const ttl = Math.max(1, Math.floor(ttlSeconds))
+  await pipeline(entries.map(([k, v]) => ['SET', k, JSON.stringify(v), 'EX', ttl]))
+}
+
 /**
  * Supprime des cles. Indispensable apres un paiement : le plan et la
  * consommation sont mis en cache cinq minutes, et sans invalidation un

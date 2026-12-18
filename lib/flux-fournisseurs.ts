@@ -232,7 +232,12 @@ function toGeminiParts(content: any): any[] {
   return parts.length > 0 ? parts : [{ text: '' }]
 }
 
-export function buildGeminiContents(messages: any[]): any[] {
+export function buildGeminiContents(
+  messages: any[],
+  // Vraies signatures gardees par le serveur (lib/memoire-raisonnement.ts),
+  // par identifiant d'appel. A defaut, la valeur de contournement.
+  signatures?: Map<string, string>,
+): any[] {
   const result: any[] = []
   // Gemini relie une reponse a son appel par le NOM de la fonction. Le format
   // OpenAI ne donne que l'identifiant : on le retrouve dans l'appel.
@@ -272,7 +277,7 @@ export function buildGeminiContents(messages: any[]): any[] {
         parts.push({
           functionCall: { name: tc.function.name, args },
           // Seul le premier appel d'un tour est signe par Gemini.
-          ...(rang === 0 ? { thoughtSignature: SIGNATURE_DE_REMPLACEMENT } : {}),
+          ...(rang === 0 ? { thoughtSignature: signatures?.get(tc.id) ?? SIGNATURE_DE_REMPLACEMENT } : {}),
         })
       })
       result.push({ role: 'model', parts })
@@ -295,6 +300,9 @@ export function geminiStreamToOpenAI(
   stream: ReadableStream<Uint8Array>,
   modelId: string,
   usage?: SseUsage,
+  // Recoit la signature de reflexion du premier appel d'outil, pour qu'on
+  // la rende a Gemini a l'etape suivante.
+  surSignature?: (idAppel: string, signature: string) => void,
 ): ReadableStream<Uint8Array> {
   const id = `chatcmpl-g${Date.now()}`
   let outils = 0
@@ -323,7 +331,9 @@ export function geminiStreamToOpenAI(
       // Les pensees du modele ne sont pas sa reponse.
       if (part.functionCall) {
         const index = outils++
-        envoyer(morceau(id, modelId, { tool_calls: [{ index, ...appelGemini(part, index) }] }))
+        const appel = appelGemini(part, index)
+        if (part.thoughtSignature && surSignature) surSignature(appel.id, part.thoughtSignature)
+        envoyer(morceau(id, modelId, { tool_calls: [{ index, ...appel }] }))
       } else if (part.text && !part.thought) {
         envoyer(morceau(id, modelId, { content: part.text }))
       }
@@ -334,11 +344,19 @@ export function geminiStreamToOpenAI(
   })
 }
 
-export function geminiNonStreamingToOpenAI(json: any, modelId: string): any {
+export function geminiNonStreamingToOpenAI(
+  json: any,
+  modelId: string,
+  surSignature?: (idAppel: string, signature: string) => void,
+): any {
   const candidate = json.candidates?.[0]
   const parts: any[] = candidate?.content?.parts ?? []
   const texte = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('')
-  const outils = parts.filter((p) => p.functionCall).map(appelGemini)
+  const appels = parts.filter((p) => p.functionCall)
+  const outils = appels.map(appelGemini)
+  appels.forEach((p, i) => {
+    if (p.thoughtSignature && surSignature) surSignature(outils[i].id, p.thoughtSignature)
+  })
   const message: any = { role: 'assistant', content: texte || null }
   if (outils.length > 0) message.tool_calls = outils
   return {

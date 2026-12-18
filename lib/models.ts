@@ -843,18 +843,35 @@ export function analyzeComplexity(messages: ComplexMessage[]): number {
 }
 
 /** Détecte si une liste de messages contient des images (data URL ou image_url) */
+/**
+ * Une image collee en TEXTE : une vraie image encodee, pas une mention.
+ *
+ * Le code des utilisateurs contient souvent `data:image/` — une icone SVG en
+ * ligne dans un CSS, un exemple dans un test. Le simple `includes` prenait
+ * ces fichiers pour des images : DeepSeek etait ecarte (il ne voit pas) et
+ * la requete partait sur Llama Scout, qui n'a aucun fournisseur acceptant
+ * les outils. L'agent s'arretait sur un 404 des que il lisait un tel fichier.
+ *
+ * Une vraie image collee est du base64 d'un format matriciel, sur des
+ * centaines de caracteres au minimum.
+ */
+const IMAGE_COLLEE = /data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]{200,}/
+
 export function hasImageContent(messages: any[]): boolean {
   return messages.some((msg) => {
     if (!msg.content) return false
+    // Seul l'utilisateur colle des images. Un resultat d'outil (un fichier
+    // lu par l'agent) ou une reponse du modele n'en sont jamais.
+    const parle = msg.role === undefined || msg.role === 'user'
     if (typeof msg.content === 'string') {
-      return msg.content.includes('data:image/')
+      return parle && IMAGE_COLLEE.test(msg.content)
     }
     if (Array.isArray(msg.content)) {
       return msg.content.some(
         (part: any) =>
           part.type === 'image_url' ||
           part.type === 'image' ||
-          (part.type === 'text' && typeof part.text === 'string' && part.text.includes('data:image/'))
+          (parle && part.type === 'text' && typeof part.text === 'string' && IMAGE_COLLEE.test(part.text))
       )
     }
     return false

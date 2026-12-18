@@ -42,7 +42,10 @@ export function vautUnAutreEssai(status: number, texte = ''): boolean {
     status === 402 ||
     status === 429 ||
     status >= 500 ||
-    ((status === 400 || status === 403) && OUT_OF_CREDIT.test(texte))
+    ((status === 400 || status === 403) && OUT_OF_CREDIT.test(texte)) ||
+    // OpenRouter : aucun hebergeur du modele n'accepte cette requete (souvent
+    // parce qu'elle porte des outils). Un autre modele, lui, le peut.
+    (status === 404 && /no endpoints found/i.test(texte))
   )
 }
 

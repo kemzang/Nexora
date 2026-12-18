@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrerFlux, lireAppels, nettoyerReponse, NOTE_SANS_OUTILS, prevenirSansOutils, typesDesOutils } from './appels-dsml'
+import { effacerBalisageHistorique, filtrerFlux, langueProbable, lireAppels, nettoyerReponse, NOTE_SANS_OUTILS, prevenirSansOutils, typesDesOutils } from './appels-dsml'
 
 // Texte exact vu par un utilisateur le 12 decembre 2026.
 const VU =
@@ -174,5 +174,58 @@ describe('balisage <tool_call> (GLM et autres)', () => {
     expect(json.choices[0].message.content).toBe('Je crée.')
     expect(json.choices[0].message.tool_calls[0].function.name).toBe('create_new_file')
     expect(json.choices[0].finish_reason).toBe('tool_calls')
+  })
+})
+
+describe('suite du 18 decembre : historique, variante JSON, message unique', () => {
+  it('efface le balisage des anciens messages, garde le texte avant', () => {
+    const m = [
+      { role: 'user', content: 'crée le composant' },
+      { role: 'assistant', content: 'Je crée le composant.' + XML },
+      { role: 'assistant', content: XML },
+      { role: 'assistant', content: 'Rien à effacer' },
+    ]
+    const r = effacerBalisageHistorique(m)
+    expect(r[1].content).toBe('Je crée le composant.')
+    expect(r[2].content).toBe('…')
+    expect(r[3]).toBe(m[3])
+    expect(JSON.stringify(r)).not.toContain('tool_call')
+    const propre = [{ role: 'user', content: 'x' }]
+    expect(effacerBalisageHistorique(propre)).toBe(propre)
+  })
+  it('lit la variante JSON', () => {
+    const bloc = '<tool_call>\n{"name": "read_file_range", "arguments": {"filepath": "a.ts", "startLine": 3}}\n</tool_call>'
+    const a = lireAppels(bloc, OUTILS_XML)!
+    expect(a[0].name).toBe('read_file_range')
+    expect(JSON.parse(a[0].arguments)).toEqual({ filepath: 'a.ts', startLine: 3 })
+  })
+  it('action coupee en agent : un seul message, dans la langue, sans balisage', async () => {
+    const coupe = XML.slice(0, 200)
+    const r = await passer(['Je crée le fichier.', coupe], OUTILS_XML, 0, undefined)
+    expect(r.texte).not.toContain('tool_call')
+    expect(r.appels).toEqual([])
+    const fr = await new Response(
+      filtrerFlux(
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Je crée.' + coupe }, finish_reason: null }] })}\n\n` +
+            `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'length' }] })}\n\ndata: [DONE]\n\n`,
+        ).body!,
+        OUTILS_XML,
+        undefined,
+        'fr',
+      ),
+    ).text()
+    const texte = fr
+      .split('\n')
+      .filter((l) => l.startsWith('data: {'))
+      .map((l) => JSON.parse(l.slice(6)).choices[0]?.delta?.content ?? '')
+      .join('')
+    expect(texte).toContain("rien n'a été modifié")
+    expect(texte.match(/rien n'a été modifié/g)).toHaveLength(1)
+    expect(texte).not.toContain('Agent mode')
+  })
+  it('devine la langue', () => {
+    expect(langueProbable('bonjour, crée le fichier pour moi')).toBe('fr')
+    expect(langueProbable('please create the file for me')).toBe('en')
   })
 })

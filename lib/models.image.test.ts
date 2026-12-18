@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_MESURE, getFailoverCandidates, getModelsForPlan, hasImageContent, MODELS, prefererAgentsMesures } from './models'
+import { AGENT_MESURE, getFailoverCandidates, getModelsForPlan, hasImageContent, MODELS, ordonnerPourAgent, prefererAgentsMesures } from './models'
 import { vautUnAutreEssai } from './repli'
 
 /*
@@ -87,5 +87,20 @@ describe('repartition du 18 decembre 2026', () => {
 describe('fenetre de DeepSeek', () => {
   it("annonce plus de 64 000 jetons, pour ne pas resumer la conversation trop tot", () => {
     expect(MODELS['deepseek-chat'].contextWindow).toBeGreaterThanOrEqual(128_000)
+  })
+})
+
+describe('ordonnerPourAgent', () => {
+  it('Claude Sonnet choisi puis coupe : les agents mesures prennent le relais, pas GLM Flash', () => {
+    const { candidates, complexity } = getFailoverCandidates('pro', 'claude-sonnet', [{ role: 'user', content: 'crée le composant' }] as any)
+    const ids = ordonnerPourAgent(candidates, complexity, 'explicite').map((m) => m.id)
+    expect(ids[0]).toBe('claude-sonnet')
+    expect(ids.slice(1, 4)).toEqual(['deepseek-chat', 'glm', 'minimax-flash'])
+    expect(ids.indexOf('glm-flash')).toBeGreaterThan(3)
+    expect([...ids].sort()).toEqual(candidates.map((m) => m.id).sort())
+  })
+  it('en Auto, ne change pas de comportement', () => {
+    const { candidates, complexity } = getFailoverCandidates('free', undefined, [{ role: 'user', content: 'x' }] as any)
+    expect(ordonnerPourAgent(candidates, complexity, 'auto')[0].id).toBe('deepseek-chat')
   })
 })

@@ -119,6 +119,17 @@ export function typesDesOutils(tools: any[] | undefined): TypesOutils {
 function lireAppelsXml(bloc: string, outils: Set<string>, types?: TypesOutils): Appel[] | null {
   const appels: Appel[] = []
   const reste = bloc.replace(/<tool_call>([\s\S]*?)<\/tool_call>/g, (_, corps: string) => {
+    // Variante JSON (Qwen, Hermes…) : <tool_call>{"name": …, "arguments": {…}}</tool_call>
+    if (corps.trim().startsWith('{')) {
+      try {
+        const j = JSON.parse(corps)
+        const args = typeof j.arguments === 'string' ? j.arguments : JSON.stringify(j.arguments ?? {})
+        appels.push({ name: typeof j.name === 'string' ? j.name : '', arguments: args })
+      } catch {
+        appels.push({ name: '', arguments: '' })
+      }
+      return ''
+    }
     const debut = corps.search(/<arg_key>|$/)
     const name = corps.slice(0, debut).trim()
     const args: Record<string, unknown> = {}
@@ -147,9 +158,47 @@ function lireAppelsXml(bloc: string, outils: Set<string>, types?: TypesOutils): 
   return appels.every((a) => a.name && outils.has(a.name)) ? appels : null
 }
 
-const MESSAGE_DE_REPLI =
-  'I tried to use a tool to answer, but it could not run here. ' +
-  'Switch to Agent mode so I can read your files, or paste the relevant code in the chat.'
+/** Francais ou anglais, d'apres le texte de la conversation. */
+export function langueProbable(texte: string): 'fr' | 'en' {
+  const t = texte.toLowerCase()
+  const fr = (t.match(/[éèêàçùô]|\b(je|tu|vous|le|la|les|des|est|pour|avec|dans|une|pas|fichier)\b/g) ?? []).length
+  const en = (t.match(/\b(the|you|is|are|for|with|this|that|file|please|and)\b/g) ?? []).length
+  return fr > en ? 'fr' : 'en'
+}
+
+/**
+ * Ce que l'on montre quand une action ecrite en texte ne peut pas etre
+ * executee. Jamais le balisage, et un seul message, dans la langue de
+ * l'utilisateur.
+ */
+export function messageDeRepli(avecOutils: boolean, langue: 'fr' | 'en'): string {
+  if (avecOutils) {
+    return langue === 'fr'
+      ? "\n\nL'action n'a pas pu être lue jusqu'au bout (réponse coupée ou mal formée) : rien n'a été modifié. Demande-moi de reprendre, si possible par étapes plus petites."
+      : '\n\nThis action could not be read to the end (cut off or malformed), so nothing was changed. Ask me to try again, ideally in smaller steps.'
+  }
+  return langue === 'fr'
+    ? "J'ai voulu utiliser un outil, mais ce n'est pas possible ici. Passe en mode Agent pour que je lise tes fichiers, ou colle le code concerné dans le chat."
+    : 'I tried to use a tool to answer, but it could not run here. Switch to Agent mode so I can read your files, or paste the relevant code in the chat.'
+}
+
+/**
+ * Retire des anciens messages de l'assistant tout balisage d'appel ecrit en
+ * texte. Sinon le modele suivant l'imite (vu le 18 decembre 2026 : apres une
+ * premiere fuite, chaque tour suivant ecrivait ses actions en texte).
+ */
+export function effacerBalisageHistorique(messages: any[]): any[] {
+  let change = false
+  const sortie = messages.map((m) => {
+    if (m?.role !== 'assistant' || typeof m.content !== 'string') return m
+    const i = m.content.search(OUVERTURE)
+    if (i === -1) return m
+    change = true
+    const avant = m.content.slice(0, i).trimEnd()
+    return { ...m, content: avant || (m.tool_calls?.length ? null : '…') }
+  })
+  return change ? sortie : messages
+}
 
 const enToolCalls = (appels: Appel[]) =>
   appels.map((a, index) => ({
@@ -160,7 +209,12 @@ const enToolCalls = (appels: Appel[]) =>
   }))
 
 /** Meme traitement pour une reponse recue d'un bloc. Modifie `json`. */
-export function nettoyerReponse(json: any, outils: Set<string>, types?: TypesOutils): void {
+export function nettoyerReponse(
+  json: any,
+  outils: Set<string>,
+  types?: TypesOutils,
+  langue: 'fr' | 'en' = 'en',
+): void {
   const choix = json?.choices?.[0]
   const texte = choix?.message?.content
   if (typeof texte !== 'string') return
@@ -173,7 +227,9 @@ export function nettoyerReponse(json: any, outils: Set<string>, types?: TypesOut
     choix.message.tool_calls = enToolCalls(appels).map(({ index: _, ...a }) => a)
     choix.finish_reason = 'tool_calls'
   } else {
-    choix.message.content = avant || MESSAGE_DE_REPLI
+    choix.message.content = outils.size > 0
+      ? avant + messageDeRepli(true, langue)
+      : avant || messageDeRepli(false, langue)
   }
 }
 
@@ -187,6 +243,7 @@ export function filtrerFlux(
   body: ReadableStream<Uint8Array>,
   outils: Set<string>,
   types?: TypesOutils,
+  langue: 'fr' | 'en' = 'en',
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder()
   const encoder = new TextEncoder()
@@ -194,6 +251,7 @@ export function filtrerFlux(
   let retenu = ''
   let dansBloc = false
   let aEcrit = false
+  let dejaSignale = false
   let modele: any = null
 
   const ligne = (delta: any, finish: string | null = null) =>
@@ -215,7 +273,12 @@ export function filtrerFlux(
     if (!etaitBloc) return { sortie: ligne({ content: bloc }), appel: false }
     const appels = lireAppels(bloc, outils, types)
     if (appels) return { sortie: ligne({ tool_calls: enToolCalls(appels) }), appel: true }
-    return { sortie: aEcrit ? '' : ligne({ content: MESSAGE_DE_REPLI }), appel: false }
+    // En agent, on dit toujours que l'action n'a pas eu lieu ; en Chat, seulement
+    // si rien d'autre n'a ete ecrit. Une seule fois par reponse.
+    if (dejaSignale) return { sortie: '', appel: false }
+    dejaSignale = true
+    if (outils.size > 0) return { sortie: ligne({ content: messageDeRepli(true, langue) }), appel: false }
+    return { sortie: aEcrit ? '' : ligne({ content: messageDeRepli(false, langue) }), appel: false }
   }
 
   const traiter = (brute: string): string => {

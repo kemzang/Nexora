@@ -25,8 +25,8 @@ import { enArrierePlan } from '@/lib/arrierePlan'
 import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { refusFauteDeReflexion, reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { capterRaisonnement, lireReponseComplete, memoriser, reinjecter, retrouver, type Raisonnements } from '@/lib/memoire-raisonnement'
-import { filtrerFlux, nettoyerReponse, prevenirSansOutils, typesDesOutils } from '@/lib/appels-dsml'
-import { MODELS, filtrerModelesAutorises, getFailoverCandidates, prefererAgentsMesures, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { effacerBalisageHistorique, filtrerFlux, langueProbable, nettoyerReponse, prevenirSansOutils, typesDesOutils } from '@/lib/appels-dsml'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, ordonnerPourAgent, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -724,7 +724,12 @@ export async function POST(req: NextRequest) {
     // Pas de plafond sur le NOMBRE de messages : il ne mesurait ni le cout ni
     // la taille, et arretait un agent apres cent petites lectures de fichiers.
     // La taille, elle, est verifiee plus bas contre la fenetre du modele.
-    const messages = reparerMessages(messagesRecus)
+    // Le balisage d'une ancienne fuite serait imite par le modele suivant.
+    const messages = effacerBalisageHistorique(reparerMessages(messagesRecus))
+    const langue = langueProbable(
+      [...messages].reverse().find((m: any) => m?.role === 'user' && typeof m.content === 'string')?.content ??
+        JSON.stringify([...messages].reverse().find((m: any) => m?.role === 'user')?.content ?? ''),
+    )
     let totalChars = 0
     for (const msg of messages) {
       if (typeof msg !== 'object' || msg === null) {
@@ -900,11 +905,11 @@ export async function POST(req: NextRequest) {
     //
     // Toujours en Auto, un modele dont le travail d'agent a ete MESURE passe
     // devant les autres a capacite suffisante (voir `AGENT_MESURE`).
-    const capables = candidates.filter((c) => c.capability >= 3)
-    const candidatsPourAgent =
-      avecOutils && choixModele === 'auto'
-        ? prefererAgentsMesures(capables.length > 0 ? capables : candidates, complexity)
-        : candidates
+    // En choix explicite aussi : si le modele choisi tombe, ses remplacants
+    // sont les agents mesures, pas les moins chers (`ordonnerPourAgent`).
+    const candidatsPourAgent = avecOutils
+      ? ordonnerPourAgent(candidates, complexity, choixModele === 'auto' ? 'auto' : 'explicite')
+      : candidates
 
     /*
      * Controle centralise des modeles, promis par la page entreprise.
@@ -1416,7 +1421,7 @@ export async function POST(req: NextRequest) {
       )
       const types = typesDesOutils(avecOutils ? body.tools : [])
       if (stream && upstreamResp.body) {
-        const filtre = filtrer ? filtrerFlux(upstreamResp.body, nomsOutils, types) : upstreamResp.body
+        const filtre = filtrer ? filtrerFlux(upstreamResp.body, nomsOutils, types, langue) : upstreamResp.body
         const flux = avecOutils
           ? capterRaisonnement(filtre, (r, ids) => enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee'))
           : filtre
@@ -1424,7 +1429,7 @@ export async function POST(req: NextRequest) {
       }
       const json = await upstreamResp.json()
       await recordFromJson(json)
-      if (filtrer) nettoyerReponse(json, nomsOutils, types)
+      if (filtrer) nettoyerReponse(json, nomsOutils, types, langue)
       if (avecOutils) {
         const { r, ids } = lireReponseComplete(json)
         enArrierePlan(memoriser(userId, r, ids), 'reflexion gardee')

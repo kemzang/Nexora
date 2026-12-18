@@ -954,6 +954,34 @@ export function prefererAgentsMesures(candidats: AIModel[], complexity: number):
   return [...candidats].sort((a, b) => rang(a) - rang(b))
 }
 
+/**
+ * L'ordre des modeles pour un tour d'agent (requete avec outils).
+ *
+ * En Auto : les modeles mesures d'abord, a capacite suffisante.
+ * En choix EXPLICITE : le modele choisi reste en tete, mais s'il tombe, ses
+ * remplacants sont les modeles mesures, pas les moins chers. Vu le 18
+ * decembre 2026 : Claude Sonnet coupe, GLM Flash (capacite 2) prenait le
+ * relais, ecrivait ses actions en texte et echouait sur un gros fichier.
+ */
+export function ordonnerPourAgent(
+  candidats: AIModel[],
+  complexity: number,
+  choix: 'auto' | 'explicite',
+): AIModel[] {
+  const parmi = (liste: AIModel[]) => {
+    const capables = liste.filter((c) => c.capability >= 3)
+    const ordonnes = prefererAgentsMesures(capables.length > 0 ? capables : liste, complexity)
+    // Les moins capables restent en dernier recours, jamais retires.
+    return [...ordonnes, ...liste.filter((c) => !ordonnes.includes(c))]
+  }
+  if (choix === 'auto') {
+    const capables = candidats.filter((c) => c.capability >= 3)
+    return prefererAgentsMesures(capables.length > 0 ? capables : candidats, complexity)
+  }
+  if (candidats.length === 0) return candidats
+  return [candidats[0], ...parmi(candidats.slice(1))]
+}
+
 export function getFailoverCandidates(
   userPlan: PlanId,
   preferredModel?: ModelId,

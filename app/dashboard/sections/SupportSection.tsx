@@ -8,7 +8,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
-import { supabase } from '@/lib/supabase'
+import { jetonSession } from '@/lib/supabase/jeton'
 import { MAX_REPONSE, categoryById } from '@/lib/supportTickets'
 
 /**
@@ -67,12 +67,11 @@ export default function SupportSection() {
   const charger = useCallback(async () => {
     setChargement(true)
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      if (!session?.access_token) return
+      const jeton = await jetonSession()
+      if (!jeton) return
       const res = await fetch(`/api/admin/support?status=${vue}`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${jeton}` },
+        signal: AbortSignal.timeout(30_000),
       })
       if (!res.ok) return
       const data = await res.json()
@@ -89,18 +88,17 @@ export default function SupportSection() {
   }, [charger])
 
   async function changerEtat(id: string, status: Ticket['status']) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    if (!session?.access_token) return
+    const jeton = await jetonSession()
+    if (!jeton) return
     await fetch('/api/admin/support', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${jeton}`,
       },
       body: JSON.stringify({ id, status }),
-    })
+      signal: AbortSignal.timeout(30_000),
+    }).catch(() => undefined)
     await charger()
   }
 
@@ -111,18 +109,28 @@ export default function SupportSection() {
     setEnvoiEnCours(ticket.id)
     setErreurEnvoi((e) => ({ ...e, [ticket.id]: '' }))
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      if (!session?.access_token) return
+      const jeton = await jetonSession()
+      if (!jeton) {
+        // Avant, on sortait sans rien dire : le bouton s'arretait et rien
+        // n'etait parti. Ton texte reste dans la zone.
+        setErreurEnvoi((e) => ({
+          ...e,
+          [ticket.id]:
+            'Your session has expired. Copy your text, reload the page (F5) and send again. Nothing was sent.',
+        }))
+        return
+      }
 
+      // L'envoi passe par Resend : 45 s laissent le temps a un envoi lent,
+      // sans laisser un bouton tourner indefiniment.
       const res = await fetch('/api/admin/support', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
+          Authorization: `Bearer ${jeton}`,
         },
         body: JSON.stringify({ id: ticket.id, body: texte }),
+        signal: AbortSignal.timeout(45_000),
       })
       const data = await res.json().catch(() => ({}))
 
@@ -149,7 +157,8 @@ export default function SupportSection() {
     } catch {
       setErreurEnvoi((e) => ({
         ...e,
-        [ticket.id]: 'Network error. Nothing was sent.',
+        [ticket.id]:
+          'No answer from the server. Refresh the list before sending again: the reply may have gone out.',
       }))
     } finally {
       setEnvoiEnCours(null)

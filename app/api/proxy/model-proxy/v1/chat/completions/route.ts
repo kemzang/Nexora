@@ -698,7 +698,14 @@ export async function POST(req: NextRequest) {
     tAuth = Date.now() - t0
 
     // Validate messages
-    const { messages: messagesRecus, model: preferredModel, stream = true, ...rest } = body
+    /*
+     * Sans `stream`, on repond EN UNE FOIS, comme le format OpenAI le prevoit.
+     * Le defaut etait `true` : un client qui demandait une reponse simple
+     * recevait un flux SSE et le lisait comme une reponse vide (vu le
+     * 22 decembre 2026 avec la memoire du projet de la CLI). Les extensions
+     * Nexora envoient toujours `stream` explicitement.
+     */
+    const { messages: messagesRecus, model: preferredModel, stream = false, ...rest } = body
 
     /*
      * L'utilisateur a-t-il NOMME son modele, ou nous a-t-il delegue le choix ?

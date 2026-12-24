@@ -14,7 +14,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-const usageCache = new Map<string, { used: number; plan: PlanId; periodEnd: string | null; periodStart: string | null; createdAt: string | null; expiresAt: number }>()
+const usageCache = new Map<string, { used: number; plan: PlanId; periodEnd: string | null; periodStart: string | null; createdAt: string | null; email: string | null; expiresAt: number }>()
 
 /**
  * Le meme chiffre que celui qui bloque, calcule de la meme facon que le
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   // Cached to avoid hammering Supabase on every call
   const cached = usageCache.get(userId)
   if (cached && cached.expiresAt > Date.now()) {
-    return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart)
+    return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
   }
 
   // Sans ce try/catch, un hoquet Supabase (reseau, timeout) remontait en 500
@@ -79,6 +79,10 @@ export async function GET(req: NextRequest) {
     // l'anniversaire d'inscription sinon. Les deux doivent s'accorder, sinon
     // le pourcentage affiche ne correspond pas a ce qui bloque l'utilisateur.
     const createdAt = compte.data?.user?.created_at ?? null
+    // L'adresse du compte, pour l'afficher dans l'editeur. IntelliJ se
+    // connecte en collant une cle, et n'avait jusqu'ici aucun moyen de la
+    // connaitre : le menu du compte affichait « Nexora » au lieu d'elle.
+    const email = compte.data?.user?.email ?? null
     const startOfMonth = quotaWindow(
       { createdAt, periodStart, periodEnd },
       now,
@@ -86,9 +90,9 @@ export async function GET(req: NextRequest) {
 
     const used = await consommationDuMois(userId, startOfMonth)
 
-    usageCache.set(userId, { used, plan, periodEnd, periodStart, createdAt, expiresAt: Date.now() + 60_000 })
+    usageCache.set(userId, { used, plan, periodEnd, periodStart, createdAt, email, expiresAt: Date.now() + 60_000 })
 
-    return buildResponse(plan, used, periodEnd, createdAt, periodStart)
+    return buildResponse(plan, used, periodEnd, createdAt, periodStart, email)
   } catch (error) {
     console.error('[ide/credits] Supabase error:', error)
     captureServerError(error, { route: 'ide/credits', userId })
@@ -96,7 +100,7 @@ export async function GET(req: NextRequest) {
     // Repli sur le dernier cache connu (meme perime) plutot qu'un 503 sec :
     // mieux vaut un chiffre legerement en retard qu'un ecran d'erreur.
     if (cached) {
-      return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart)
+      return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
     }
 
     return NextResponse.json(
@@ -112,6 +116,7 @@ function buildResponse(
   periodEnd: string | null,
   createdAt: string | null,
   periodStart: string | null,
+  email: string | null = null,
 ) {
   const planConfig = PLANS[plan]
   const limit = planConfig?.tokensPerMonth ?? 1000
@@ -144,6 +149,7 @@ function buildResponse(
     // Expiration de l'abonnement (null si plan sans durée / Free)
     subscriptionEndsAt: periodEnd,
     daysUntilExpiry,
+    email,
     pctUsed: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
   })
 }

@@ -16,7 +16,15 @@ import domaines from './domaines-jetables.json'
  * un abus de plus qu'un vrai client refuse.
  */
 
-const JETABLES = new Set<string>(domaines)
+/**
+ * Vus chez nous et absents de la liste publique. A part, pour que
+ * `npm run maj:jetables` (qui reecrit le JSON) ne les efface pas.
+ * - echoplanck.com : compte cree le 18 decembre 2026, courrier chez
+ *   shadequark.com, 197 000 credits consommes en deux heures.
+ */
+const VUS_CHEZ_NOUS = ['echoplanck.com', 'shadequark.com']
+
+const JETABLES = new Set<string>([...domaines, ...VUS_CHEZ_NOUS])
 
 /** Les messageries courantes : inutile d'interroger le DNS pour elles. */
 const CONNUS = new Set([

@@ -248,3 +248,29 @@ describe('appels sans resultat', () => {
     expect(ids(out[2])).toEqual(['a'])
   })
 })
+
+describe('dernier message assistant', () => {
+  it('retire l’espace final refusé par Anthropic', () => {
+    const r = buildAnthropicMessages([
+      { role: 'user', content: 'Bonjour' },
+      { role: 'assistant', content: 'Je commence \n' },
+    ])
+    expect(r[r.length - 1]).toEqual({ role: 'assistant', content: 'Je commence' })
+  })
+  it('retire un dernier message assistant fait seulement d’espaces', () => {
+    const r = buildAnthropicMessages([
+      { role: 'user', content: 'Bonjour' },
+      { role: 'assistant', content: '  \n' },
+    ])
+    expect(r).toHaveLength(1)
+    expect(r[0].role).toBe('user')
+  })
+  it('ne touche pas aux espaces d’un message qui n’est pas le dernier', () => {
+    const r = buildAnthropicMessages([
+      { role: 'user', content: 'a' },
+      { role: 'assistant', content: 'b ' },
+      { role: 'user', content: 'c' },
+    ])
+    expect(JSON.stringify(r[1].content)).toContain('b ')
+  })
+})

@@ -592,7 +592,9 @@ export function computeCreditsConsumed(
 // premier mois (tous les plans ont un montant mensuel fixe désormais), mais
 // reste dans la signature pour ne pas casser les appelants existants.
 export function getEffectiveTokenLimit(planId: PlanId, userCreatedAt?: string): number {
-  return PLANS[planId].tokensPerMonth
+  // Un identifiant inconnu (offre retiree, faute en base) faisait planter
+  // toute la requete de chat : « reading 'tokensPerMonth' » dans Sentry.
+  return (PLANS[planId] ?? PLANS.free).tokensPerMonth
 }
 
 /**

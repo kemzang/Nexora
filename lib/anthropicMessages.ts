@@ -138,7 +138,32 @@ export function buildAnthropicMessages(messages: any[]): any[] {
   if (appelsEnAttente.some((a) => !a.repondu)) {
     result.push({ role: 'user', content: resultatsManquants() })
   }
-  return result
+  return sansEspaceFinal(result)
+}
+
+/**
+ * Anthropic refuse un dernier message assistant qui finit par un espace ou un
+ * retour a la ligne (400 « final assistant content cannot end with trailing
+ * whitespace », vu dans Sentry). On retire cet espace ; un message devenu vide
+ * est retire lui aussi, car un message vide serait refuse a son tour.
+ */
+export function sansEspaceFinal(messages: any[]): any[] {
+  const dernier = messages[messages.length - 1]
+  if (!dernier || dernier.role !== 'assistant') return messages
+  if (typeof dernier.content === 'string') {
+    const texte = dernier.content.trimEnd()
+    return texte ? [...messages.slice(0, -1), { ...dernier, content: texte }] : messages.slice(0, -1)
+  }
+  if (!Array.isArray(dernier.content) || dernier.content.length === 0) return messages
+  const parts = [...dernier.content]
+  const fin = parts[parts.length - 1]
+  if (fin?.type !== 'text' || typeof fin.text !== 'string') return messages
+  const texte = fin.text.trimEnd()
+  if (texte) parts[parts.length - 1] = { ...fin, text: texte }
+  else parts.pop()
+  return parts.length > 0
+    ? [...messages.slice(0, -1), { ...dernier, content: parts }]
+    : messages.slice(0, -1)
 }
 /**
  * Identifiant d'appel d'outil accepte par Anthropic.

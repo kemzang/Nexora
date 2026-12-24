@@ -87,7 +87,13 @@ function LoginForm() {
     try {
       const result = await signIn(data)
       if (result.error) {
-        setError(result.error)
+        // Depuis le 24 decembre 2026, l'adresse doit etre confirmee : on dit
+        // quoi faire plutot que le message brut de Supabase.
+        setError(
+          /email not confirmed/i.test(result.error)
+            ? 'Confirm your email first: open the link we sent you (check your spam folder too), then sign in.'
+            : result.error,
+        )
         setLoading(false)
       } else {
         noterMethode('password')

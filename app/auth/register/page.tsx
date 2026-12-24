@@ -107,8 +107,9 @@ function RegisterForm() {
           if (redirectUrl) window.location.assign(redirectUrl)
           setSuccess(true)
         } else {
+          // Plus de redirection automatique : il faut d'abord ouvrir le lien
+          // recu par mail, et la personne doit avoir le temps de le lire.
           setSuccess(true)
-          setTimeout(() => router.push('/auth/login'), 3000)
         }
       }
     } catch {
@@ -151,7 +152,7 @@ function RegisterForm() {
                     className="w-full group transition-all flex items-center justify-center no-underline"
                   >
                     <Button variant="outline" className="w-full font-semibold py-3.5 rounded-xl text-sm">
-                      Ouvrir VS Code
+                      Open VS Code
                       <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </Button>
                   </a>
@@ -163,11 +164,12 @@ function RegisterForm() {
             ) : (
               <>
                 <p className="text-muted-foreground mb-8 leading-relaxed">
-                  Check your email to activate your account. Redirecting to sign-in…
+                  We sent a confirmation link to your email. Open it to activate your
+                  account, then sign in. Check your spam folder if you don&apos;t see it.
                 </p>
-                <div className="flex justify-center">
-                  <div className="w-6 h-6 border-2 border-foreground/30 border-t-transparent rounded-full animate-spin" />
-                </div>
+                <Button variant="outline" onClick={() => router.push('/auth/login')} className="w-full font-semibold py-3.5 rounded-xl text-sm">
+                  Go to sign-in
+                </Button>
               </>
             )}
           </Card>

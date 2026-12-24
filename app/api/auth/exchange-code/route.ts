@@ -109,17 +109,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Erreur création token' }, { status: 500 })
     }
 
-    const { data: userData } = await supabase
-      .from('user_profiles')
-      .select('display_name')
-      .eq('id', authCodeData.user_id)
-      .single()
+    // L'adresse vient du compte d'authentification : sans elle, l'extension
+    // affichait un faux « user@nexora.ai » sous le nom (24 décembre 2026).
+    const [{ data: userData }, { data: compte }] = await Promise.all([
+      supabase
+        .from('user_profiles')
+        .select('display_name')
+        .eq('id', authCodeData.user_id)
+        .single(),
+      supabase.auth.admin.getUserById(authCodeData.user_id),
+    ])
+    const email = compte?.user?.email ?? undefined
 
     return NextResponse.json({ 
       success: true, 
       access_token: accessToken,
       token_type: 'Bearer',
-      user: { id: authCodeData.user_id, name: userData?.display_name || 'Utilisateur' },
+      user: {
+        id: authCodeData.user_id,
+        name: userData?.display_name || email?.split('@')[0] || 'Utilisateur',
+        email,
+      },
       state 
     })
   } catch (err) {

@@ -255,7 +255,7 @@ export default function DashboardPage() {
               className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors border border-transparent hover:border-red-500/20"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Signing out
+              Sign out
             </button>
           </div>
         </div>

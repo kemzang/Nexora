@@ -7,6 +7,7 @@ import { CheckCircle, AlertCircle, Loader2, ExternalLink, Copy, Check } from 'lu
 import Link from 'next/link'
 import { LoadingScreen } from '@/components/patterns/loading-screen'
 import { BrandLogo } from '@/components/patterns/brand-logo'
+import { echangerCodeUneFois } from '@/lib/echange-code'
 
 type Status = 'loading' | 'success' | 'error'
 
@@ -27,31 +28,15 @@ function CallbackContent() {
       return
     }
 
-    async function exchangeCode() {
-      try {
-        const res = await fetch('/api/auth/exchange-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, state }),
-        })
-
-        const data = await res.json()
-
-        if (!res.ok || !data.access_token) {
-          setStatus('error')
-          setErrorMsg(data.error || 'Failed to exchange authorization code.')
-          return
-        }
-
-        setToken(data.access_token)
+    echangerCodeUneFois(code, state).then((r) => {
+      if (r.ok) {
+        setToken(r.cle)
         setStatus('success')
-      } catch (err) {
+      } else {
         setStatus('error')
-        setErrorMsg('Connection error. Please check your network and try again.')
+        setErrorMsg(r.message)
       }
-    }
-
-    exchangeCode()
+    })
   }, [searchParams])
 
   const copyToken = () => {
@@ -105,7 +90,7 @@ function CallbackContent() {
                   <div>
                     <p className="text-base font-semibold text-foreground">You are signed in</p>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Copie ta clé Nexora et colle-la dans ton IDE (JetBrains, CLI, VS Code…).
+                      Copy your Nexora key and paste it into your editor (JetBrains, CLI, VS Code…).
                     </p>
                   </div>
 
@@ -119,7 +104,7 @@ function CallbackContent() {
                       <button
                         onClick={copyToken}
                         className="shrink-0 p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] transition-colors"
-                        title="Copier"
+                        title="Copy"
                       >
                         {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                       </button>

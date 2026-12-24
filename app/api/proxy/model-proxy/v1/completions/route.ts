@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getEffectiveTokenLimit, type PlanId } from '@/lib/models'
 import type { FimModelId } from '@/lib/modelRouter'
 import { quotaWindow, secondsUntilReset } from '@/lib/billingWindow'
+import { consommationDepuis } from '@/lib/consommation'
 import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
 import { enArrierePlan } from '@/lib/arrierePlan'
 import { getUserPlan } from '@/lib/quota'
@@ -148,12 +149,9 @@ async function checkMonthlyLimit(userId: string, plan: PlanId): Promise<string |
     periodStart: sub?.current_period_start as string | undefined,
     periodEnd: sub?.current_period_end as string | undefined,
   }).start.toISOString()
-  const { data } = await supabase
-    .from('usage_sessions')
-    .select('tokens_input, tokens_total')
-    .gte('started_at', startOfMonth)
-    .eq('user_id', userId)
-  const usage = (data ?? []).reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+  // Somme faite par la base : l'addition des lignes plafonnait a 1 000, et
+  // un compte epuise gardait l'autocompletion (voir lib/consommation.ts).
+  const usage = await consommationDepuis(supabase, userId, startOfMonth)
   usageCache.set(userId, { total: usage, expiresAt: Date.now() + 60_000 })
   void cacheSet(`fimusage:${userId}`, usage, 60)
   return usage >= planLimit ? planLimit.toString() : null

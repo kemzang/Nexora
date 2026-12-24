@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BarChart3, TrendingUp, TrendingDown, Zap, Activity, Calendar } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
+import { lignesDeConsommation } from '@/lib/consommation'
 
 type Period = '7d' | '30d' | '3m' | '1y'
 
@@ -203,11 +204,13 @@ export default function UsageSection() {
       const fromStr = fromDate.toISOString().split('T')[0]
 
       const fromIso = new Date(fromStr + 'T00:00:00.000Z').toISOString()
-      const { data: rows } = await supabase
-        .from('usage_sessions')
-        .select('started_at, tokens_total, tokens_input')
-        .eq('user_id', userId)
-        .gte('started_at', fromIso)
+      // Page par page : une seule lecture s'arrete a 1 000 lignes.
+      const rows = await lignesDeConsommation<{ started_at: string; tokens_total: number | null; tokens_input: number | null }>(
+        supabase,
+        userId,
+        fromIso,
+        'started_at, tokens_total, tokens_input',
+      )
 
       const byDate: Record<string, { tokens: number; requests: number }> = {}
       for (const row of (rows || []) as { started_at: string; tokens_total: number | null; tokens_input: number | null }[]) {

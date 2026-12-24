@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { MODELS, PLANS, type PlanId } from '@/lib/models'
 import { quotaWindow } from '@/lib/billingWindow'
+import { consommationDepuis } from '@/lib/consommation'
 import Link from 'next/link'
 import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
@@ -223,11 +224,8 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
       })
 
       const [sessionsResult, orgResult] = await Promise.all([
-        supabase
-          .from('usage_sessions')
-          .select('tokens_total, tokens_input')
-          .eq('user_id', userId)
-          .gte('started_at', fenetre.start.toISOString()),
+        // Somme faite par la base : une lecture de lignes s'arrete a 1 000.
+        consommationDepuis(supabase, userId, fenetre.start.toISOString()),
         // Le pot commun prime sur le plan personnel, comme cote serveur.
         //
         // Passe par /api/organizations/me et PAS par une lecture directe des
@@ -235,8 +233,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
         // conception — le navigateur ne peut rien y lire.
         fetchOrganization(),
       ])
-      const sessions = (sessionsResult.data ?? []) as { tokens_total: number | null; tokens_input: number | null }[]
-      const tokensUsed = sessions.reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+      const tokensUsed = sessionsResult
 
       // Une equipe active prime sur l'abonnement personnel : le proxy facture
       // sur le pot commun, cet ecran doit dire la meme chose. La route ne rend

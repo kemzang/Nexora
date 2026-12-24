@@ -5,6 +5,7 @@ import {
   type UserOrg,
 } from '@/lib/organizations'
 import { NextRequest, NextResponse } from 'next/server'
+import { consommationDepuis } from '@/lib/consommation'
 import { essayerDansLOrdre, OUT_OF_CREDIT, sortieAbordable, sortiePourLeModele } from '@/lib/repli'
 import { messageDuFournisseur } from '@/lib/erreur-fournisseur'
 import { adressesAutoriseesDeLaClef, sha256, verifyToken } from '@/lib/auth-verify'
@@ -440,24 +441,8 @@ async function getUserCreatedAt(userId: string): Promise<string | undefined> {
  * code puisse être déployé avant la migration sans bloquer les utilisateurs.
  */
 async function sumMonthlyUsage(userId: string, since: string): Promise<number> {
-  const { data, error } = await supabase.rpc('get_monthly_usage', {
-    p_user_id: userId,
-    p_since: since,
-  })
-
-  if (!error && data !== null && data !== undefined) {
-    return Number(data) || 0
-  }
-
-  const { data: rows } = await supabase
-    .from('usage_sessions')
-    .select('tokens_input, tokens_total')
-    .gte('started_at', since)
-    .eq('user_id', userId)
-  return (rows ?? []).reduce(
-    (sum, r) => sum + (r.tokens_total ?? r.tokens_input ?? 0),
-    0,
-  )
+  // Somme en base, et a defaut lignes lues page par page (lib/consommation.ts).
+  return consommationDepuis(supabase, userId, since)
 }
 
 /**

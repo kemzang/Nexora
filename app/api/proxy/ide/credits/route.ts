@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { consommationDepuis } from '@/lib/consommation'
 import { verifyToken } from '@/lib/auth-verify'
 import { createClient } from '@supabase/supabase-js'
 import { PLANS, type PlanId } from '@/lib/models'
@@ -24,19 +25,7 @@ async function consommationDuMois(userId: string, depuis: string): Promise<numbe
   const partage = await cacheGet<number>(`usage:${userId}`)
   if (partage !== null) return partage
 
-  const { data, error } = await supabase.rpc('get_monthly_usage', {
-    p_user_id: userId,
-    p_since: depuis,
-  })
-  if (!error && data !== null && data !== undefined) return Number(data) || 0
-
-  const { data: lignes, error: erreurLignes } = await supabase
-    .from('usage_sessions')
-    .select('tokens_input, tokens_total')
-    .eq('user_id', userId)
-    .gte('started_at', depuis)
-  if (erreurLignes) throw erreurLignes
-  return (lignes ?? []).reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+  return consommationDepuis(supabase, userId, depuis)
 }
 
 export async function GET(req: NextRequest) {

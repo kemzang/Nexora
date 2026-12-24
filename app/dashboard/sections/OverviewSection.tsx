@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { PLANS } from '@/lib/models'
 import { quotaWindow } from '@/lib/billingWindow'
+import { appelsDepuis, consommationDepuis } from '@/lib/consommation'
 import Link from 'next/link'
 import { useEquipeChoisie, avecEquipe } from '@/hooks/use-equipe-choisie'
 
@@ -112,7 +113,12 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
 
       const [keysResult, sessionsResult, orgResult] = await Promise.all([
         supabase.from('api_keys').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true),
-        supabase.from('usage_sessions').select('tokens_total, tokens_input, started_at').eq('user_id', userId).gte('started_at', fenetre.start.toISOString()),
+        // Totaux calcules par la base : une lecture de lignes s'arrete a 1 000
+        // (voir lib/consommation.ts).
+        Promise.all([
+          consommationDepuis(supabase, userId, fenetre.start.toISOString()),
+          appelsDepuis(supabase, userId, fenetre.start.toISOString()),
+        ]),
         // Le pot commun prime sur le plan personnel, comme cote serveur.
         //
         // Passe par /api/organizations/me et PAS par une lecture directe des
@@ -125,10 +131,9 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
 
       const sub = subResult.data as any
       const plan = sub?.subscription_plans as any
-      const sessions = (sessionsResult.data ?? []) as { tokens_total: number | null; tokens_input: number | null; started_at: string }[]
-      const tokensUsed = sessions.reduce((s, r) => s + (r.tokens_total ?? r.tokens_input ?? 0), 0)
+      const [tokensUsed, nombreAppels] = sessionsResult
       const monthlyTokens = tokensUsed
-      const monthlyRequests = sessions.length
+      const monthlyRequests = nombreAppels
 
       // La route ne rend une organisation que si elle est active : elle
       // appelle getUserOrg, qui filtre deja par isOrgActive (statut et

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { cacheGet, cacheSet } from './upstash-cache'
 import type { PlanId } from './models'
 import { quotaWindow } from '@/lib/billingWindow'
+import { appelsDepuis } from '@/lib/consommation'
 
 // ── Plan + monthly call-count quota ─────────────────────────────────────────
 // Same L1 (Map, per-instance) → L2 (Upstash, shared) → L3 (Supabase) pattern
@@ -72,13 +73,9 @@ async function getMonthlyCallCount(userId: string, sessionType: string): Promise
     periodStart: sub?.current_period_start as string | undefined,
     periodEnd: sub?.current_period_end as string | undefined,
   }).start.toISOString()
-  const { data } = await supabase
-    .from('usage_sessions')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('session_type', sessionType)
-    .gte('started_at', startOfMonth)
-  const count = data?.length ?? 0
+  // Compte par la base : `data.length` plafonnait a 1 000 lignes, et une
+  // limite plus haute ne se declenchait jamais (voir lib/consommation.ts).
+  const count = await appelsDepuis(supabase, userId, startOfMonth, sessionType)
   countCache.set(cacheKey, { count, expiresAt: Date.now() + 60_000 })
   void cacheSet(`callcount:${cacheKey}`, count, 60)
   return count

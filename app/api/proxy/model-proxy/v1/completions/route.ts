@@ -9,6 +9,14 @@ import { isFreeQuotaBlocked } from '@/lib/machineAccounts'
 import { enArrierePlan } from '@/lib/arrierePlan'
 import { getUserPlan } from '@/lib/quota'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
+import {
+  completerParLeChat,
+  deepseekEnPause,
+  mettreDeepseekEnPause,
+  MODELE_DE_REPLI,
+  reponseCompletions,
+  statutDeBascule,
+} from '@/lib/fim-repli'
 
 export const runtime = 'nodejs'
 
@@ -251,7 +259,8 @@ export async function POST(req: NextRequest) {
     }
 
     const apiKey = process.env[fimRoute.keyEnv]
-    if (!apiKey) {
+    const cleDeRepli = process.env.OPENROUTER_API_KEY
+    if (!apiKey && !cleDeRepli) {
       return NextResponse.json({ error: 'API key not configured' }, { status: 500 })
     }
 
@@ -268,14 +277,64 @@ export async function POST(req: NextRequest) {
     tQuota = Date.now() - t0 - tAuth
 
     const tAvantModele = Date.now()
-    const upstream = await fetch(fimRoute.url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(fimBody),
-    })
+
+    // Repli (lib/fim-repli.ts) : DeepSeek en pause, absent ou en echec.
+    const parLeRepli = async (raison: string) => {
+      if (!cleDeRepli) return null
+      try {
+        const texte = await completerParLeChat({
+          prompt,
+          suffix,
+          max_tokens,
+          stop: Array.isArray(stop) ? stop : [stop].filter(Boolean),
+          apiKey: cleDeRepli,
+          signal: AbortSignal.timeout(15_000),
+        })
+        const r = reponseCompletions(texte, Boolean(stream), MODELE_DE_REPLI)
+        r.headers.set(
+          'Server-Timing',
+          [`auth;dur=${tAuth}`, `quota;dur=${tQuota}`, `model;dur=${Date.now() - tAvantModele};desc="repli ${raison}"`].join(', '),
+        )
+        return r
+      } catch (e) {
+        console.error('FIM repli error:', e)
+        return null
+      }
+    }
+
+    if (!apiKey || deepseekEnPause()) {
+      const r = await parLeRepli(apiKey ? 'pause' : 'sans-cle')
+      if (r) return r
+      if (!apiKey) return NextResponse.json({ error: 'API key not configured' }, { status: 500 })
+    }
+
+    let upstream: Response
+    try {
+      upstream = await fetch(fimRoute.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(fimBody),
+        signal: AbortSignal.timeout(20_000),
+      })
+    } catch (e) {
+      console.error('FIM upstream unreachable:', e)
+      mettreDeepseekEnPause()
+      const r = await parLeRepli('injoignable')
+      if (r) return r
+      throw e
+    }
+
+    if (!upstream.ok && statutDeBascule(upstream.status)) {
+      const errorText = await upstream.text()
+      console.error(`FIM upstream error [${upstream.status}], repli:`, errorText.slice(0, 300))
+      mettreDeepseekEnPause()
+      const r = await parLeRepli(String(upstream.status))
+      if (r) return r
+      return NextResponse.json({ error: errorText }, { status: upstream.status })
+    }
 
     if (!upstream.ok) {
       const errorText = await upstream.text()

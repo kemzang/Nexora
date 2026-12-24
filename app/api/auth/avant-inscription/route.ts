@@ -49,7 +49,10 @@ export async function POST(req: NextRequest) {
           message: 'Temporary email addresses are not accepted. Please use your regular email.',
         },
       },
-      { status: 400 },
+      // 200 et non 400 : Supabase lit le refus dans le corps. Une reponse
+      // 400 est prise pour une panne du crochet, et la personne voyait
+      // « Invalid payload sent to hook » au lieu de ce message.
+      { status: 200 },
     )
   }
   return NextResponse.json({})

@@ -6,6 +6,7 @@ import { PLANS, type PlanId } from '@/lib/models'
 import { captureServerError } from '@/lib/sentry'
 import { quotaWindow } from '@/lib/billingWindow'
 import { cacheGet } from '@/lib/upstash-cache'
+import { messageBlocage, raisonBlocageGratuit } from '@/lib/machineAccounts'
 
 export const runtime = 'nodejs'
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   // Cached to avoid hammering Supabase on every call
   const cached = usageCache.get(userId)
   if (cached && cached.expiresAt > Date.now()) {
-    return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
+    return repondre(userId, cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
   }
 
   // Sans ce try/catch, un hoquet Supabase (reseau, timeout) remontait en 500
@@ -92,7 +93,7 @@ export async function GET(req: NextRequest) {
 
     usageCache.set(userId, { used, plan, periodEnd, periodStart, createdAt, email, expiresAt: Date.now() + 60_000 })
 
-    return buildResponse(plan, used, periodEnd, createdAt, periodStart, email)
+    return repondre(userId, plan, used, periodEnd, createdAt, periodStart, email)
   } catch (error) {
     console.error('[ide/credits] Supabase error:', error)
     captureServerError(error, { route: 'ide/credits', userId })
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
     // Repli sur le dernier cache connu (meme perime) plutot qu'un 503 sec :
     // mieux vaut un chiffre legerement en retard qu'un ecran d'erreur.
     if (cached) {
-      return buildResponse(cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
+      return repondre(userId, cached.plan, cached.used, cached.periodEnd, cached.createdAt, cached.periodStart, cached.email)
     }
 
     return NextResponse.json(
@@ -110,6 +111,35 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * Le meme verdict que le proxy de chat sur les credits gratuits.
+ *
+ * Sans lui, un compte gratuit prive de credits (troisieme compte sur une
+ * meme machine, adresse jetable, compte jamais connecte depuis l'editeur)
+ * lisait « 500 000 credits » sur le tableau de bord et dans l'extension,
+ * puis se faisait refuser au premier message.
+ */
+async function repondre(
+  userId: string,
+  plan: PlanId,
+  used: number,
+  periodEnd: string | null,
+  createdAt: string | null,
+  periodStart: string | null,
+  email: string | null,
+) {
+  let blocage: string | null = null
+  if (plan === 'free') {
+    try {
+      const raison = await raisonBlocageGratuit(supabase, userId)
+      blocage = raison ? messageBlocage(raison) : null
+    } catch {
+      blocage = null
+    }
+  }
+  return buildResponse(plan, used, periodEnd, createdAt, periodStart, email, blocage)
+}
+
 function buildResponse(
   plan: PlanId,
   used: number,
@@ -117,10 +147,12 @@ function buildResponse(
   createdAt: string | null,
   periodStart: string | null,
   email: string | null = null,
+  blocage: string | null = null,
 ) {
   const planConfig = PLANS[plan]
   const limit = planConfig?.tokensPerMonth ?? 1000
-  const remaining = Math.max(0, limit - used)
+  // Bloque : rien a depenser, quel que soit le compteur.
+  const remaining = blocage ? 0 : Math.max(0, limit - used)
   const now = new Date()
   // Meme fenetre que le proxy : sans cela, le pourcentage affiche ne
   // correspondrait pas a ce qui bloque reellement l'utilisateur.
@@ -150,6 +182,8 @@ function buildResponse(
     subscriptionEndsAt: periodEnd,
     daysUntilExpiry,
     email,
-    pctUsed: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
+    // Pourquoi ce compte gratuit n'a pas de credits, ou null.
+    freeCreditsBlocked: blocage,
+    pctUsed: blocage ? 100 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
   })
 }

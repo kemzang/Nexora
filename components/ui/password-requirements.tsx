@@ -19,7 +19,7 @@ export function PasswordRequirements({ value }: { value: string }) {
   if (!value) return null
 
   return (
-    <ul className="mt-1.5 grid gap-0.5 text-xs" aria-live="polite">
+    <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs" aria-live="polite">
       {PASSWORD_RULES.map((rule) => {
         const ok = rule.test(value)
         return (

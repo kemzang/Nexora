@@ -9,6 +9,7 @@ import {
   Calendar, RefreshCw, AlertCircle
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { blocageGratuit } from '@/lib/blocage-gratuit-client'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { MODELS, PLANS, type PlanId } from '@/lib/models'
@@ -27,6 +28,8 @@ interface SubscriptionData {
   status: string
   features: string[]
   cancelAtPeriodEnd: boolean
+  /** Pourquoi ce compte gratuit n'a pas de credits (verdict du serveur). */
+  blocage?: string | null
 }
 
 /**
@@ -223,7 +226,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
         periodEnd: data?.current_period_end ?? null,
       })
 
-      const [sessionsResult, orgResult] = await Promise.all([
+      const [sessionsResult, orgResult, blocageResult] = await Promise.all([
         // Somme faite par la base : une lecture de lignes s'arrete a 1 000.
         consommationDepuis(supabase, userId, fenetre.start.toISOString()),
         // Le pot commun prime sur le plan personnel, comme cote serveur.
@@ -232,6 +235,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
         // tables : RLS est active dessus SANS politique permissive, par
         // conception — le navigateur ne peut rien y lire.
         fetchOrganization(),
+        blocageGratuit(),
       ])
       const tokensUsed = sessionsResult
 
@@ -268,7 +272,9 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
           planSlug: plan.slug || 'free',
           price: plan.price || 0,
           tokensPerMonth,
-          tokensRemaining: Math.max(0, tokensPerMonth - tokensUsed),
+          tokensRemaining:
+            plan.slug === 'free' && blocageResult ? 0 : Math.max(0, tokensPerMonth - tokensUsed),
+          blocage: plan.slug === 'free' ? blocageResult : null,
           renewalDate: data.current_period_end,
           status: data.status,
           features: Array.isArray(plan.features) ? plan.features : [],
@@ -285,7 +291,8 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
           planSlug: freePlan.id,
           price: freePlan.price,
           tokensPerMonth: freePlan.tokensPerMonth,
-          tokensRemaining: Math.max(0, freePlan.tokensPerMonth - tokensUsed),
+          tokensRemaining: blocageResult ? 0 : Math.max(0, freePlan.tokensPerMonth - tokensUsed),
+          blocage: blocageResult,
           renewalDate: null,
           status: 'active',
           features: freePlan.features,
@@ -417,7 +424,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                 />
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{sub.tokensRemaining.toLocaleString('en-US')} credits remaining</span>
+                <span>{sub.blocage ?? `${sub.tokensRemaining.toLocaleString('en-US')} credits remaining`}</span>
                 {sub.renewalDate && (
                   <span className="flex items-center gap-1">
                     <RefreshCw className="w-3 h-3" />

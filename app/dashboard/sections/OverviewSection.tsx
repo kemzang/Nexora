@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Zap, Key, BarChart3, Star, ArrowRight, Bot, TrendingUp, Clock, CreditCard, Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { blocageGratuit } from '@/lib/blocage-gratuit-client'
 import { useAuth } from '@/hooks/use-auth'
 import { PLANS } from '@/lib/models'
 import { quotaWindow } from '@/lib/billingWindow'
@@ -27,6 +28,8 @@ interface DashboardStats {
   planName: string
   planSlug: string
   renewalDate: string | null
+  /** Pourquoi ce compte gratuit n'a pas de credits (verdict du serveur). */
+  blocage: string | null
 }
 
 function StatSkeleton() {
@@ -55,6 +58,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
     planName: 'Free',
     planSlug: 'free',
     renewalDate: null,
+    blocage: null,
   })
   const [loading, setLoading] = useState(true)
   // L'equipe que l'utilisateur regarde, choisie dans la section Equipe.
@@ -111,7 +115,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
         periodEnd: (subResult.data as any)?.current_period_end ?? null,
       })
 
-      const [keysResult, sessionsResult, orgResult] = await Promise.all([
+      const [keysResult, sessionsResult, orgResult, blocageResult] = await Promise.all([
         supabase.from('api_keys').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true),
         // Totaux calcules par la base : une lecture de lignes s'arrete a 1 000
         // (voir lib/consommation.ts).
@@ -127,6 +131,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
         // par une route serveur qui verifie le role. Une premiere version
         // interrogeait les tables ici et ne renvoyait jamais rien.
         fetchOrganization(),
+        blocageGratuit(),
       ])
 
       const sub = subResult.data as any
@@ -156,11 +161,14 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       // l'utilisateur seul : comparer une conso individuelle a un plafond
       // collectif donnerait un pourcentage faux.
       const consoAffichee = org ? org.credits.used : tokensUsed
+      const blocage = org ? null : blocageResult
 
       setStats({
         tokensRemaining: org
           ? org.credits.remaining
-          : Math.max(0, tokensPerMonth - tokensUsed),
+          : blocage
+            ? 0
+            : Math.max(0, tokensPerMonth - tokensUsed),
         tokensTotal: tokensPerMonth,
         apiKeysCount: keysResult.count ?? 0,
         monthlyTokens: consoAffichee,
@@ -168,6 +176,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
         planName,
         planSlug,
         renewalDate: sub?.current_period_end ?? null,
+        blocage,
       })
     } catch {
       // leave defaults
@@ -185,8 +194,10 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       // pour décider, le détail brut passe en sous-texte (même logique que
       // le badge de l'extension : plan + % d'abord, chiffres au clic).
       label: 'Credits remaining',
-      value: `${Math.max(0, 100 - usagePercent)}%`,
-      sub: `${stats.tokensRemaining.toLocaleString('en-US')} sur ${stats.tokensTotal.toLocaleString('en-US')} ce mois`,
+      value: stats.blocage ? '0%' : `${Math.max(0, 100 - usagePercent)}%`,
+      sub:
+        stats.blocage ??
+        `${stats.tokensRemaining.toLocaleString('en-US')} of ${stats.tokensTotal.toLocaleString('en-US')} this month`,
       icon: Zap,
       color: 'text-warning',
       bg: 'from-warning-surface to-warning-surface',

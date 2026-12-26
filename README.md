@@ -45,7 +45,7 @@ ne suffit pas à reconstituer.
 | [docs/RAPPELS-ECHEANCE.md](docs/RAPPELS-ECHEANCE.md) | Les rappels avant prélèvement : mise en route (migration 016 + `CRON_SECRET`), vérification, pannes courantes. |
 | [docs/PADDLE.md](docs/PADDLE.md) | Mettre Paddle en service : webhook, signatures, annulation, reprise, factures. |
 | [docs/REQUETES-SQL.md](docs/REQUETES-SQL.md) | Les opérations qui ne passent par aucune interface : offrir un forfait, comprendre une facture, diagnostiquer un compte. |
-| [docs/CREDITS-GRATUITS.md](docs/CREDITS-GRATUITS.md) | Qui a droit aux crédits gratuits, pourquoi `FREE_CREDITS_REQUIRE_EDITOR_SINCE` est réglée sur Vercel, et quoi répondre à un utilisateur sans crédits. |
+| [docs/CREDITS-GRATUITS.md](docs/CREDITS-GRATUITS.md) | Qui a droit aux crédits gratuits, pourquoi `FREE_CREDITS_REQUIRE_EDITOR_SINCE` et `SUPABASE_AUTH_HOOK_SECRET` sont réglées sur Vercel, le filtrage des inscriptions, l'envoi des mails et quoi répondre à un utilisateur sans crédits. |
 | [docs/PARRAINAGE.md](docs/PARRAINAGE.md) | Spécification du parrainage — **pas encore implémenté**, à repasser le jour où. |
 
 Et [`.env.example`](.env.example) pour les variables d'environnement : chaque

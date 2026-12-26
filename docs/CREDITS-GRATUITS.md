@@ -50,6 +50,61 @@ l'ancienne valeur reste en service.
 Ne pas reculer la date sans raison : les comptes créés entre-temps et jamais
 connectés depuis un éditeur perdraient leurs crédits.
 
+## Avant même les crédits : ce qui filtre l'inscription
+
+Mis en place le 24 décembre 2026, après un compte en `@echoplanck.com`
+(adresse jetable, 197 000 crédits consommés en deux heures) passé à travers.
+
+| Barrière | Où elle se règle | Ce qu'elle arrête |
+|---|---|---|
+| Liste des domaines jetables | `lib/domaines-jetables.json` (liste publique, `npm run maj:jetables`) et `VUS_CHEZ_NOUS` dans `lib/emails-jetables.ts` (nos ajouts, que la mise à jour n'efface pas) | Les services jetables connus, par le domaine ou par le serveur qui reçoit leur courrier |
+| Crochet « Before User Created » | Supabase › Authentication › Auth Hooks, type HTTPS, vers `https://nexoracoding.com/api/auth/avant-inscription` | Toute inscription avec une adresse jetable, **quel que soit le chemin** : formulaire, script qui parle directement à Supabase, Google, GitHub |
+| Confirmation de l'adresse | Supabase › Authentication › Sign In / Providers › Email › « Confirm email » | Les adresses inventées : il faut ouvrir le lien reçu |
+
+### `SUPABASE_AUTH_HOOK_SECRET`, sur Vercel
+
+Le secret du crochet, généré par Supabase (`v1,whsec_…`) au moment de créer
+le crochet. Notre route s'en sert pour vérifier que l'appel vient bien de
+Supabase.
+
+- **Sans elle**, ou avec une valeur qui ne correspond plus, la route répond
+  401 et Supabase **refuse toutes les inscriptions**. Si on régénère le secret
+  dans Supabase, il faut le recopier aussitôt dans Vercel puis redéployer.
+- Pour couper le crochet en urgence : le désactiver dans Supabase › Auth
+  Hooks. Les inscriptions repassent alors sans ce contrôle ; la liste et le
+  blocage des crédits gratuits continuent de jouer.
+- Un refus se renvoie en **200** avec `{ error: { http_code, message } }` :
+  une réponse 400 est prise par Supabase pour une panne du crochet, et la
+  personne lit « Invalid payload sent to hook ».
+
+### L'envoi des mails, chez Resend
+
+La confirmation et le « mot de passe oublié » partent de
+`noreply@nexoracoding.com` par Resend : Supabase › Authentication › Emails ›
+SMTP Settings (`smtp.resend.com`, port 587, identifiant `resend`, mot de passe
+= la clé Resend « Sending access » limitée à `nexoracoding.com`).
+
+Le 24 décembre 2026, la clé enregistrée là n'était plus valide : **aucun mail
+ne partait**, sans que rien ne le signale. Pour vérifier en une commande
+(envoie un « mot de passe oublié » au compte de test) :
+
+```bash
+curl -s -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/recover" \
+  -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "content-type: application/json" \
+  -d '{"email":"kemzangbryan+tests@gmail.com"}'
+```
+
+`{}` : le mail est parti. « Error sending recovery email » : la clé SMTP est à
+remplacer. Limite d'envoi : 100 mails par heure (Authentication › Rate Limits).
+
+### Si la base ne répond plus
+
+Le 24 décembre 2026 au soir, la base Postgres du projet (forfait gratuit,
+instance NANO) n'acceptait plus aucune connexion pendant près d'une heure,
+CPU et mémoire normaux : panne côté Supabase (« Fault: platform »). Le
+« Fast database reboot » n'a pas suffi ; **Settings › General › Restart
+project** l'a remise en route en quelques minutes.
+
 ## Un nouvel utilisateur dit qu'il n'a pas ses crédits
 
 1. Le message ci-dessus s'affiche : lui demander de mettre à jour Nexora

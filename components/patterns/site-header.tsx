@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useTranslation } from '@/lib/i18n/context'
 import { useAuth } from '@/hooks/use-auth'
-import { Menu, X, LayoutDashboard } from 'lucide-react'
+import { Menu, X, LayoutDashboard, LogOut } from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 
 /**
@@ -23,7 +23,15 @@ import { BrandLogo } from '@/components/patterns/brand-logo'
  */
 export function SiteHeader() {
   const { t } = useTranslation()
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, signOut } = useAuth()
+  const router = useRouter()
+  // Se deconnecter sans passer par le tableau de bord. signOut vide la
+  // session locale tout de suite : la redirection n'attend pas le serveur.
+  const seDeconnecter = async () => {
+    setMenuOpen(false)
+    await signOut()
+    router.push('/auth/login')
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   const ici = usePathname()
 
@@ -92,12 +100,23 @@ export function SiteHeader() {
               <ThemeToggle />
               {!authLoading && (
                 user ? (
-                  <Link href="/dashboard">
-                    <Button variant="outline" className="gap-2 h-10 px-4 text-base">
-                      <LayoutDashboard className="w-4 h-4" />
-                      Dashboard
+                  <>
+                    <Link href="/dashboard">
+                      <Button variant="outline" className="gap-2 h-10 px-4 text-base">
+                        <LayoutDashboard className="w-4 h-4" />
+                        Dashboard
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      onClick={seDeconnecter}
+                      className="gap-2 h-10 px-3 text-base text-foreground/75 hover:text-red-400 hover:bg-red-500/10"
+                      title={t.nav.logout}
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span className="sr-only 2xl:not-sr-only">{t.nav.logout}</span>
                     </Button>
-                  </Link>
+                  </>
                 ) : (
                   <>
                     <Link href="/auth/login">
@@ -134,11 +153,16 @@ export function SiteHeader() {
             ))}
             <div className="flex gap-2 pt-2">
               {user ? (
-                <Link href="/dashboard" className="flex-1">
-                  <Button className="w-full" variant="outline" size="sm">
-                    <LayoutDashboard className="w-3.5 h-3.5" />Dashboard
+                <>
+                  <Link href="/dashboard" className="flex-1">
+                    <Button className="w-full" variant="outline" size="sm">
+                      <LayoutDashboard className="w-3.5 h-3.5" />Dashboard
+                    </Button>
+                  </Link>
+                  <Button onClick={seDeconnecter} className="flex-1 text-foreground/75 hover:text-red-400" variant="ghost" size="sm">
+                    <LogOut className="w-3.5 h-3.5" />{t.nav.logout}
                   </Button>
-                </Link>
+                </>
               ) : (
                 <>
                   <Link href="/auth/login" className="flex-1"><Button variant="outline" className="w-full" size="sm">{t.nav.login}</Button></Link>

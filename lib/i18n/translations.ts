@@ -10,6 +10,7 @@ export type Translations = {
     support: string
     login: string
     start: string
+    logout: string
   }
   hero: {
     badge: string
@@ -119,6 +120,7 @@ const fr: Translations = {
     support: 'Support',
     login: 'Connexion',
     start: 'Commencer',
+    logout: 'Se déconnecter',
   },
   hero: {
     badge: 'Modèles inclus',
@@ -301,6 +303,7 @@ const en: Translations = {
     support: 'Support',
     login: 'Login',
     start: 'Get Started',
+    logout: 'Sign out',
   },
   hero: {
     badge: 'Models included',
@@ -483,6 +486,7 @@ const es: Translations = {
     support: 'Soporte',
     login: 'Iniciar sesión',
     start: 'Comenzar',
+    logout: 'Cerrar sesión',
   },
   hero: {
     badge: 'Modelos incluidos',
@@ -665,6 +669,7 @@ const pt: Translations = {
     support: 'Suporte',
     login: 'Entrar',
     start: 'Começar',
+    logout: 'Sair',
   },
   hero: {
     badge: 'Modelos incluídos',

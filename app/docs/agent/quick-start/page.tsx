@@ -80,6 +80,10 @@ export default function AgentQuickStartPage() {
           ))}
         </div>
         <Callout type="tip">
+          To set your own limits, such as a file the agent may never read, use{' '}
+          <Link href="/docs/hooks" className="underline underline-offset-2">hooks</Link>.
+        </Callout>
+        <Callout type="tip">
           Reading files and searching your code never needs permission — only actions that change something (files, terminal) ask for it.
         </Callout>
       </Step>

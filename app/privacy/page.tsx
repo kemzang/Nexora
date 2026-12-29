@@ -28,7 +28,9 @@ const SUBPROCESSORS = [
   { name: 'Paddle', role: "Merchant of Record: handles card payments, international VAT/taxes and invoicing. Nexora does not store your card details." },
   { name: 'Resend', role: "Sending transactional emails (payment confirmation, account notifications)." },
   { name: 'Upstash', role: "Technical cache used for rate limiting (abuse prevention) and quota consistency." },
-  { name: 'PostHog', role: "Anonymous product analytics from the IDE extension, sent only if you enable telemetry. Identified by an editor-generated machine identifier, never by your name or email. Session recording and automatic capture are disabled." },
+  { name: 'OpenRouter', role: "Gateway to the open-source models, and to the backup model used for autocomplete when DeepSeek is slow or unavailable. It receives the content needed to generate the response." },
+  { name: 'Sentry', role: "Error reports from the IDE extension, the JetBrains plugin and the CLI, stored in the European Union (Germany). On by default; you can turn them off at any time (section 1)." },
+  { name: 'PostHog', role: "Anonymous product analytics from the IDE extension, from the JetBrains plugin and from the CLI. On by default; you can turn it off at any time (section 1). Identified by an editor-generated machine identifier, never by your name or email. Session recording and automatic capture are disabled." },
 ]
 
 export default function PrivacyPage() {
@@ -40,7 +42,7 @@ export default function PrivacyPage() {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-brand-radial" />
         <div className="relative max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground mb-8">Last updated: 3 October 2026</p>
+          <p className="text-sm text-muted-foreground mb-8">Last updated: 29 December 2026</p>
         </div>
 
         <div className="relative flex flex-col lg:flex-row gap-12">
@@ -71,8 +73,16 @@ export default function PrivacyPage() {
                 <li><strong className="text-foreground/80 font-medium">Subscription &amp; billing</strong>: plan subscribed to, payment history (handled by Paddle, see section 5).</li>
                 <li><strong className="text-foreground/80 font-medium">Use of the Service</strong>: volume of tokens consumed per request, AI model used and timestamp &mdash; needed to compute your quota and to bill you. The content of your conversations and your code is transmitted to the AI model to generate a response, and is never written to our database or our logs. We keep the number of tokens, the model and the timestamp — nothing of what you wrote.</li>
                 <li><strong className="text-foreground/80 font-medium">Extension preferences</strong>: settings saved in the IDE extension (preferred model, and the like).</li>
+                <li><strong className="text-foreground/80 font-medium">Error reports</strong>: when the extension, the JetBrains plugin or the CLI fails, it sends a report with the error message, the place in our code where it happened, your operating system and the versions of Nexora and of your editor. Email addresses, keys and the personal part of file paths are masked before sending, and we do not attach your code or your conversations.</li>
+                <li><strong className="text-foreground/80 font-medium">Usage statistics</strong>: anonymous events about which features are used.</li>
                 <li><strong className="text-foreground/80 font-medium">API keys</strong>: if you generate API keys from the dashboard to authenticate the extension or the CLI.</li>
               </ul>
+              <p className="text-sm text-muted-foreground leading-relaxed mt-3">
+                Error reports and usage statistics are on by default. To turn both off, disable
+                &laquo;&nbsp;Allow Anonymous Telemetry&nbsp;&raquo; in the Nexora settings, or set{' '}
+                <code className="font-mono text-xs">NEXORA_TELEMETRY_ENABLED=0</code> for the CLI. In VS Code, Nexora
+                also sends nothing when telemetry is disabled in VS Code itself.
+              </p>
             </section>
 
             <section id="purposes" className="mb-9 scroll-mt-24">
@@ -80,7 +90,8 @@ export default function PrivacyPage() {
               <p className="text-sm text-muted-foreground leading-relaxed">
                 We use this data to: provide and maintain the Service, authenticate your account, compute your credit
                 consumption and enforce your plan limits, process payments, keep the Service secure (rate
-                limiting, abuse detection), and respond to your support requests.
+                limiting, abuse detection), find and fix errors, understand which features are used, and respond to your
+                support requests.
               </p>
             </section>
 
@@ -122,7 +133,7 @@ export default function PrivacyPage() {
                 ))}
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mt-3">
-                Depending on the AI model or models your request calls on (DeepSeek, Gemini or Claude), the content
+                Depending on the AI model or models your request calls on (DeepSeek, Gemini, Claude or an open-source model), the content
                 needed to generate the response is transmitted to the corresponding model provider.
               </p>
             </section>

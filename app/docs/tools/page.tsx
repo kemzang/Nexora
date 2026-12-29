@@ -13,7 +13,7 @@ export default function ToolsPage() {
       crumbs={['Tools']}
       title="Tools and MCP"
       lead="In Plan and Agent mode, the model works with tools: it reads files, searches, edits and runs commands. Settings › Tools lets you decide, tool by tool, what it may do on its own."
-      next={{ href: '/docs/settings', label: 'Settings' }}
+      next={{ href: '/docs/hooks', label: 'Hooks and sub-agents' }}
     >
       <H2 id="modes">Which mode uses which tools</H2>
       <Table
@@ -66,6 +66,7 @@ export default function ToolsPage() {
           [<C key="19">read_skill</C>, 'Loads one of your skills.'],
           [<C key="20">request_rule</C>, 'Loads one of your rules when it applies.'],
           [<C key="21">create_rule_block</C>, 'Saves a rule you asked it to remember.'],
+          [<C key="23">run_subagent</C>, 'Hands a search to a read-only sub-agent that reports back.'],
           [<C key="22">submit_plan</C>, 'Plan mode only: submits the plan for your approval.'],
         ]}
       />
@@ -80,23 +81,41 @@ export default function ToolsPage() {
 
       <H2 id="mcp">MCP servers</H2>
       <P>
-        MCP servers give the agent extra tools: a database, an issue tracker, a browser. Click + next to MCP Servers in
-        Settings › Tools: Nexora creates a file in <C>.nexora/mcpServers/</C> in your project. Fill in the command that
-        starts the server:
+        MCP servers give the agent extra tools: a database, an issue tracker, a browser. In Settings ›
+        Tools › MCP servers, click Add: Nexora creates a file in <C>.nexora/mcpServers/</C> in your project. To try it
+        with the official demo server, which needs no key, replace the content with:
       </P>
       <Pre
-        code={`name: My MCP servers
+        code={`name: Demo
 version: 0.0.1
 schema: v1
 mcpServers:
-  - name: Filesystem
+  - name: Demo
     command: npx
-    args: ["-y", "@modelcontextprotocol/server-filesystem", "."]
-    env: {}`}
+    args: ["-y", "@modelcontextprotocol/server-everything"]`}
       />
+      <P>
+        Save, then ask in Agent mode: &quot;use the get-sum tool to add 1234 and 5678&quot;. The answer is 6912. For a
+        server reached over the network, give its address instead of a command:
+      </P>
+      <Pre
+        code={`name: Remote server
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: My service
+    type: streamable-http
+    url: https://example.com/mcp`}
+      />
+      <Callout type="tip">
+        You can also paste the JSON written for Claude or Cursor, the one that starts with <C>mcpServers</C>, in place of
+        the whole file. Keep the quotes around a package name that starts with <C>@</C>.
+      </Callout>
       <Ul
         items={[
-          'Save the file: the server starts and its tools appear in Settings › Tools, each with its own policy.',
+          'Once the file is saved, the server starts and its tools appear in Settings › Tools, each with its own policy.',
+          'Give each server its own name: when two have the same one, only the first is used.',
+          'A file with a mistake shows an error that says what is missing.',
           'Servers that need a login (OAuth) show a Connect button.',
           'MCP tools are only available in Plan and Agent mode, like built-in tools.',
         ]}

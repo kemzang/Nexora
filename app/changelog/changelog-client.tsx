@@ -11,6 +11,16 @@ import { SiteFooter } from '@/components/patterns/site-footer'
 
 const CURRENT_ENTRIES = [
   {
+    icon: ShieldCheck,
+    title: 'Hooks: your own rules, applied every time',
+    desc: 'Run your own commands at set moments of the agent’s work: block a file, format after an edit, run the tests before finishing. Hooks that come with a project stay off until you allow them.',
+  },
+  {
+    icon: Cpu,
+    title: 'Sub-agents and parallel work',
+    desc: 'The agent reads several files at once and can hand a broad search to as many as four read-only sub-agents. Edits still wait their turn, so changes never collide.',
+  },
+  {
     icon: Zap,
     title: 'Autocomplete works again, everywhere',
     desc: 'Inline suggestions are back in VS Code and JetBrains. Completion requests now use the proper fill-in-the-middle format, a suggestion is kept instead of being thrown away when you keep typing, and the delays were retuned for a hosted model — so suggestions appear while you type rather than after you stop.',

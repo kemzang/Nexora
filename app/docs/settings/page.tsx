@@ -26,7 +26,7 @@ export default function SettingsPage() {
           ['Models', <>The model for each role, and your own models. See <Link className="underline underline-offset-2" href="/docs/models">Models</Link>.</>],
           ['Configs', 'Switch between configurations when you have more than one.'],
           ['Rules', 'Instructions the model follows in every conversation (below).'],
-          ['Tools', <>Tool policies and MCP servers. See <Link className="underline underline-offset-2" href="/docs/tools">Tools and MCP</Link>.</>],
+          ['Tools', <>Tool policies, MCP servers and hooks. See <Link className="underline underline-offset-2" href="/docs/tools">Tools and MCP</Link> and <Link className="underline underline-offset-2" href="/docs/hooks">Hooks</Link>.</>],
           ['Indexing', <>Progress of codebase indexing. See <Link className="underline underline-offset-2" href="/docs/context#codebase-indexing">Codebase indexing</Link>.</>],
           ['Memories', 'Facts Nexora should always keep in mind for this project (below).'],
           ['Docs', <>Documentation sites indexed for <C>@docs</C>. See <Link className="underline underline-offset-2" href="/docs/context#docs-sites">Documentation sites</Link>.</>],
@@ -96,6 +96,22 @@ export default function SettingsPage() {
         ]}
       />
       <P>Reload VS Code after changing them (Developer: Reload Window). They are not available in JetBrains yet.</P>
+
+      <H2 id="telemetry">Telemetry and error reports</H2>
+      <P>
+        Nexora sends anonymous usage statistics and error reports, which help us find what breaks. We do not attach
+        your code or your conversations. Both are on by default, and one setting turns both off:
+      </P>
+      <Ul
+        items={[
+          'In the editor: Settings › Settings › Allow Anonymous Telemetry. Nexora in VS Code also follows the telemetry setting of VS Code itself.',
+          <>In the CLI: the same setting applies, or set <C>NEXORA_TELEMETRY_ENABLED=0</C> in your environment.</>,
+        ]}
+      />
+      <P>
+        The <Link className="underline underline-offset-2" href="/privacy">privacy policy</Link> lists what is sent and
+        to whom.
+      </P>
 
       <H2 id="config-file">The config file</H2>
       <P>

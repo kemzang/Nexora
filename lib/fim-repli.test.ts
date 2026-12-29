@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  attendrePremierMot,
   completerParLeChat,
   deepseekEnPause,
   mettreDeepseekEnPause,
@@ -68,5 +69,48 @@ describe('repli de l’autocompletion', () => {
     expect(JSON.parse(lignes[0].slice(6)).choices[0].text).toBe('a + b')
     const un = await reponseCompletions('a + b', false, 'm').json()
     expect(un.choices[0]).toEqual({ index: 0, text: 'a + b', finish_reason: 'stop' })
+  })
+})
+
+describe('attendrePremierMot', () => {
+  const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+  const flux = (etapes: [number, string][], annule = vi.fn()) => {
+    const e = new TextEncoder()
+    return new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async start(c) {
+        for (const [ms, t] of etapes) {
+          await pause(ms)
+          try {
+            c.enqueue(e.encode(t))
+          } catch {
+            return // annule entre-temps
+          }
+        }
+        c.close()
+      },
+      cancel: annule,
+    })
+  }
+
+  it('rend tout le flux, lignes d’attente et mots coupes compris', async () => {
+    const f = await attendrePremierMot(
+      flux([[0, ': keep-alive\n\n'], [5, 'da'], [5, 'ta: un\n\n'], [5, 'data: deux\n\n']]),
+      500,
+    )
+    expect(await new Response(f).text()).toBe(': keep-alive\n\ndata: un\n\ndata: deux\n\n')
+  })
+
+  it('n’attend plus un modele qui n’envoie que des lignes vides', async () => {
+    const annule = vi.fn()
+    const attentes: [number, string][] = Array.from({ length: 50 }, () => [10, ': keep-alive\n\n'])
+    const debut = Date.now()
+    expect(await attendrePremierMot(flux(attentes, annule), 60)).toBeNull()
+    expect(Date.now() - debut).toBeLessThan(400)
+    expect(annule).toHaveBeenCalled()
+  })
+
+  it('un flux termine sans rien reste un flux termine', async () => {
+    const f = await attendrePremierMot(flux([]), 100)
+    expect(await new Response(f).text()).toBe('')
   })
 })

@@ -45,6 +45,7 @@ const docLinks = [
       { href: '/docs/models', label: 'Models' },
       { href: '/docs/context', label: 'Context: @ and /' },
       { href: '/docs/tools', label: 'Tools and MCP' },
+      { href: '/docs/hooks', label: 'Hooks and sub-agents' },
       { href: '/docs/settings', label: 'Settings' },
       { href: '/docs/troubleshooting', label: 'Troubleshooting' },
     ],

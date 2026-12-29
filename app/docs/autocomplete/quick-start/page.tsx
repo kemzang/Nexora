@@ -4,15 +4,7 @@ import { Callout } from '@/components/docs/callout'
 
 export const metadata: Metadata = {
   title: 'Autocomplete — Quick start | Nexora Docs',
-  description: 'Set up Nexora smart autocomplete in VS Code',
-}
-
-function CodeBlock({ code, lang = 'json' }: { code: string; lang?: string }) {
-  return (
-    <pre className="bg-white/[0.04] border border-border/60 rounded-xl p-4 overflow-x-auto text-sm font-mono text-foreground/90 my-4">
-      <code>{code}</code>
-    </pre>
-  )
+  description: 'Set up Nexora autocomplete in your editor',
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -43,43 +35,33 @@ export default function AutocompleteQuickStartPage() {
 
       <h1 className="text-[2.5rem] font-bold tracking-tight mb-4 leading-[1.15]">Autocomplete — Quick start</h1>
       <p className="text-muted-foreground text-lg mb-10 leading-[1.7]">
-        Nexora autocomplete uses DeepSeek Flash in FIM (Fill-In-the-Middle) mode to suggest contextual code in real time. It runs automatically as you type, and is available from the <strong className="text-sky-400">Starter</strong> plan up.
+        Nexora autocomplete uses DeepSeek Flash in FIM (Fill-In-the-Middle) mode to suggest contextual code in real time. It runs automatically as you type, on every plan.
       </p>
 
-      <Callout type="warning">
-        Autocomplete requires the <strong>Starter plan or above</strong>. On the Free plan, only chat is available.
+      <Callout type="info">
+        On the Free plan, autocomplete works until your monthly credits are used up. From the <strong>Starter plan</strong> up, it is unlimited.
       </Callout>
 
       <div className="h-px bg-border/50 my-10" />
 
       <h2 className="text-2xl font-bold mb-5 mt-2">Turning it on</h2>
 
-      <Step n={1} title="Check you are on Starter or above">
+      <Step n={1} title="Sign in">
         <p>
-          Check your plan in the <a href="/dashboard" className="text-foreground/70 hover:underline">dashboard</a> → Subscription. If you are on Free, <a href="/checkout?plan=starter" className="text-foreground/70 hover:underline">upgrade to Starter</a>.
+          Autocomplete is on as soon as you are signed in. The Nexora item in the VS Code status bar shows a check mark when it is ready, and tells you when you need to sign in or have run out of credits.
         </p>
       </Step>
 
-      <Step n={2} title="Enable it in the VS Code settings">
-        <p>Open the VS Code settings (<kbd className="px-1.5 py-0.5 bg-white/[0.08] border border-border/60 rounded text-xs font-mono">Ctrl+,</kbd>) et recherchez <code className="px-1 py-0.5 bg-white/[0.06] rounded text-xs font-mono text-foreground/70">nexora</code>. Turn on:</p>
-        <CodeBlock lang="json" code={`{
-  "nexora.autocomplete.enabled": true,
-  "nexora.autocomplete.triggerDelay": 300,
-  "nexora.autocomplete.maxTokens": 128
-}`} />
+      <Step n={2} title="Turn it on or off">
+        <p>
+          Click the Nexora item in the status bar and choose whether autocomplete is enabled. The same choice is in the VS Code settings, under <code className="px-1 py-0.5 bg-white/[0.06] rounded text-xs font-mono text-foreground/70">nexora.enableTabAutocomplete</code>.
+        </p>
       </Step>
 
-      <Step n={3} title="Choose the target languages">
-        <p>By default Nexora autocompletes in every language. You can narrow that down:</p>
-        <CodeBlock lang="json" code={`{
-  "nexora.autocomplete.languages": [
-    "typescript",
-    "javascript",
-    "python",
-    "rust",
-    "go"
-  ]
-}`} />
+      <Step n={3} title="Leave some files out">
+        <p>
+          In the Nexora settings, open Settings › Autocomplete and list the file patterns to skip in <strong className="text-foreground">Disable autocomplete in files</strong>. Files that may hold secrets, such as <code className="px-1 py-0.5 bg-white/[0.06] rounded text-xs font-mono text-foreground/70">.env</code>, are always skipped.
+        </p>
       </Step>
 
       <Step n={4} title="Work with the suggestions">
@@ -105,9 +87,9 @@ export default function AutocompleteQuickStartPage() {
 
       <div className="space-y-4 mb-8">
         <div className="p-4 rounded-xl bg-white/[0.03] border border-border/50">
-          <h3 className="text-sm font-semibold mb-1">Mode FIM (Fill-In-the-Middle)</h3>
+          <h3 className="text-sm font-semibold mb-1">FIM mode (Fill-In-the-Middle)</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            The extension sends the text <em>before</em> and <em>after</em> your cursor to DeepSeek. The model fills in the missing middle, which gives far more accurate completions than simply predicting what comes next.
+            The extension sends the text <em>before</em> and <em>after</em> your cursor to DeepSeek, or to Codestral when DeepSeek is slow or unavailable. The model fills in the missing middle, which gives far more accurate completions than simply predicting what comes next.
           </p>
         </div>
         <div className="p-4 rounded-xl bg-white/[0.03] border border-border/50">
@@ -117,23 +99,12 @@ export default function AutocompleteQuickStartPage() {
           </p>
         </div>
         <div className="p-4 rounded-xl bg-white/[0.03] border border-border/50">
-          <h3 className="text-sm font-semibold mb-1">Token usage</h3>
+          <h3 className="text-sm font-semibold mb-1">Credits</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Each suggestion costs between 50 and 300 tokens depending on complexity. The trigger delay (<code className="text-foreground/70 font-mono text-xs">triggerDelay</code>) cuts down on wasted requests.
+            Suggestions do not use up your credits. On the Free plan they stop once your monthly credits are spent in chat; from Starter up they are unlimited.
           </p>
         </div>
       </div>
-
-      <Callout type="tip">
-        Raise <code className="font-mono text-xs">triggerDelay</code> to 500ms or more if suggestions fire too often and burn through your credits.
-      </Callout>
-
-      <div className="h-px bg-border/50 my-10" />
-
-      <h2 className="text-2xl font-bold mb-5 mt-2">Turning it off temporarily</h2>
-      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
-        Click the Nexora button in the VS Code status bar (bottom right) to toggle autocomplete on and off without touching the settings.
-      </p>
 
       <div className="h-px bg-border/50 my-10" />
 

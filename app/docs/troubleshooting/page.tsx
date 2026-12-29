@@ -52,6 +52,24 @@ export default function TroubleshootingPage() {
         ]}
       />
 
+      <H2 id="mcp">An MCP server does not appear</H2>
+      <Ul
+        items={[
+          'Use Plan or Agent mode: MCP servers are off in Chat.',
+          'Replace the placeholder <your-mcp-server> and save the file. Nothing starts before that.',
+          'Check that the command works in your terminal. Servers started with npx need Node.js.',
+          'Give each server a different name.',
+        ]}
+      />
+
+      <H2 id="hooks">A hook does not run</H2>
+      <Ul
+        items={[
+          'Open Settings › Tools › Hooks: it shows the active hooks, those waiting for your approval and the files that are not valid JSON.',
+          'Check the spelling of the event, including the capital letters: PreToolUse, not preToolUse.',
+        ]}
+      />
+
       <H2 id="logs">Logs</H2>
       <P>
         In VS Code, open View › Output and choose Nexora in the list: each request is logged there with its timing.

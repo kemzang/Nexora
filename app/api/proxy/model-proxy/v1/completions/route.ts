@@ -11,6 +11,7 @@ import { enArrierePlan } from '@/lib/arrierePlan'
 import { getUserPlan } from '@/lib/quota'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
 import {
+  attendrePremierMot,
   completerParLeChat,
   deepseekEnPause,
   mettreDeepseekEnPause,
@@ -347,6 +348,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: errorText }, { status: upstream.status })
     }
 
+    // « 200 » ne veut pas dire que le modele ecrit : DeepSeek peut faire
+    // patienter vingt secondes ensuite. Sans repli, on garde son flux tel quel.
+    let flux = upstream.body
+    if (stream && flux && cleDeRepli) {
+      flux = await attendrePremierMot(flux)
+      if (!flux) {
+        return (await parLeRepli('lent')) ?? reponseCompletions('', true, MODELE_DE_REPLI)
+      }
+    }
+
     // Seule la TAILLE du code envoye est gardee, jamais le code lui-meme.
     const jetonsEstimes = Math.ceil((prompt.length + String(suffix ?? '').length) / 4)
 
@@ -375,7 +386,7 @@ export async function POST(req: NextRequest) {
     )
 
     if (stream) {
-      return new NextResponse(upstream.body, {
+      return new NextResponse(flux, {
         headers: {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache',

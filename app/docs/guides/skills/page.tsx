@@ -169,6 +169,33 @@ See checklist.md for the full list.`}
 
       <div className="h-px bg-border/50 my-10" />
 
+      <h2 id="plugins" className="text-2xl font-bold mb-5 mt-2 scroll-mt-24">
+        Adding skills from a plugin
+      </h2>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
+        Many public GitHub repositories share skills as Claude Code plugins, and
+        Nexora can import them. In Settings › Skills, open Plugins, paste a
+        repository such as <code>anthropics/skills</code> and click Read. Then
+        choose Add skills next to a plugin, for this project or for all your
+        projects.
+      </p>
+      <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
+        Only skills are imported. A plugin&apos;s commands, agents and hooks are
+        specific to Claude Code and are left out. If a plugin contains an MCP
+        server, add that server yourself: see{' '}
+        <Link href="/docs/tools#mcp" className="underline underline-offset-2">
+          MCP servers
+        </Link>
+        .
+      </p>
+
+      <Callout type="warning">
+        The agent follows the instructions in a skill. Only import from
+        repositories you trust.
+      </Callout>
+
+      <div className="h-px bg-border/50 my-10" />
+
       <h2 className="text-2xl font-bold mb-5 mt-2">Checking it works</h2>
       <p className="text-base text-muted-foreground mb-5 leading-[1.75]">
         Ask something a skill covers. In agent mode, you will see a{' '}

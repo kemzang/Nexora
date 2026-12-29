@@ -62,6 +62,16 @@ export default function TroubleshootingPage() {
         ]}
       />
 
+      <H2 id="mcp-account">An MCP server asks for an account or refuses the key</H2>
+      <Ul
+        items={[
+          '“Needs you to sign in”: click Sign in next to the server in Settings › Tools › MCP servers. If the page was closed or expired, click again.',
+          '“Needs an access token”: the service, such as GitHub, has no sign-in page for apps. Create a token on its site and add it as described in Tools and MCP.',
+          '“Refused the key or token”: the token has expired, was revoked or lacks the right access. Create a new one.',
+          '“Has unresolved secrets”: the name used in the server file is missing from the .env file in the .nexora folder of your home folder. Check the spelling, then reload the server.',
+        ]}
+      />
+
       <H2 id="hooks">A hook does not run</H2>
       <Ul
         items={[

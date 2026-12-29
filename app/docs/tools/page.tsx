@@ -95,18 +95,8 @@ mcpServers:
     args: ["-y", "@modelcontextprotocol/server-everything"]`}
       />
       <P>
-        Save, then ask in Agent mode: &quot;use the get-sum tool to add 1234 and 5678&quot;. The answer is 6912. For a
-        server reached over the network, give its address instead of a command:
+        Save, then ask in Agent mode: &quot;use the get-sum tool to add 1234 and 5678&quot;. The answer is 6912.
       </P>
-      <Pre
-        code={`name: Remote server
-version: 0.0.1
-schema: v1
-mcpServers:
-  - name: My service
-    type: streamable-http
-    url: https://example.com/mcp`}
-      />
       <Callout type="tip">
         You can also paste the JSON written for Claude or Cursor, the one that starts with <C>mcpServers</C>, in place of
         the whole file. Keep the quotes around a package name that starts with <C>@</C>.
@@ -116,10 +106,78 @@ mcpServers:
           'Once the file is saved, the server starts and its tools appear in Settings › Tools, each with its own policy.',
           'Give each server its own name: when two have the same one, only the first is used.',
           'A file with a mistake shows an error that says what is missing.',
-          'Servers that need a login (OAuth) show a Connect button.',
           'MCP tools are only available in Plan and Agent mode, like built-in tools.',
         ]}
       />
+
+      <H2 id="mcp-remote">Remote servers and accounts</H2>
+      <P>
+        Many services host their own MCP server. Give its address instead of a command. This one, DeepWiki, answers
+        questions about public GitHub repositories and needs no account:
+      </P>
+      <Pre
+        code={`name: DeepWiki
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: DeepWiki
+    type: http
+    url: https://mcp.deepwiki.com/mcp`}
+      />
+      <P>Use the same file for these services, with their own name and address:</P>
+      <Table
+        head={['Service', 'Access', 'Address']}
+        rows={[
+          ['Context7', 'No account', <C key="1">https://mcp.context7.com/mcp</C>],
+          ['Microsoft Learn', 'No account', <C key="2">https://learn.microsoft.com/api/mcp</C>],
+          ['GitLab', 'Sign in', <C key="3">https://gitlab.com/api/v4/mcp</C>],
+          ['Notion', 'Sign in', <C key="4">https://mcp.notion.com/mcp</C>],
+          ['Linear', 'Sign in', <C key="5">https://mcp.linear.app/mcp</C>],
+          ['Sentry', 'Sign in', <C key="6">https://mcp.sentry.dev/mcp</C>],
+          ['GitHub', 'Access token', <C key="7">https://api.githubcopilot.com/mcp/</C>],
+        ]}
+      />
+      <P>
+        When a service needs your account, a Sign in button appears next to its name in Settings › Tools › MCP servers.
+        Click it, approve access in your browser, then go back to your editor: the tools are there. If you closed the
+        page, click Open sign-in page again. To disconnect the account, open the menu next to the server and choose
+        Logout.
+      </P>
+      <Callout type="info">
+        If there is no Sign in button, update Nexora. Some services also limit MCP to certain plans, or ask an
+        administrator to turn it on first.
+      </Callout>
+
+      <H2 id="mcp-token">GitHub and other access tokens</H2>
+      <P>
+        GitHub works with an access token instead of a sign-in page.{' '}
+        <a
+          className="underline underline-offset-2"
+          href="https://github.com/settings/personal-access-tokens"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Create one on GitHub
+        </a>{' '}
+        and give it only the access you need. Save it outside your project, in the file <C>.nexora/.env</C> of your home
+        folder:
+      </P>
+      <Pre code={`GITHUB_TOKEN=your-token`} />
+      <P>Then use its name in the server file:</P>
+      <Pre
+        code={`name: GitHub
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: GitHub
+    type: http
+    url: https://api.githubcopilot.com/mcp/
+    apiKey: \${{ secrets.GITHUB_TOKEN }}`}
+      />
+      <Callout type="warning">
+        Do not write the token itself in <C>.nexora/mcpServers/</C>. That folder is part of your project, so the token
+        could end up in your repository.
+      </Callout>
     </DocArticle>
   )
 }

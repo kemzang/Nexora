@@ -11,6 +11,16 @@ import { SiteFooter } from '@/components/patterns/site-footer'
 
 const CURRENT_ENTRIES = [
   {
+    icon: Cpu,
+    title: 'MCP servers that use your account',
+    desc: 'Connect GitLab, Notion, Linear or Sentry with a Sign in button, in VS Code and JetBrains. GitHub works with an access token. Nexora renews the connection when the service allows it, and tells you what to do when it cannot.',
+  },
+  {
+    icon: Sparkles,
+    title: 'More plugins to import skills from',
+    desc: 'Plugins hosted in another GitHub repository can now be imported directly. Only the skills a plugin declares are added, with their images and fonts intact.',
+  },
+  {
     icon: ShieldCheck,
     title: 'Hooks: your own rules, applied every time',
     desc: 'Run your own commands at set moments of the agent’s work: block a file, format after an edit, run the tests before finishing. Hooks that come with a project stay off until you allow them.',

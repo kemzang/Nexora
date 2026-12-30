@@ -24,6 +24,7 @@ const SECTIONS = [
 ]
 
 const SUBPROCESSORS = [
+  { name: 'Vercel', role: "Hosting of the website and of the API used by the extension, the JetBrains plugin and the CLI. Requests pass through its servers." },
   { name: 'Supabase', role: "Database hosting, authentication and storage of the user account." },
   { name: 'Paddle', role: "Merchant of Record: handles card payments, international VAT/taxes and invoicing. Nexora does not store your card details." },
   { name: 'Resend', role: "Sending transactional emails (payment confirmation, account notifications)." },
@@ -42,7 +43,7 @@ export default function PrivacyPage() {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-brand-radial" />
         <div className="relative max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground mb-8">Last updated: 29 December 2026</p>
+          <p className="text-sm text-muted-foreground mb-8">Last updated: 30 December 2026</p>
         </div>
 
         <div className="relative flex flex-col lg:flex-row gap-12">

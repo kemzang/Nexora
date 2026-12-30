@@ -4,7 +4,7 @@
  * dedicated /fim/completions path (Nexora IDE, some autocomplete clients).
  * Behaviour is identical — DeepSeek beta URL is used automatically.
  */
-export { POST } from '../../completions/route'
+export { GET, POST } from '../../completions/route'
 export const runtime = 'nodejs'
 
 // Duree max de la fonction. 60 s est le plafond du plan Vercel Hobby, donc

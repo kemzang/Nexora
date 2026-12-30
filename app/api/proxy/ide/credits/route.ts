@@ -129,15 +129,17 @@ async function repondre(
   email: string | null,
 ) {
   let blocage: string | null = null
+  let aActiver = false
   if (plan === 'free') {
     try {
       const raison = await raisonBlocageGratuit(supabase, userId)
       blocage = raison ? messageBlocage(raison) : null
+      aActiver = raison === 'unlinked'
     } catch {
       blocage = null
     }
   }
-  return buildResponse(plan, used, periodEnd, createdAt, periodStart, email, blocage)
+  return buildResponse(plan, used, periodEnd, createdAt, periodStart, email, blocage, aActiver)
 }
 
 function buildResponse(
@@ -148,6 +150,7 @@ function buildResponse(
   periodStart: string | null,
   email: string | null = null,
   blocage: string | null = null,
+  aActiver = false,
 ) {
   const planConfig = PLANS[plan]
   const limit = planConfig?.tokensPerMonth ?? 1000
@@ -184,6 +187,9 @@ function buildResponse(
     email,
     // Pourquoi ce compte gratuit n'a pas de credits, ou null.
     freeCreditsBlocked: blocage,
+    // Il suffit de se connecter depuis l'editeur. Les autres raisons ne sont
+    // pas distinguees : les nommer aiderait a les contourner.
+    freeCreditsToActivate: aActiver,
     pctUsed: blocage ? 100 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
   })
 }

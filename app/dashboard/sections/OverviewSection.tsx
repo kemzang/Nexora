@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Zap, Key, BarChart3, Star, ArrowRight, Bot, TrendingUp, Clock, CreditCard, Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
-import { blocageGratuit } from '@/lib/blocage-gratuit-client'
+import { blocageGratuit, type BlocageGratuit } from '@/lib/blocage-gratuit-client'
+import { jaugeCredits } from '@/lib/jauge-credits'
 import { useAuth } from '@/hooks/use-auth'
 import { PLANS } from '@/lib/models'
 import { quotaWindow } from '@/lib/billingWindow'
@@ -20,7 +21,6 @@ interface OverviewSectionProps {
 }
 
 interface DashboardStats {
-  tokensRemaining: number
   tokensTotal: number
   apiKeysCount: number
   monthlyTokens: number
@@ -29,7 +29,7 @@ interface DashboardStats {
   planSlug: string
   renewalDate: string | null
   /** Pourquoi ce compte gratuit n'a pas de credits (verdict du serveur). */
-  blocage: string | null
+  blocage: BlocageGratuit | null
 }
 
 function StatSkeleton() {
@@ -50,7 +50,6 @@ function StatSkeleton() {
 export default function OverviewSection({ user, onNavigate }: OverviewSectionProps) {
   const { user: authUser } = useAuth()
   const [stats, setStats] = useState<DashboardStats>({
-    tokensRemaining: 0,
     tokensTotal: 1000,
     apiKeysCount: 0,
     monthlyTokens: 0,
@@ -161,14 +160,9 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       // l'utilisateur seul : comparer une conso individuelle a un plafond
       // collectif donnerait un pourcentage faux.
       const consoAffichee = org ? org.credits.used : tokensUsed
-      const blocage = org ? null : blocageResult
+      const blocage = planSlug === 'free' ? blocageResult : null
 
       setStats({
-        tokensRemaining: org
-          ? org.credits.remaining
-          : blocage
-            ? 0
-            : Math.max(0, tokensPerMonth - tokensUsed),
         tokensTotal: tokensPerMonth,
         apiKeysCount: keysResult.count ?? 0,
         monthlyTokens: consoAffichee,
@@ -185,7 +179,12 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
     }
   }
 
-  const usagePercent = stats.tokensTotal > 0 ? Math.min(100, Math.round((stats.monthlyTokens / stats.tokensTotal) * 100)) : 0
+  const jauge = jaugeCredits({
+    limite: stats.tokensTotal,
+    utilises: stats.monthlyTokens,
+    bloque: !!stats.blocage,
+  })
+  const usagePercent = jauge.pourcent
 
   const statCards = [
     {
@@ -194,10 +193,14 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       // pour décider, le détail brut passe en sous-texte (même logique que
       // le badge de l'extension : plan + % d'abord, chiffres au clic).
       label: 'Credits remaining',
-      value: stats.blocage ? '0%' : `${Math.max(0, 100 - usagePercent)}%`,
+      value: stats.blocage
+        ? stats.blocage.aActiver
+          ? 'To activate'
+          : '0%'
+        : `${Math.max(0, 100 - usagePercent)}%`,
       sub:
-        stats.blocage ??
-        `${stats.tokensRemaining.toLocaleString('en-US')} of ${stats.tokensTotal.toLocaleString('en-US')} this month`,
+        stats.blocage?.message ??
+        `${jauge.restant.toLocaleString('en-US')} of ${stats.tokensTotal.toLocaleString('en-US')} this month`,
       icon: Zap,
       color: 'text-warning',
       bg: 'from-warning-surface to-warning-surface',
@@ -234,7 +237,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
       value: stats.planName,
       sub: stats.renewalDate
         ? `Renews on ${new Date(stats.renewalDate).toLocaleDateString('en-US')}`
-        : 'Plan gratuit',
+        : 'Free plan',
       icon: Star,
       color: 'text-foreground/70',
       bg: 'from-muted to-muted/50',
@@ -290,7 +293,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  <span className="text-sm font-medium">Quota mensuel</span>
+                  <span className="text-sm font-medium">Monthly quota</span>
                 </div>
                 <span className="text-xs text-muted-foreground">{stats.monthlyTokens.toLocaleString('en-US')} / {stats.tokensTotal.toLocaleString('en-US')} tokens</span>
               </div>
@@ -299,7 +302,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
                   initial={{ width: 0 }}
                   animate={{ width: `${usagePercent}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
-                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
+                  className={`h-full rounded-full ${jauge.alerte ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-2">{usagePercent}% used this month</p>
@@ -373,7 +376,7 @@ export default function OverviewSection({ user, onNavigate }: OverviewSectionPro
             <CardContent className="space-y-4">
               {[
                 { step: 1, title: 'Install the extension', desc: 'Add Nexora to VS Code', done: false },
-                { step: 2, title: 'Create an API key', desc: 'Generate your access key', done: stats.apiKeysCount > 0 },
+                { step: 2, title: 'Sign in from the extension', desc: 'Activates your free credits', done: !stats.blocage && (stats.apiKeysCount > 0 || stats.monthlyRequests > 0) },
                 { step: 3, title: 'Start coding', desc: 'Use AI in your editor', done: stats.monthlyRequests > 0 },
               ].map((item) => (
                 <div key={item.step} className="flex items-start gap-3 group">

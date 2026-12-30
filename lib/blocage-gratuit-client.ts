@@ -1,5 +1,11 @@
 import { supabase } from '@/lib/supabase/client'
 
+export interface BlocageGratuit {
+  message: string
+  /** Credits en attente d'une premiere connexion depuis l'editeur ou la CLI. */
+  aActiver: boolean
+}
+
 /**
  * Pourquoi ce compte gratuit n'a pas de credits, ou null : le verdict du
  * serveur, le meme que celui du proxy de chat.
@@ -9,7 +15,7 @@ import { supabase } from '@/lib/supabase/client'
  * se faisait refuser dans l'editeur. En cas d'erreur, null : on n'affiche
  * pas un blocage qu'on n'a pas pu verifier.
  */
-export async function blocageGratuit(): Promise<string | null> {
+export async function blocageGratuit(): Promise<BlocageGratuit | null> {
   try {
     const {
       data: { session },
@@ -20,7 +26,9 @@ export async function blocageGratuit(): Promise<string | null> {
     })
     if (!res.ok) return null
     const body = await res.json()
-    return typeof body?.freeCreditsBlocked === 'string' ? body.freeCreditsBlocked : null
+    return typeof body?.freeCreditsBlocked === 'string'
+      ? { message: body.freeCreditsBlocked, aActiver: body.freeCreditsToActivate === true }
+      : null
   } catch {
     return null
   }

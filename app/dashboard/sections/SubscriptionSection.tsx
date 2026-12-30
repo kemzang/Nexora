@@ -9,7 +9,8 @@ import {
   Calendar, RefreshCw, AlertCircle
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
-import { blocageGratuit } from '@/lib/blocage-gratuit-client'
+import { blocageGratuit, type BlocageGratuit } from '@/lib/blocage-gratuit-client'
+import { jaugeCredits } from '@/lib/jauge-credits'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { MODELS, PLANS, type PlanId } from '@/lib/models'
@@ -23,13 +24,13 @@ interface SubscriptionData {
   planSlug: string
   price: number
   tokensPerMonth: number
-  tokensRemaining: number
+  tokensUsed: number
   renewalDate: string | null
   status: string
   features: string[]
   cancelAtPeriodEnd: boolean
   /** Pourquoi ce compte gratuit n'a pas de credits (verdict du serveur). */
-  blocage?: string | null
+  blocage?: BlocageGratuit | null
 }
 
 /**
@@ -251,7 +252,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
           planSlug: 'team',
           price: 0,
           tokensPerMonth: org.credits.limit,
-          tokensRemaining: org.credits.remaining,
+          tokensUsed: org.credits.used,
           renewalDate: null,
           status: 'active',
           features: [`${org.seats} seats`, 'Shared pool of credits'],
@@ -272,8 +273,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
           planSlug: plan.slug || 'free',
           price: plan.price || 0,
           tokensPerMonth,
-          tokensRemaining:
-            plan.slug === 'free' && blocageResult ? 0 : Math.max(0, tokensPerMonth - tokensUsed),
+          tokensUsed,
           blocage: plan.slug === 'free' ? blocageResult : null,
           renewalDate: data.current_period_end,
           status: data.status,
@@ -291,7 +291,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
           planSlug: freePlan.id,
           price: freePlan.price,
           tokensPerMonth: freePlan.tokensPerMonth,
-          tokensRemaining: blocageResult ? 0 : Math.max(0, freePlan.tokensPerMonth - tokensUsed),
+          tokensUsed,
           blocage: blocageResult,
           renewalDate: null,
           status: 'active',
@@ -351,7 +351,11 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
   }
 
   const currentPlanIdx = PLAN_ORDER.indexOf(sub?.planSlug || 'free')
-  const usagePercent = sub ? Math.min(100, Math.round(((sub.tokensPerMonth - sub.tokensRemaining) / sub.tokensPerMonth) * 100)) : 0
+  const jauge = jaugeCredits({
+    limite: sub?.tokensPerMonth ?? 0,
+    utilises: sub?.tokensUsed ?? 0,
+    bloque: !!sub?.blocage,
+  })
 
   const currentSlug = sub?.planSlug || 'free'
   const plansToShow = [
@@ -389,7 +393,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
             <div className="flex items-start justify-between gap-4 mb-5">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-primary flex items-center justify-center">
-                  <Zap className="w-7 h-7 text-white" />
+                  <Zap className="w-7 h-7 text-primary-foreground" />
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium mb-1">Current plan</p>
@@ -412,19 +416,29 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Credits used this month</span>
                 <span className="text-foreground font-medium">
-                  {(sub.tokensPerMonth - sub.tokensRemaining).toLocaleString('en-US')} / {sub.tokensPerMonth.toLocaleString('en-US')}
+                  {sub.blocage
+                    ? sub.blocage.aActiver
+                      ? 'Not activated yet'
+                      : 'Not available'
+                    : `${jauge.utilises.toLocaleString('en-US')} / ${sub.tokensPerMonth.toLocaleString('en-US')}`}
                 </span>
               </div>
               <div className="h-2 bg-white/[0.06] rounded-full overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${usagePercent}%` }}
+                  animate={{ width: `${jauge.pourcent}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
-                  className={`h-full rounded-full ${usagePercent > 80 ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
+                  className={`h-full rounded-full ${jauge.alerte ? 'bg-gradient-to-r from-warning-surface to-red-500' : 'bg-primary'}`}
                 />
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{sub.blocage ?? `${sub.tokensRemaining.toLocaleString('en-US')} credits remaining`}</span>
+                <span>
+                  {sub.blocage
+                    ? sub.blocage.aActiver
+                      ? `${sub.tokensPerMonth.toLocaleString('en-US')} free credits waiting for you`
+                      : sub.blocage.message
+                    : `${jauge.restant.toLocaleString('en-US')} credits remaining`}
+                </span>
                 {sub.renewalDate && (
                   <span className="flex items-center gap-1">
                     <RefreshCw className="w-3 h-3" />
@@ -434,10 +448,24 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
               </div>
             </div>
 
-            {usagePercent > 80 && (
+            {sub.blocage?.aActiver && (
+              <div className="mt-4 flex items-center gap-2 text-xs text-foreground bg-muted border border-border rounded-lg px-3 py-2">
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {sub.blocage.message}{' '}
+                  <Link href="/#platforms" className="underline underline-offset-2">
+                    Get Nexora
+                  </Link>
+                </span>
+              </div>
+            )}
+
+            {jauge.alerte && (
               <div className="mt-4 flex items-center gap-2 text-xs text-warning bg-warning-surface border border-warning-border rounded-lg px-3 py-2">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                You are approaching your monthly limit. Consider upgrading.
+                {jauge.alerte === 'epuise'
+                  ? 'You have used all your credits for this month. Consider upgrading.'
+                  : 'You are approaching your monthly limit. Consider upgrading.'}
               </div>
             )}
 

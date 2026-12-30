@@ -158,6 +158,23 @@ async function checkMonthlyLimit(userId: string, plan: PlanId): Promise<string |
   return usage >= planLimit ? planLimit.toString() : null
 }
 
+/**
+ * L'editeur previent qu'une suggestion va suivre, des la premiere touche.
+ *
+ * La fonction demarre et le compte se met en cache : la vraie demande, une
+ * demi-seconde plus tard, ne paie plus ni l'un ni l'autre. Aucun modele n'est
+ * appele et rien n'est compte.
+ */
+export async function GET(req: NextRequest) {
+  const authHeader = req.headers.get('Authorization')
+  const userId = authHeader?.startsWith('Bearer ')
+    ? await verifyToken(authHeader.split(' ')[1]).catch(() => null)
+    : null
+  if (!userId) return new NextResponse(null, { status: 401 })
+  await getUserPlan(userId).catch(() => null)
+  return new NextResponse(null, { status: 204 })
+}
+
 export async function POST(req: NextRequest) {
   /*
    * Ou passe le temps avant le premier octet ?

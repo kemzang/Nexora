@@ -117,7 +117,8 @@ export async function POST(req: NextRequest) {
 
     if (!upstream.ok) {
       const err = await upstream.text()
-      return NextResponse.json({ error: err }, { status: upstream.status })
+      console.error(`[embeddings] upstream error ${upstream.status}:`, err.slice(0, 500))
+      return NextResponse.json({ error: `Embeddings are temporarily unavailable (${upstream.status}).` }, { status: upstream.status })
     }
 
     const data = await upstream.json()

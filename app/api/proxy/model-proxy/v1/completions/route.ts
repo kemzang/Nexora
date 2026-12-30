@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
     const fimRoute = FIM_ROUTES[model as FimModelId]
     if (!fimRoute) {
       return NextResponse.json(
-        { error: `FIM not supported for model "${model}". Supported: ${Object.keys(FIM_ROUTES).join(', ')}` },
+        { error: `The model "${model}" does not support autocomplete.` },
         { status: 400 }
       )
     }
@@ -332,7 +332,8 @@ export async function POST(req: NextRequest) {
       mettreDeepseekEnPause()
       const r = await parLeRepli(String(upstream.status))
       if (r) return r
-      return NextResponse.json({ error: errorText }, { status: upstream.status })
+      // Le texte du fournisseur nomme NOS comptes : il reste dans les journaux.
+      return NextResponse.json({ error: `Autocomplete is temporarily unavailable (${upstream.status}).` }, { status: upstream.status })
     }
 
     if (!upstream.ok) {
@@ -345,7 +346,8 @@ export async function POST(req: NextRequest) {
         )
       }
       console.error(`FIM upstream error [${upstream.status}]:`, errorText)
-      return NextResponse.json({ error: errorText }, { status: upstream.status })
+      // Le texte du fournisseur nomme NOS comptes : il reste dans les journaux.
+      return NextResponse.json({ error: `Autocomplete is temporarily unavailable (${upstream.status}).` }, { status: upstream.status })
     }
 
     // « 200 » ne veut pas dire que le modele ecrit : DeepSeek peut faire

@@ -53,6 +53,8 @@ export type Translations = {
     cta: Record<string, string>
     planFeatures: Record<string, string[]>
     period: string
+    /** A cote de chaque prix : la taxe du pays s'ajoute au paiement. */
+    taxe: string
     models: Record<string, string>
     /** Libelles du selecteur Individual / Team & Enterprise. */
     tabs: { individual: string; team: string }
@@ -66,33 +68,19 @@ export type Translations = {
   }
   checkout: {
     back: string
-    planSelected: string
-    title: string
-    subtitle: string
-    country: string
-    method: string
-    card: string
-    momo: string
-    phone: string
-    phonePlaceholder: string
-    cardName: string
-    cardNumber: string
-    expiry: string
-    cvv: string
-    operator: string
-    accepted: string
-    submit: string
-    submitFree: string
-    processing: string
-    securePayment: string
-    tls: string
-    searchCountry: string
-    noCountry: string
-    holder: string
-    exp: string
-    digits: string
-    valid: string
-    mobilePrompt: string
+    parMois: string
+    taxeEnPlus: string
+    aPayer: string
+    sousTotal: string
+    remise: string
+    tva: string
+    taxe: string
+    total: string
+    annulation: string
+    politique: string
+    chargement: string
+    recharger: string
+    connexion: { titre: string; texte: string; creer: string; seConnecter: string }
     dejaAbonne: {
       memePlan: string
       autrePlan: string
@@ -100,16 +88,6 @@ export type Translations = {
       lien: string
     }
     errors: {
-      cardName: string
-      cardNumber: string
-      expiry: string
-      expiryMonth: string
-      expired: string
-      cvv: string
-      phone: string
-      phoneLength: string
-      operator: string
-      duplicate: string
       connection: string
       initError: string
     }
@@ -207,6 +185,7 @@ const fr: Translations = {
     subtitle: 'Commencez gratuitement et passez à un plan supérieur quand vous êtes prêt',
     popular: 'Populaire',
     period: '/mois',
+    taxe: '+ TVA',
     cta: {
       free: 'Commencer',
       starter: 'Choisir Starter',
@@ -255,33 +234,24 @@ const fr: Translations = {
   },
   checkout: {
     back: 'Retour aux tarifs',
-    planSelected: 'Plan sélectionné',
-    title: 'Paiement sécurisé',
-    subtitle: 'Vos données sont protégées par chiffrement TLS',
-    country: 'Pays',
-    method: 'Méthode de paiement',
-    card: 'Carte bancaire',
-    momo: 'Mobile Money',
-    phone: 'Numéro de téléphone',
-    phonePlaceholder: 'Votre numéro',
-    cardName: 'Nom du titulaire',
-    cardNumber: 'Numéro de carte',
-    expiry: "Date d'expiration",
-    cvv: 'CVV / CVC',
-    operator: 'Opérateur Mobile Money',
-    accepted: 'Cartes acceptées :',
-    submit: 'Payer',
-    submitFree: 'Activer gratuitement',
-    processing: 'Traitement en cours...',
-    securePayment: 'Paiement sécurisé',
-    tls: 'Chiffrement TLS',
-    searchCountry: 'Rechercher un pays...',
-    noCountry: 'Aucun pays trouvé',
-    holder: 'Titulaire',
-    exp: 'Exp.',
-    digits: 'chiffres',
-    valid: '✓ Valide',
-    mobilePrompt: 'Validez le paiement sur votre téléphone',
+    parMois: 'par mois',
+    taxeEnPlus: 'par mois, plus la TVA de votre pays',
+    aPayer: 'à payer aujourd’hui, puis {montant} par mois dès le {date}',
+    sousTotal: 'Sous-total',
+    remise: 'Remise',
+    tva: 'TVA',
+    taxe: 'Taxes',
+    total: 'Total aujourd’hui',
+    annulation: 'Annulation à tout moment depuis votre tableau de bord.',
+    politique: 'Politique de remboursement',
+    chargement: 'Ouverture du paiement sécurisé…',
+    recharger: 'Recharger la page',
+    connexion: {
+      titre: 'Créez votre compte pour continuer',
+      texte: 'Votre forfait sera lié à ce compte. Vous revenez ici juste après.',
+      creer: 'Créer un compte',
+      seConnecter: 'J’ai déjà un compte',
+    },
     dejaAbonne: {
       memePlan: 'Vous avez déjà {actuel} jusqu’au {date}. Payer maintenant relance un mois aujourd’hui, et les jours restants ne sont pas reportés.',
       autrePlan: 'Vous avez {actuel} jusqu’au {date}. Si vous payez maintenant, {voulu} le remplace aujourd’hui et les jours restants ne sont pas reportés.',
@@ -289,18 +259,8 @@ const fr: Translations = {
       lien: 'Ouvrir mon abonnement',
     },
     errors: {
-      cardName: 'Veuillez saisir le nom du titulaire',
-      cardNumber: 'Numéro de carte incomplet (16 chiffres requis)',
-      expiry: "Date d'expiration invalide (MM/AA)",
-      expiryMonth: "Mois d'expiration invalide",
-      expired: 'Carte expirée',
-      cvv: 'CVV incomplet (3 chiffres requis)',
-      phone: 'Numéro de téléphone requis',
-      phoneLength: 'Le numéro doit contenir {length} chiffres',
-      operator: 'Sélectionnez un opérateur Mobile Money',
-      duplicate: 'Vous êtes déjà abonné à ce plan ce mois-ci',
-      connection: 'Erreur de connexion. Vérifiez votre réseau.',
-      initError: "Erreur d'initialisation du paiement",
+      connection: 'Le paiement ne s’est pas ouvert. Vérifiez votre connexion ou désactivez votre bloqueur de publicités, puis rechargez la page.',
+      initError: 'Le paiement n’a pas pu démarrer. Rechargez la page. Si cela continue, écrivez-nous.',
     },
   },
 }
@@ -396,6 +356,7 @@ const en: Translations = {
     subtitle: 'Start for free and upgrade when you are ready',
     popular: 'Popular',
     period: '/month',
+    taxe: '+ tax',
     cta: {
       free: 'Get started',
       starter: 'Choose Starter',
@@ -444,33 +405,24 @@ const en: Translations = {
   },
   checkout: {
     back: 'Back to pricing',
-    planSelected: 'Selected plan',
-    title: 'Secure payment',
-    subtitle: 'Your data is protected by TLS encryption',
-    country: 'Country',
-    method: 'Payment method',
-    card: 'Credit / Debit card',
-    momo: 'Mobile Money',
-    phone: 'Phone number',
-    phonePlaceholder: 'Your number',
-    cardName: 'Cardholder name',
-    cardNumber: 'Card number',
-    expiry: 'Expiration date',
-    cvv: 'CVV / CVC',
-    operator: 'Mobile Money operator',
-    accepted: 'Accepted cards:',
-    submit: 'Pay',
-    submitFree: 'Activate for free',
-    processing: 'Processing...',
-    securePayment: 'Secure payment',
-    tls: 'TLS Encryption',
-    searchCountry: 'Search country...',
-    noCountry: 'No country found',
-    holder: 'Cardholder',
-    exp: 'Exp.',
-    digits: 'digits',
-    valid: '✓ Valid',
-    mobilePrompt: 'Confirm the payment on your phone',
+    parMois: 'per month',
+    taxeEnPlus: 'per month, plus your country’s tax',
+    aPayer: 'due today, then {montant} per month from {date}',
+    sousTotal: 'Subtotal',
+    remise: 'Discount',
+    tva: 'VAT',
+    taxe: 'Tax',
+    total: 'Total today',
+    annulation: 'Cancel anytime from your dashboard.',
+    politique: 'Refund policy',
+    chargement: 'Opening secure payment…',
+    recharger: 'Reload the page',
+    connexion: {
+      titre: 'Create your account to continue',
+      texte: 'Your plan will be linked to this account. You come right back here.',
+      creer: 'Create an account',
+      seConnecter: 'I already have an account',
+    },
     dejaAbonne: {
       memePlan: 'You already have {actuel} until {date}. Paying now starts a new month today, and the remaining days are not carried over.',
       autrePlan: 'You have {actuel} until {date}. If you pay now, {voulu} replaces it today and the remaining days are not carried over.',
@@ -478,18 +430,8 @@ const en: Translations = {
       lien: 'Open my subscription',
     },
     errors: {
-      cardName: 'Please enter the cardholder name',
-      cardNumber: 'Incomplete card number (16 digits required)',
-      expiry: 'Invalid expiration date (MM/YY)',
-      expiryMonth: 'Invalid expiration month',
-      expired: 'Card is expired',
-      cvv: 'Incomplete CVV (3 digits required)',
-      phone: 'Phone number is required',
-      phoneLength: 'Number must contain {length} digits',
-      operator: 'Select a Mobile Money operator',
-      duplicate: 'You are already subscribed to this plan this month',
-      connection: 'Connection error. Check your network.',
-      initError: 'Payment initialization error',
+      connection: 'The payment form did not open. Check your connection or turn off your ad blocker, then reload the page.',
+      initError: 'The payment could not start. Reload the page. If it keeps happening, contact us.',
     },
   },
 }
@@ -585,6 +527,7 @@ const es: Translations = {
     subtitle: 'Comienza gratis y actualiza cuando estés listo',
     popular: 'Popular',
     period: '/mes',
+    taxe: '+ IVA',
     cta: {
       free: 'Comenzar',
       starter: 'Elegir Starter',
@@ -633,33 +576,24 @@ const es: Translations = {
   },
   checkout: {
     back: 'Volver a precios',
-    planSelected: 'Plan seleccionado',
-    title: 'Pago seguro',
-    subtitle: 'Tus datos están protegidos con cifrado TLS',
-    country: 'País',
-    method: 'Método de pago',
-    card: 'Tarjeta bancaria',
-    momo: 'Mobile Money',
-    phone: 'Número de teléfono',
-    phonePlaceholder: 'Tu número',
-    cardName: 'Nombre del titular',
-    cardNumber: 'Número de tarjeta',
-    expiry: 'Fecha de expiración',
-    cvv: 'CVV / CVC',
-    operator: 'Operador Mobile Money',
-    accepted: 'Tarjetas aceptadas:',
-    submit: 'Pagar',
-    submitFree: 'Activar gratis',
-    processing: 'Procesando...',
-    securePayment: 'Pago seguro',
-    tls: 'Cifrado TLS',
-    searchCountry: 'Buscar país...',
-    noCountry: 'No se encontró país',
-    holder: 'Titular',
-    exp: 'Exp.',
-    digits: 'dígitos',
-    valid: '✓ Válido',
-    mobilePrompt: 'Confirma el pago en tu teléfono',
+    parMois: 'al mes',
+    taxeEnPlus: 'al mes, más el IVA de tu país',
+    aPayer: 'a pagar hoy, luego {montant} al mes desde el {date}',
+    sousTotal: 'Subtotal',
+    remise: 'Descuento',
+    tva: 'IVA',
+    taxe: 'Impuestos',
+    total: 'Total hoy',
+    annulation: 'Cancela cuando quieras desde tu panel.',
+    politique: 'Política de reembolso',
+    chargement: 'Abriendo el pago seguro…',
+    recharger: 'Recargar la página',
+    connexion: {
+      titre: 'Crea tu cuenta para continuar',
+      texte: 'Tu plan quedará vinculado a esta cuenta. Volverás aquí enseguida.',
+      creer: 'Crear una cuenta',
+      seConnecter: 'Ya tengo una cuenta',
+    },
     dejaAbonne: {
       memePlan: 'Ya tienes {actuel} hasta el {date}. Si pagas ahora, empieza un mes nuevo hoy y los días restantes no se conservan.',
       autrePlan: 'Tienes {actuel} hasta el {date}. Si pagas ahora, {voulu} lo reemplaza hoy y los días restantes no se conservan.',
@@ -667,18 +601,8 @@ const es: Translations = {
       lien: 'Abrir mi suscripción',
     },
     errors: {
-      cardName: 'Por favor ingresa el nombre del titular',
-      cardNumber: 'Número de tarjeta incompleto (16 dígitos requeridos)',
-      expiry: 'Fecha de expiración inválida (MM/AA)',
-      expiryMonth: 'Mes de expiración inválido',
-      expired: 'Tarjeta vencida',
-      cvv: 'CVV incompleto (3 dígitos requeridos)',
-      phone: 'Número de teléfono requerido',
-      phoneLength: 'El número debe contener {length} dígitos',
-      operator: 'Selecciona un operador Mobile Money',
-      duplicate: 'Ya estás suscrito a este plan este mes',
-      connection: 'Error de conexión. Verifica tu red.',
-      initError: 'Error al inicializar el pago',
+      connection: 'El pago no se abrió. Revisa tu conexión o desactiva tu bloqueador de anuncios y recarga la página.',
+      initError: 'No se pudo iniciar el pago. Recarga la página. Si continúa, escríbenos.',
     },
   },
 }
@@ -774,6 +698,7 @@ const pt: Translations = {
     subtitle: 'Comece gratuitamente e faça upgrade quando estiver pronto',
     popular: 'Popular',
     period: '/mês',
+    taxe: '+ IVA',
     cta: {
       free: 'Começar',
       starter: 'Escolher Starter',
@@ -822,33 +747,24 @@ const pt: Translations = {
   },
   checkout: {
     back: 'Voltar aos preços',
-    planSelected: 'Plano selecionado',
-    title: 'Pagamento seguro',
-    subtitle: 'Os seus dados são protegidos por encriptação TLS',
-    country: 'País',
-    method: 'Método de pagamento',
-    card: 'Cartão bancário',
-    momo: 'Mobile Money',
-    phone: 'Número de telemóvel',
-    phonePlaceholder: 'O seu número',
-    cardName: 'Nome do titular',
-    cardNumber: 'Número do cartão',
-    expiry: 'Data de validade',
-    cvv: 'CVV / CVC',
-    operator: 'Operador Mobile Money',
-    accepted: 'Cartões aceites:',
-    submit: 'Pagar',
-    submitFree: 'Ativar gratuitamente',
-    processing: 'A processar...',
-    securePayment: 'Pagamento seguro',
-    tls: 'Encriptação TLS',
-    searchCountry: 'Pesquisar país...',
-    noCountry: 'Nenhum país encontrado',
-    holder: 'Titular',
-    exp: 'Val.',
-    digits: 'dígitos',
-    valid: '✓ Válido',
-    mobilePrompt: 'Confirme o pagamento no seu telemóvel',
+    parMois: 'por mês',
+    taxeEnPlus: 'por mês, mais o IVA do seu país',
+    aPayer: 'a pagar hoje, depois {montant} por mês a partir de {date}',
+    sousTotal: 'Subtotal',
+    remise: 'Desconto',
+    tva: 'IVA',
+    taxe: 'Impostos',
+    total: 'Total hoje',
+    annulation: 'Cancele quando quiser no seu painel.',
+    politique: 'Política de reembolso',
+    chargement: 'A abrir o pagamento seguro…',
+    recharger: 'Recarregar a página',
+    connexion: {
+      titre: 'Crie a sua conta para continuar',
+      texte: 'O seu plano ficará ligado a esta conta. Volta aqui logo a seguir.',
+      creer: 'Criar uma conta',
+      seConnecter: 'Já tenho uma conta',
+    },
     dejaAbonne: {
       memePlan: 'Você já tem {actuel} até {date}. Pagar agora inicia um novo mês hoje, e os dias restantes não são mantidos.',
       autrePlan: 'Você tem {actuel} até {date}. Se pagar agora, {voulu} o substitui hoje e os dias restantes não são mantidos.',
@@ -856,18 +772,8 @@ const pt: Translations = {
       lien: 'Abrir minha assinatura',
     },
     errors: {
-      cardName: 'Por favor insira o nome do titular',
-      cardNumber: 'Número de cartão incompleto (16 dígitos necessários)',
-      expiry: 'Data de validade inválida (MM/AA)',
-      expiryMonth: 'Mês de validade inválido',
-      expired: 'Cartão expirado',
-      cvv: 'CVV incompleto (3 dígitos necessários)',
-      phone: 'Número de telemóvel obrigatório',
-      phoneLength: 'O número deve ter {length} dígitos',
-      operator: 'Selecione um operador Mobile Money',
-      duplicate: 'Já está subscrito a este plano este mês',
-      connection: 'Erro de ligação. Verifique a sua rede.',
-      initError: 'Erro ao inicializar o pagamento',
+      connection: 'O pagamento não abriu. Verifique a sua ligação ou desative o bloqueador de anúncios e recarregue a página.',
+      initError: 'Não foi possível iniciar o pagamento. Recarregue a página. Se continuar, escreva-nos.',
     },
   },
 }

@@ -68,10 +68,10 @@ export default function PricingPageClient() {
     key,
     name: PLANS[key].name,
     price: PLANS[key].priceLabel,
-    period: PLANS[key].price > 0 ? t.pricing.period : undefined,
+    period: PLANS[key].price > 0 ? `${t.pricing.period} ${t.pricing.taxe}` : undefined,
     features: t.pricing.planFeatures[key] ?? PLANS[key].features,
     models: t.pricing.models[key] ?? '',
-    href: `/checkout?plan=${key}`,
+    href: key === 'free' ? '/auth/register' : `/checkout?plan=${key}`,
     popular: PLANS[key].popular,
     ctaText: t.pricing.cta[key] ?? PLANS[key].name,
   }))
@@ -80,7 +80,7 @@ export default function PricingPageClient() {
     key: 'enterprise',
     name: PLANS.enterprise.name,
     price: PLANS.enterprise.priceLabel,
-    period: t.pricing.period,
+    period: `${t.pricing.period} ${t.pricing.taxe}`,
     features: t.pricing.planFeatures.enterprise ?? PLANS.enterprise.features,
     models: t.pricing.models.enterprise ?? '',
     href: '/enterprise',
@@ -108,6 +108,10 @@ export default function PricingPageClient() {
     {
       q: 'Which payment methods do you accept?',
       a: "Card payments (Visa, Mastercard) through our payment partner Paddle, available worldwide.",
+    },
+    {
+      q: 'Are taxes included in the prices?',
+      a: "No. VAT or sales tax depends on your country and is added at checkout. You see the exact total before you pay.",
     },
     {
       q: 'Does the Free plan expire?',
@@ -183,7 +187,7 @@ export default function PricingPageClient() {
             </thead>
             <tbody>
               {[
-                { label: 'Price', render: (k: PlanId) => PLANS[k].price > 0 ? `${PLANS[k].priceLabel}${t.pricing.period}` : 'Free' },
+                { label: 'Price', render: (k: PlanId) => PLANS[k].price > 0 ? `${PLANS[k].priceLabel}${t.pricing.period} ${t.pricing.taxe}` : 'Free' },
                 { label: 'Credits / month', render: (k: PlanId) => formatCredits(PLANS[k].tokensPerMonth) },
                 { label: 'Chat requests / day', render: (k: PlanId) => formatRequests(PLANS[k].maxRequestsPerDay, unlimited) },
                 { label: 'Max collaborators', render: (k: PlanId) => formatCollaborators(PLANS[k].maxCollaborators, unlimited) },

@@ -129,7 +129,7 @@ export function composeReminder(sub: SubscriptionEcheance, kind: ReminderKind) {
         `
           <p>Hi ${nom},</p>
           <p>Your <strong>${esc(sub.planName)}</strong> plan renews automatically on
-             <strong>${date}</strong>, and <strong>$${sub.price}</strong> will be charged
+             <strong>${date}</strong>, and <strong>$${sub.price}</strong> plus tax will be charged
              to your payment method on file.</p>
           <p>Nothing to do if you want to carry on — this is just so the charge is not a
              surprise.</p>

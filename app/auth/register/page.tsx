@@ -12,6 +12,7 @@ import { PasswordRequirements } from '@/components/ui/password-requirements'
 import { passwordSchema } from '@/lib/password'
 import { z } from 'zod'
 import { useAuth } from '@/hooks/use-auth'
+import { retourConnexion, suffixeRetour } from '@/lib/retourConnexion'
 import { OAuthButtons } from '@/components/patterns/oauth-buttons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -48,14 +49,16 @@ function RegisterForm() {
 
   const callback = searchParams.get('callback')
   const state = searchParams.get('state')
+  // Vide au rendu serveur : l'origine n'y est pas connue.
+  const suite = typeof window === 'undefined' ? '' : suffixeRetour(searchParams, window.location.origin)
 
   useEffect(() => {
     if (user && token && callback) {
       if (!success) { setSuccess(true); setRedirectToken(token) }
     } else if (user && token && !callback) {
-      router.push('/dashboard')
+      router.push(retourConnexion(searchParams, window.location.origin) ?? '/dashboard')
     }
-  }, [user, token, callback, router, success])
+  }, [user, token, callback, router, success, searchParams])
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
@@ -167,7 +170,7 @@ function RegisterForm() {
                   We sent a confirmation link to your email. Open it to activate your
                   account, then sign in. Check your spam folder if you don&apos;t see it.
                 </p>
-                <Button variant="outline" onClick={() => router.push('/auth/login')} className="w-full font-semibold py-3.5 rounded-xl text-sm">
+                <Button variant="outline" onClick={() => router.push(`/auth/login${suite}`)} className="w-full font-semibold py-3.5 rounded-xl text-sm">
                   Go to sign-in
                 </Button>
               </>
@@ -270,7 +273,7 @@ function RegisterForm() {
               <div className="text-center pt-1">
                 <p className="text-sm text-muted-foreground">
                   Already have an account?{' '}
-                  <Link href={`/auth/login${callback ? `?callback=${encodeURIComponent(callback)}` : ''}`}
+                  <Link href={`/auth/login${callback ? `?callback=${encodeURIComponent(callback)}` : suite}`}
                     className="text-foreground/70 hover:text-foreground transition-colors font-medium">
                     Sign in
                   </Link>

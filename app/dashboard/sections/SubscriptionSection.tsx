@@ -456,7 +456,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold">{sub.price === 0 ? 'Free' : `$${sub.price}`}</p>
-                {sub.price > 0 && <p className="text-xs text-muted-foreground">/month</p>}
+                {sub.price > 0 && <p className="text-xs text-muted-foreground">/month + tax</p>}
               </div>
             </div>
 
@@ -589,7 +589,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                           ailleurs sur la page etait une raison d'hesiter.
                         */}
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          ${prevu?.price ?? sub.price} will be charged on {formatRenewal(sub.renewalDate)}.
+                          ${prevu?.price ?? sub.price} plus tax will be charged on {formatRenewal(sub.renewalDate)}.
                         </p>
                       </div>
                     </div>
@@ -711,7 +711,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                     <h3 className="text-base font-bold">{plan.name}</h3>
                     <div className="flex items-baseline gap-0.5 mt-1 mb-4">
                       <span className="text-2xl font-bold">{plan.price}</span>
-                      <span className="text-sm text-muted-foreground">/month</span>
+                      <span className="text-sm text-muted-foreground">/month + tax</span>
                     </div>
                     {plan.models ? (
                       <p className="text-[11px] text-muted-foreground/70 leading-relaxed mb-4">

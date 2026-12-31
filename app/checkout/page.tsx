@@ -4,11 +4,9 @@ import { useState, Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Script from 'next/script'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useTheme } from 'next-themes'
+import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { AlertCircle, CreditCard, Lock, ArrowLeft, Loader2, Shield, Wifi } from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 import { LoadingScreen } from '@/components/patterns/loading-screen'
 import { useAuth } from '@/hooks/use-auth'
@@ -17,88 +15,55 @@ import { useTranslation } from '@/lib/i18n/context'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { PLANS, type PlanId } from '@/lib/models'
 import { FORFAITS_INDIVIDUELS, PADDLE_PRICE_IDS, isPaddleSandbox } from '@/lib/paddle'
+import { formaterMontant, lireMontants, prochaineEcheance, type Montants } from '@/lib/caisse'
 import { APP_URL } from '@/lib/appUrl'
+
+type EvenementPaddle = { name?: string; data?: unknown }
 
 declare global {
   interface Window {
     Paddle?: {
       Environment: { set: (env: 'sandbox' | 'production') => void }
-      Initialize: (opts: {
-        token: string
-        eventCallback?: (event: { name: string; data?: unknown }) => void
-      }) => void
+      Initialize: (opts: { token: string; eventCallback?: (event: EvenementPaddle) => void }) => void
       Checkout: {
         open: (opts: {
           items: { priceId: string; quantity: number }[]
           customer?: { email: string }
           customData?: Record<string, unknown>
-          settings?: { successUrl?: string; theme?: 'light' | 'dark'; locale?: string }
+          settings?: {
+            displayMode?: 'inline' | 'overlay'
+            frameTarget?: string
+            frameInitialHeight?: string
+            frameStyle?: string
+            allowLogout?: boolean
+            successUrl?: string
+            theme?: 'light' | 'dark'
+            locale?: string
+          }
         }) => void
       }
     }
   }
 }
 
-/* ─── Plan config ────────────────────────────────────────────────── */
-const PLAN_COLORS: Record<string, string> = {
-  free: '#94a3b8',
-  starter: '#38bdf8',
-  pro: '#f59e0b',
-  business: '#10b981',
-  enterprise: '#94a3b8',
+/*
+ * Paddle n'accepte d'etre initialise qu'une fois par page chargee, alors que
+ * ce composant peut etre monte plusieurs fois (retour arriere, autre forfait).
+ * L'ecouteur est donc unique et transmet a celui du moment.
+ */
+let paddlePret = false
+let ecouteur: ((event: EvenementPaddle) => void) | null = null
+
+function preparerPaddle(token: string) {
+  if (paddlePret || !window.Paddle) return
+  window.Paddle.Environment.set(isPaddleSandbox(token) ? 'sandbox' : 'production')
+  window.Paddle.Initialize({ token, eventCallback: (event) => ecouteur?.(event) })
+  paddlePret = true
 }
-const planDetails: Record<string, { name: string; price: string; color: string }> = Object.fromEntries(
-  Object.entries(PLANS).map(([key, plan]) => [
-    key,
-    { name: plan.name, price: plan.priceLabel, color: PLAN_COLORS[key] ?? '#94a3b8' },
-  ]),
-)
 
-/* ─── Virtual card (decorative) ──────────────────────────────────── */
-function VirtualCard({ holder, exp }: { holder: string; exp: string }) {
-  return (
-    <motion.div
-      className="relative h-44 rounded-2xl overflow-hidden select-none shadow-2xl"
-      style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 70%, #1a1a2e 100%)' }}
-    >
-      <div className="absolute -top-10 -right-10 w-48 h-48 rounded-full bg-white/5" />
-      <div className="absolute -bottom-14 -left-10 w-52 h-52 rounded-full bg-white/[0.03]" />
-      <div className="absolute top-1/3 right-12 w-28 h-28 rounded-full bg-foreground/[0.03]" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-transparent" />
-
-      <div className="absolute inset-0 p-5 flex flex-col justify-between">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BrandLogo size={28} className="rounded-lg shadow-lg" />
-            <span className="text-white/70 text-xs font-semibold tracking-[0.2em]">NEXORA</span>
-          </div>
-          <Wifi className="w-5 h-5 text-white/30 rotate-90" />
-        </div>
-
-        <div className="w-10 h-7 rounded-md bg-gradient-to-br from-warning-surface to-warning-surface">
-          <div className="w-full h-full rounded-md border border-warning-border grid grid-cols-2 gap-0.5 p-1">
-            {[0,1,2,3].map(i => <div key={i} className="bg-warning-surface rounded-sm" />)}
-          </div>
-        </div>
-
-        <div>
-          <p className="font-mono text-base tracking-[0.22em] mb-4 text-white/75">•••• •••• •••• ••••</p>
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-white/35 text-xs uppercase tracking-[0.2em] mb-0.5">{holder}</p>
-              <p className="text-sm font-semibold tracking-wide text-white/75">{holder.toUpperCase()}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-white/35 text-xs uppercase tracking-[0.2em] mb-0.5">{exp}</p>
-              <p className="text-sm font-mono text-white/75">MM/AA</p>
-            </div>
-            <p className="text-white/50 font-bold text-xl italic ml-4" style={{ fontFamily: 'Georgia, serif' }}>VISA</p>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
+const CADRE = 'cadre-paiement'
+/** Au-dela, le formulaire ne viendra plus : le dire vaut mieux qu'un rond qui tourne. */
+const DELAI_OUVERTURE_MS = 25_000
 
 /* ─── Deja abonne ────────────────────────────────────────────────── */
 /** Un nouvel achat remplace le forfait en cours : le dire AVANT de payer. */
@@ -129,8 +94,8 @@ function DejaAbonne({ userId, voulu }: { userId: string; voulu: string }) {
   const textes = t.checkout.dejaAbonne
   const remplir = (texte: string) =>
     texte
-      .replaceAll('{actuel}', planDetails[encours.slug]?.name ?? encours.slug)
-      .replaceAll('{voulu}', planDetails[voulu]?.name ?? voulu)
+      .replaceAll('{actuel}', PLANS[encours.slug as PlanId]?.name ?? encours.slug)
+      .replaceAll('{voulu}', PLANS[voulu as PlanId]?.name ?? voulu)
       .replaceAll('{date}', new Date(encours.fin).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }))
   const plusBas = rang(voulu) >= 0 && rang(voulu) < rang(encours.slug)
 
@@ -148,260 +113,263 @@ function DejaAbonne({ userId, voulu }: { userId: string; voulu: string }) {
   )
 }
 
-/* ─── Checkout form ──────────────────────────────────────────────── */
-function CheckoutForm() {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const { user } = useAuth()
-  const { t } = useTranslation()
-  const plan = searchParams.get('plan') || 'starter'
-  const currentPlan = planDetails[plan] || planDetails.pro
+/* ─── Recapitulatif ──────────────────────────────────────────────── */
+function Ligne({ nom, montant, fort = false }: { nom: string; montant: string; fort?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-4 py-1.5 text-sm ${fort ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
+      <span>{nom}</span>
+      <span className="whitespace-nowrap tabular-nums">{montant}</span>
+    </div>
+  )
+}
+
+function Recapitulatif({ plan, montants }: { plan: PlanId; montants: Montants | null }) {
+  const { t, lang } = useTranslation()
   const ch = t.checkout
+  const devise = montants?.devise ?? 'USD'
+  const ecrire = (n: number) => formaterMontant(n, devise, lang)
+  const [echeance, setEcheance] = useState<Date | null>(null)
+  // Dans un effet : la date du serveur n'est pas forcement celle du client.
+  useEffect(() => setEcheance(prochaineEcheance(new Date())), [])
 
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [scriptReady, setScriptReady] = useState(false)
-
-  const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
-
-  // Dix sieges minimum : Enterprise passe par le formulaire, pas par la caisse.
-  const surDevis = plan === 'enterprise'
-  useEffect(() => {
-    if (surDevis) router.replace('/enterprise')
-  }, [surDevis, router])
-
-  // Initialise Paddle.js dès que le script est chargé. Le callback d'event
-  // nous dit que le paiement (dans l'overlay, jamais hors de cette page) a
-  // abouti côté client. La vraie activation de l'abonnement se fait par
-  // webhook côté serveur (voir app/api/webhooks/paddle) ; cet event sert
-  // seulement à faire avancer l'UI immédiatement.
-  useEffect(() => {
-    if (!scriptReady || !window.Paddle || !clientToken) return
-    window.Paddle.Environment.set(isPaddleSandbox(clientToken) ? 'sandbox' : 'production')
-    window.Paddle.Initialize({
-      token: clientToken,
-      eventCallback: (event) => {
-        if (event.name === 'checkout.completed') {
-          router.push(`/checkout/callback?provider=paddle&plan=${encodeURIComponent(plan)}`)
-        }
-      },
-    })
-  }, [scriptReady, clientToken, router, plan])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-
-    if (!scriptReady || !window.Paddle || !clientToken) {
-      setError(ch.errors.initError)
-      return
-    }
-    if (!user || surDevis) {
-      setError(ch.errors.initError)
-      return
-    }
-
-    const priceId = PADDLE_PRICE_IDS[plan as PlanId]
-    if (!priceId) {
-      setError(ch.errors.initError)
-      return
-    }
-
-    setLoading(true)
-    try {
-      const appUrl = APP_URL || window.location.origin
-      window.Paddle.Checkout.open({
-        items: [{ priceId, quantity: 1 }],
-        customer: { email: user.email },
-        customData: { user_id: user.id, plan },
-        settings: {
-          successUrl: `${appUrl}/checkout/callback?provider=paddle&plan=${encodeURIComponent(plan)}`,
-          // Paddle overlay = iframe hébergé sur leur domaine (PCI-DSS) : pas
-          // de CSS custom possible, seul ce thème "dark" intégré est
-          // disponible pour se rapprocher du thème sombre de Nexora plutôt
-          // que le blanc par défaut de Paddle.
-          theme: 'dark',
-        },
-      })
-      setLoading(false)
-    } catch {
-      setError(ch.errors.connection)
-      setLoading(false)
-    }
+  let nomTaxe = montants?.pays === 'US' || montants?.pays === 'CA' ? ch.taxe : ch.tva
+  if (montants?.pays) {
+    const pays = new Intl.DisplayNames([lang], { type: 'region' }).of(montants.pays)
+    if (pays) nomTaxe += ` (${pays})`
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-20">
+      <div className="flex items-center gap-3">
+        <BrandLogo size={36} className="rounded-lg shadow-none" />
+        <span className="text-lg font-semibold text-foreground">Nexora</span>
+      </div>
+
+      <div aria-live="polite">
+        <p className="mt-6 text-4xl font-bold tracking-tight text-foreground tabular-nums">
+          {ecrire(montants ? montants.total : PLANS[plan].price)}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {montants && echeance
+            ? ch.aPayer
+                .replace('{montant}', ecrire(montants.ensuite))
+                .replace('{date}', echeance.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }))
+            : ch.taxeEnPlus}
+        </p>
+      </div>
+
+      <hr className="my-5 border-border" />
+      <Ligne fort nom={`Nexora ${PLANS[plan].name}`} montant={`${ecrire(PLANS[plan].price)} ${ch.parMois}`} />
+      {montants && (
+        <>
+          <Ligne nom={ch.sousTotal} montant={ecrire(montants.sousTotal)} />
+          {montants.remise > 0 && <Ligne nom={ch.remise} montant={ecrire(-montants.remise)} />}
+          <Ligne nom={nomTaxe} montant={ecrire(montants.taxe)} />
+          <hr className="my-4 border-border" />
+          <Ligne fort nom={ch.total} montant={ecrire(montants.total)} />
+        </>
+      )}
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+        {ch.annulation}{' '}
+        <Link href="/refund" target="_blank" className="underline underline-offset-4 hover:text-foreground">
+          {ch.politique}
+        </Link>
+      </p>
+    </section>
+  )
+}
+
+/* ─── Formulaire de Paddle, dans la page ─────────────────────────── */
+/**
+ * La carte est saisie dans un cadre heberge par Paddle : rien ne passe par
+ * nous. L'abonnement est active par le webhook signe, pas par cette page ;
+ * l'evenement `checkout.completed` ne sert qu'a avancer l'affichage.
+ */
+function Paiement({
+  plan,
+  userId,
+  email,
+  surMontants,
+}: {
+  plan: PlanId
+  userId: string
+  email: string
+  surMontants: (m: Montants | null) => void
+}) {
+  const router = useRouter()
+  const { t, lang } = useTranslation()
+  const { resolvedTheme } = useTheme()
+  const theme = resolvedTheme === 'light' ? 'light' : 'dark'
+  const [scriptPret, setScriptPret] = useState(false)
+  const [etat, setEtat] = useState<'ouverture' | 'ouvert' | 'reseau' | 'refus'>('ouverture')
+  const ch = t.checkout
+
+  useEffect(() => {
+    setEtat('ouverture')
+    surMontants(null)
+    const tropLong = setTimeout(() => setEtat((e) => (e === 'ouverture' ? 'reseau' : e)), DELAI_OUVERTURE_MS)
+    // Un court delai : la langue et le theme enregistres arrivent juste apres
+    // le premier rendu, et ouvrir deux caisses creerait deux transactions.
+    const depart = setTimeout(() => {
+      const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
+      const priceId = PADDLE_PRICE_IDS[plan]
+      if (!scriptPret || !window.Paddle) return
+      if (!token || !priceId) return setEtat('refus')
+
+      const retour = `/checkout/callback?provider=paddle&plan=${encodeURIComponent(plan)}`
+      ecouteur = (event) => {
+        if (event.name === 'checkout.completed') return router.push(retour)
+        if (event.name === 'checkout.error') return setEtat((e) => (e === 'ouvert' ? e : 'refus'))
+        if (event.name === 'checkout.loaded') setEtat('ouvert')
+        const montants = lireMontants(event.data)
+        if (montants) surMontants(montants)
+      }
+      try {
+        preparerPaddle(token)
+        window.Paddle.Checkout.open({
+          items: [{ priceId, quantity: 1 }],
+          customer: { email },
+          customData: { user_id: userId, plan },
+          settings: {
+            displayMode: 'inline',
+            frameTarget: CADRE,
+            frameInitialHeight: '450',
+            frameStyle: 'width: 100%; min-width: 286px; background-color: transparent; border: none;',
+            // Meme adresse que le compte : c'est elle qui permet, au changement
+            // de forfait, de reconnaitre le client et d'arreter l'ancien.
+            allowLogout: false,
+            successUrl: `${APP_URL || window.location.origin}${retour}`,
+            theme,
+            locale: lang,
+          },
+        })
+      } catch {
+        setEtat('refus')
+      }
+    }, 80)
+    return () => {
+      clearTimeout(depart)
+      clearTimeout(tropLong)
+      ecouteur = null
+    }
+  }, [scriptPret, plan, userId, email, lang, theme, router, surMontants])
+
+  const enErreur = etat === 'reseau' || etat === 'refus'
+  return (
+    <>
       <Script
         src="https://cdn.paddle.com/paddle/v2/paddle.js"
         strategy="afterInteractive"
-        onReady={() => setScriptReady(true)}
+        onReady={() => setScriptPret(true)}
+        onError={() => setEtat('reseau')}
       />
+      {etat === 'ouverture' && (
+        <div role="status" className="flex min-h-[450px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          {ch.chargement}
+        </div>
+      )}
+      {enErreur && (
+        <div role="alert" className="flex min-h-[280px] flex-col items-center justify-center gap-5 p-4 text-center">
+          <AlertCircle className="h-6 w-6 text-foreground" />
+          <p className="max-w-sm text-sm leading-relaxed text-foreground">
+            {etat === 'reseau' ? ch.errors.connection : ch.errors.initError}
+          </p>
+          <Button onClick={() => window.location.reload()}>{ch.recharger}</Button>
+        </div>
+      )}
+      {/*
+        Cle : une autre langue ou un autre theme repart d'un cadre vide.
 
-      {/* Background */}
-      <div className="absolute inset-0 bg-grid pointer-events-none" />
-      <div className="absolute inset-0 bg-brand-radial pointer-events-none" />
+        `color-scheme: light` meme en sombre : la page de Paddle ne declare
+        pas de theme au navigateur. Avec un cadre annonce sombre, celui-ci
+        peint un fond blanc derriere elle, et ses textes blancs disparaissent.
+      */}
+      <div
+        key={`${plan}-${lang}-${theme}`}
+        style={{ colorScheme: 'light' }}
+        className={`${CADRE} ${etat === 'ouvert' ? '' : 'h-0 overflow-hidden'}`}
+      />
+    </>
+  )
+}
 
-      {/* Nav top bar */}
-      <div className="fixed top-0 inset-x-0 z-50 h-14 border-b border-white/[0.06] bg-background/60 backdrop-blur-xl flex items-center px-4">
-        <Link href="/#pricing" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors group">
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+/* ─── Page ───────────────────────────────────────────────────────── */
+function Caisse() {
+  const demande = useSearchParams().get('plan') ?? 'starter'
+  const router = useRouter()
+  const { user, loading } = useAuth()
+  const { t } = useTranslation()
+  const [montants, setMontants] = useState<Montants | null>(null)
+  const ch = t.checkout
+
+  // Enterprise part de dix sieges et passe par le formulaire ; le gratuit n'a
+  // rien a payer ; tout autre mot ne correspond a aucun forfait.
+  const ailleurs = (FORFAITS_INDIVIDUELS as readonly string[]).includes(demande)
+    ? null
+    : demande === 'enterprise' ? '/enterprise' : demande === 'free' ? '/auth/register' : '/pricing'
+  useEffect(() => {
+    if (ailleurs) router.replace(ailleurs)
+  }, [ailleurs, router])
+  if (ailleurs) return <LoadingScreen message={ch.chargement} plein />
+
+  const plan = demande as PlanId
+  const retour = `?redirect=${encodeURIComponent(`/checkout?plan=${plan}`)}`
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 flex h-14 items-center border-b border-border bg-background/80 px-4 backdrop-blur-xl">
+        <Link href="/pricing" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" />
           {ch.back}
         </Link>
         <div className="ml-auto">
           <LanguageSwitcher compact />
         </div>
-      </div>
+      </header>
 
-      <div className="relative z-10 w-full max-w-4xl mt-16">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="grid items-start gap-5 lg:grid-cols-[0.85fr_1fr]"
-        >
-          {/* ─── Colonne GAUCHE : résumé + aperçu ─── */}
-          <div className="space-y-4 lg:sticky lg:top-20">
-            <Card className="glass border-white/[0.08] overflow-hidden">
-              <div className="h-px bg-gradient-to-r from-transparent via-foreground/20 to-transparent" />
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="relative w-11 h-11 rounded-xl flex items-center justify-center overflow-hidden" style={{ backgroundColor: `${currentPlan.color}18` }}>
-                      <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(circle at center, ${currentPlan.color}30, transparent)` }} />
-                      <span className="text-base font-bold relative z-10" style={{ color: currentPlan.color }}>{currentPlan.name[0]}</span>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">{ch.planSelected}</p>
-                      <p className="font-bold text-foreground">{currentPlan.name}</p>
-                    </div>
+      <main className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">
+        <div className="grid items-start gap-4 lg:grid-cols-[0.8fr_1fr] lg:gap-5">
+          <Recapitulatif plan={plan} montants={montants} />
+          <div className="space-y-4">
+            {user && <DejaAbonne userId={user.id} voulu={plan} />}
+            <section className="rounded-2xl border border-border bg-card px-0 py-3 sm:p-5">
+              {user ? (
+                <Paiement plan={plan} userId={user.id} email={user.email} surMontants={setMontants} />
+              ) : loading ? (
+                <div className="flex min-h-[450px] items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <div className="space-y-5 p-4 sm:p-2">
+                  <div className="space-y-1.5">
+                    <h1 className="text-lg font-semibold text-foreground">{ch.connexion.titre}</h1>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{ch.connexion.texte}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-2xl font-bold">{currentPlan.price}</p>
-                    <p className="text-xs text-muted-foreground">/month</p>
+                  <div className="grid gap-3">
+                    <Button className="h-11 w-full" onClick={() => router.push(`/auth/register${retour}`)}>
+                      {ch.connexion.creer}
+                    </Button>
+                    <Button variant="outline" className="h-11 w-full" onClick={() => router.push(`/auth/login${retour}`)}>
+                      {ch.connexion.seConnecter}
+                    </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-
-            <VirtualCard holder={ch.holder} exp={ch.exp} />
-
-            {/* Badges de sécurité */}
-            <div className="flex items-center justify-center gap-4">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{ch.securePayment}</span>
-              </div>
-              <div className="w-px h-3 bg-border/60" />
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{ch.tls}</span>
-              </div>
-            </div>
-            <div className="flex justify-center">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-xs text-muted-foreground/60">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Secured by Paddle
-              </div>
-            </div>
+              )}
+            </section>
           </div>
-
-          {/* ─── Colonne DROITE : formulaire ─── */}
-          <Card className="glass border-white/[0.08] overflow-hidden">
-            <div className="h-px bg-gradient-to-r from-transparent via-foreground/20 to-transparent" />
-            <CardHeader className="text-center space-y-3 pt-7 pb-5">
-              <div className="flex justify-center">
-                <div className="relative w-14 h-14 rounded-2xl bg-primary flex items-center justify-center">
-                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-white/10 to-transparent" />
-                  <Lock className="w-6 h-6 text-primary-foreground relative z-10" />
-                </div>
-              </div>
-              <div>
-                <CardTitle className="text-lg font-bold">{ch.title}</CardTitle>
-                <CardDescription className="text-sm">{ch.subtitle}</CardDescription>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-5 px-6 pb-7">
-              <AnimatePresence>
-                {error && (
-                  <motion.div
-                    key="error"
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <Alert className="bg-red-500/10 border-red-500/25 text-red-400 rounded-xl">
-                      <AlertDescription className="text-sm">{error}</AlertDescription>
-                    </Alert>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {user && <DejaAbonne userId={user.id} voulu={plan} />}
-
-              <form onSubmit={handleSubmit} className="space-y-5">
-                {/* Notice : la carte est saisie dans l'overlay Lemon Squeezy,
-                    affiché par-dessus cette page — jamais de redirection. */}
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted p-4">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.06]">
-                    <Lock className="w-4 h-4 text-foreground/70" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-foreground">Secure card payment</p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      When you click, the payment form opens directly on this page &mdash; you never leave it.
-                        Your card details never pass through Nexora.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-0.5">
-                  <p className="text-xs text-muted-foreground">{ch.accepted}</p>
-                  {(['VISA', 'Mastercard', 'Prepaid'] as const).map(c => (
-                    <span key={c} className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-border/40 text-xs text-muted-foreground font-mono">
-                      {c}
-                    </span>
-                  ))}
-                </div>
-
-                {/* ── Submit ── */}
-                <Button
-                  type="submit"
-                  disabled={loading || !scriptReady}
-                  className="w-full h-12 relative overflow-hidden bg-primary text-primary-foreground font-semibold rounded-xl transition-all hover:scale-[1.01] mt-1 group border-0"
-                >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                  {loading || !scriptReady ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin relative z-10" /><span className="relative z-10">{ch.processing}</span></>
-                  ) : (
-                    <><CreditCard className="mr-2 h-4 w-4 relative z-10" />
-                      <span className="relative z-10">{ch.submit} {currentPlan.price}</span>
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }
 
-/* ─── Export ─────────────────────────────────────────────────────── */
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={
-      /*
-       * Un anneau nu sur fond noir, sur la page ou l'on s'apprete a
-       * payer : rien ne disait chez qui l'on est, ni si quelque chose se
-       * passe. C'est le plus mauvais endroit du site pour laisser ce
-       * doute.
-       */
-      <LoadingScreen message="Preparing your checkout…" plein />
-    }>
-      <CheckoutForm />
+    // Le nom et le logo des l'attente : sur la page ou l'on s'apprete a payer,
+    // un ecran vide laisse douter de chez qui l'on est.
+    <Suspense fallback={<LoadingScreen message="Preparing your checkout…" plein />}>
+      <Caisse />
     </Suspense>
   )
 }

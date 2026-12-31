@@ -9,6 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { emailSchema } from '@/lib/email'
 import { PasswordInput } from '@/components/ui/password-input'
 import { z } from 'zod'
+import { retourConnexion, suffixeRetour } from '@/lib/retourConnexion'
 import { useAuth } from '@/hooks/use-auth'
 import { OAuthButtons, PastilleDerniereFois } from '@/components/patterns/oauth-buttons'
 import { lireMethode, noterMethode } from '@/lib/derniereMethode'
@@ -44,8 +45,10 @@ function LoginForm() {
   const { showToast } = useToast()
 
   const callback = searchParams.get('callback')
-  const redirect = searchParams.get('redirect')
   const state = searchParams.get('state')
+  const redirect = typeof window === 'undefined' ? null : retourConnexion(searchParams, window.location.origin)
+  // Vide au rendu serveur : l'origine n'y est pas connue.
+  const suite = typeof window === 'undefined' ? '' : suffixeRetour(searchParams, window.location.origin)
 
   useEffect(() => {
     setDerniereMethode(lireMethode())
@@ -277,7 +280,7 @@ function LoginForm() {
               <p className="text-sm text-muted-foreground">
                 No account yet?{' '}
                 <Link
-                  href={`/auth/register${callback ? `?callback=${encodeURIComponent(callback)}` : ''}`}
+                  href={`/auth/register${callback ? `?callback=${encodeURIComponent(callback)}` : suite}`}
                   className="text-foreground/70 hover:text-foreground transition-colors font-medium"
                 >
                   Create an account

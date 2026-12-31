@@ -227,6 +227,9 @@ export function buildAnthropicBody(body: any, modelApiId: string): any {
   if (body.tool_choice) {
     const tc = body.tool_choice
     if (tc === 'auto' || tc?.type === 'auto') req.tool_choice = { type: 'auto' }
+    // Sonnet, Opus et Fable refusent un outil impose (400) ; Haiku l'accepte.
+    // On laisse alors le modele choisir : une reponse vaut mieux qu'un refus.
+    else if (tc !== 'none' && tc?.type !== 'none' && !/haiku/.test(modelApiId)) req.tool_choice = { type: 'auto' }
     else if (tc === 'required' || tc?.type === 'required') req.tool_choice = { type: 'any' }
     else if (tc === 'none' || tc?.type === 'none') req.tool_choice = { type: 'none' }
     else if (tc?.function?.name) req.tool_choice = { type: 'tool', name: tc.function.name }

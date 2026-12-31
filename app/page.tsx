@@ -15,7 +15,7 @@ import { Marquee } from '@/components/patterns/marquee'
 import { Reveal } from '@/components/ui/reveal'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
-import { MODELS, PLANS, type PlanId } from '@/lib/models'
+import { modelesServis, PLANS, type PlanId } from '@/lib/models'
 import {
   Sparkles, Zap, Code, TrendingUp, Shield,
   Rocket, Globe, Terminal, Brain, Cpu, Puzzle, ChevronDown, Check, Minus,
@@ -86,7 +86,7 @@ function Chip({ children, icon: Icon }: { children: React.ReactNode; icon: React
 export default function HomePage() {
   const { t, lang } = useTranslation()
 
-  const modelNames = Object.values(MODELS).map((m) => m.name)
+  const modelNames = modelesServis().map((m) => m.name)
 
   /*
    * Vue Individuelle : les quatre offres de la grille principale.
@@ -184,7 +184,7 @@ export default function HomePage() {
                   grandissait sans que rien ne le signale.
                 */}
                 <div className="text-3xl font-bold tracking-tight font-numeric">
-                  {i === 0 ? Object.keys(MODELS).length : fait.value}
+                  {i === 0 ? modelesServis().length : fait.value}
                 </div>
                 <div className="mt-1 text-base text-muted-foreground">{fait.label}</div>
               </div>

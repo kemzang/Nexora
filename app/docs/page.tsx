@@ -4,7 +4,7 @@ import {
   Code2, AppWindow, Terminal, MessageSquare, Sparkles as SparklesIcon,
   Bot, PenLine, BookOpen, ArrowRight, ExternalLink, CreditCard, ScrollText,
 } from 'lucide-react'
-import { MODELS } from '@/lib/models'
+import { modelesServis } from '@/lib/models'
 import { Callout } from '@/components/docs/callout'
 
 export const metadata: Metadata = {
@@ -85,7 +85,7 @@ function FeatureDocCard({
 }
 
 export default function DocsIndexPage() {
-  const models = Object.values(MODELS).sort((a, b) => a.sortOrder - b.sortOrder)
+  const models = modelesServis().sort((a, b) => a.sortOrder - b.sortOrder)
 
   return (
     <article className="max-w-4xl">

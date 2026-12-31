@@ -110,7 +110,8 @@ function buildModels(plan: PlanId, token: string) {
       mod.supportsVision,
       'openai',
       FIM.has(id) ? FIM_ROLES : CHAT_ROLES,
-      mod.contextWindow,
+      // Haiku coute cinq fois plus au-dela de 100 000 jetons : on resume avant.
+      Math.min(mod.contextWindow, mod.tarifLong?.auDela ?? Infinity),
     )
   }
 

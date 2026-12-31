@@ -20,6 +20,7 @@ import {
   buildGeminiContents,
   geminiNonStreamingToOpenAI,
   geminiStreamToOpenAI,
+  reglagesGemini,
 } from '@/lib/flux-fournisseurs'
 import { amorcer, terminerProprement } from '@/lib/flux-solide'
 import { enArrierePlan } from '@/lib/arrierePlan'
@@ -27,7 +28,7 @@ import { garderCeuxQuiTiennent } from '@/lib/fenetre-repli'
 import { refusFauteDeReflexion, reglageRaisonnementDeepSeek } from '@/lib/deepseek-raisonnement'
 import { capterRaisonnement, lireReponseComplete, memoriser, reinjecter, retrouver, type Raisonnements } from '@/lib/memoire-raisonnement'
 import { effacerBalisageHistorique, filtrerFlux, langueProbable, nettoyerReponse, prevenirSansOutils, typesDesOutils } from '@/lib/appels-dsml'
-import { MODELS, filtrerModelesAutorises, getFailoverCandidates, ordonnerPourAgent, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
+import { MODELS, filtrerModelesAutorises, getFailoverCandidates, ordonnerPourAgent, hasImageContent, estimateTokens, getEffectiveTokenLimit, computeCreditsConsumed, facteurLong, getCreditMultiplier, type AIModel, type ModelId, type PlanId } from '@/lib/models'
 import { compterAppelQuotidien, messageLimiteAtteinte } from '@/lib/limite-quotidienne'
 import { clefFournisseurEquipe } from '@/lib/byok-store'
 import { cacheGet, cacheSet } from '@/lib/upstash-cache'
@@ -162,9 +163,13 @@ const API_ROUTES: Record<string, { baseUrl: string; keyEnv: string; format: 'ope
   'deepseek-reasoner':{ baseUrl: 'https://api.deepseek.com/v1/chat/completions',              keyEnv: 'DEEPSEEK_API_KEY',   format: 'openai'    },
   'gemini-flash':     { baseUrl: 'https://generativelanguage.googleapis.com/v1beta',          keyEnv: 'GEMINI_API_KEY',     format: 'gemini'    },
   'gemini-pro':       { baseUrl: 'https://generativelanguage.googleapis.com/v1beta',          keyEnv: 'GEMINI_API_KEY',     format: 'gemini'    },
+  'gemini-hydrogen':  { baseUrl: 'https://generativelanguage.googleapis.com/v1beta',          keyEnv: 'GEMINI_API_KEY',     format: 'gemini'    },
+  'gemini-neon':      { baseUrl: 'https://generativelanguage.googleapis.com/v1beta',          keyEnv: 'GEMINI_API_KEY',     format: 'gemini'    },
+  'gemini-carbon':    { baseUrl: 'https://generativelanguage.googleapis.com/v1beta',          keyEnv: 'GEMINI_API_KEY',     format: 'gemini'    },
   'claude-haiku':     { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
   'claude-sonnet':    { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
   'claude-opus':      { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
+  'claude-fable':     { baseUrl: 'https://api.anthropic.com/v1/messages',                     keyEnv: 'ANTHROPIC_API_KEY',  format: 'anthropic' },
   // OpenRouter : une seule entree pour des centaines de modeles. Leur point
   // d'entree est compatible OpenAI, donc `format: 'openai'` suffit — aucun
   // adaptateur a ecrire, contrairement a Gemini ou Anthropic.
@@ -577,7 +582,7 @@ async function usageMensuel(userId: string): Promise<number> {
 
 // ── Gemini ─────────────────────────────────────────────────────────────────────
 
-function buildGeminiBody(body: any, signatures?: Map<string, string>): any {
+function buildGeminiBody(body: any, modele: string, signatures?: Map<string, string>): any {
   const system = body.messages
     .filter((m: any) => m.role === 'system')
     .map((m: any) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
@@ -587,25 +592,8 @@ function buildGeminiBody(body: any, signatures?: Map<string, string>): any {
   const req: any = {
     contents: buildGeminiContents(body.messages, signatures),
     generationConfig: {
-      temperature: body.temperature ?? 0.7,
       maxOutputTokens: maxSortie,
-      /*
-       * Gemini reflechit PAR DEFAUT, et ces jetons sortent du meme budget
-       * que la reponse.
-       *
-       * C'est la difference avec Claude : la reflexion etendue d'Anthropic
-       * est desactivee tant qu'on n'envoie pas `thinking`, et
-       * `buildAnthropicBody` ne l'envoie pas. Chez Gemini il faut au
-       * contraire la BORNER, sinon le modele peut consommer tout son
-       * budget a penser et s'arreter avant d'avoir repondu ou appele un
-       * outil.
-       *
-       * Un quart, comme pour les modeles OpenRouter : large pour decider,
-       * et les trois quarts restent pour faire.
-       */
-      thinkingConfig: {
-        thinkingBudget: Math.floor(maxSortie / 4),
-      },
+      ...reglagesGemini(modele, maxSortie, body.temperature),
     },
   }
   if (system) req.systemInstruction = { parts: [{ text: system }] }
@@ -986,11 +974,16 @@ export async function POST(req: NextRequest) {
       // fournisseur, et compter plein tarif un prefixe deja en cache faisait
       // declasser et tronquer des requetes largement finançables.
       const billableInput = (m: AIModel) => expectedBillableInput(m.id, messages as any[])
+      // Longue demande : le tarif depend de la taille TOTALE, pas de ce qui
+      // reste a payer une fois le cache deduit.
+      const taille = estimateTokens(messages)
+      const majoration = (m: AIModel) =>
+        facteurLong(m.id, taille) / facteurLong(m.id, billableInput(m))
       // Sur la liste PERMISE : quand une equipe restreint ses modeles,
       // c'est une copie, et reordonner la liste d'origine n'aurait plus
       // aucun effet sur le modele finalement appele.
       const affordableIndex = candidatsPermis.findIndex(
-        (c) => computeCreditsConsumed(c.id, billableInput(c), MIN_USEFUL_OUTPUT) <= remaining
+        (c) => computeCreditsConsumed(c.id, billableInput(c), MIN_USEFUL_OUTPUT) * majoration(c) <= remaining
       )
 
       // Aucun modele ne tient, meme le moins cher : on garde le moins cher et
@@ -1003,9 +996,9 @@ export async function POST(req: NextRequest) {
       }
 
       const head = candidatsPermis[0]
-      const inputCost = computeCreditsConsumed(head.id, billableInput(head), 0)
+      const inputCost = computeCreditsConsumed(head.id, billableInput(head), 0) * majoration(head)
       const leftForOutput = Math.max(0, remaining - inputCost)
-      const affordableOutput = Math.floor(leftForOutput / getCreditMultiplier(head.id))
+      const affordableOutput = Math.floor(leftForOutput / (getCreditMultiplier(head.id) * facteurLong(head.id, taille)))
       if (affordableOutput < maxTokens) {
         // Au moins une reponse breve : on ne descend jamais sous 64 jetons,
         // sinon le modele s'arrete au milieu d'un mot et le credit est perdu
@@ -1130,7 +1123,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify(anthropicBody),
         })
       }
-      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: sortie }, reflexions.signatures)
+      const geminiBody = buildGeminiBody({ ...rest, messages: msgs, max_tokens: sortie }, model.apiIdentifier, reflexions.signatures)
       const endpoint = stream
         ? `${modelRoute.baseUrl}/models/${model.apiIdentifier}:streamGenerateContent?alt=sse`
         : `${modelRoute.baseUrl}/models/${model.apiIdentifier}:generateContent`

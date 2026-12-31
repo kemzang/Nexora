@@ -1,3 +1,4 @@
+import { reglagesGemini } from './flux-fournisseurs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -146,8 +147,10 @@ describe('reflexion des fournisseurs natifs', () => {
   const ANTHROPIC = readFileSync(join(__dirname, 'anthropicMessages.ts'), 'utf8')
 
   it('Gemini recoit un budget de reflexion borne', () => {
-    expect(ROUTE).toContain('thinkingConfig')
-    expect(ROUTE).toMatch(/thinkingBudget: Math\.floor\(maxSortie \/ 4\)/)
+    expect(ROUTE).toContain('reglagesGemini(')
+    for (const max of [1024, 8192, 65536]) {
+      expect(reglagesGemini('gemini-3.8-flash', max).thinkingConfig).toEqual({ thinkingBudget: Math.floor(max / 4) })
+    }
   })
 
   it('Claude ne recoit pas de reflexion etendue', () => {

@@ -290,6 +290,22 @@ export function buildGeminiContents(
   return result
 }
 
+/**
+ * Reflexion et temperature, selon la generation du modele.
+ *
+ * Gemini 3 : un budget en jetons, sinon il peut tout depenser a reflechir et
+ * s'arreter avant de repondre. Gemini 4 : `thinkingBudget` est abandonne et la
+ * temperature ignoree ; on donne un niveau. `medium` est accepte par Carbon,
+ * Neon et Hydrogen (documentation de Google, 31 decembre 2026).
+ */
+export function reglagesGemini(modele: string, maxSortie: number, temperature?: number): Record<string, unknown> {
+  if (/^gemini-4-/.test(modele)) return { thinkingConfig: { thinkingLevel: 'medium' } }
+  return {
+    temperature: temperature ?? 0.7,
+    thinkingConfig: { thinkingBudget: Math.floor(maxSortie / 4) },
+  }
+}
+
 const appelGemini = (part: any, index: number) => ({
   id: `call_g${Date.now()}_${index}`,
   type: 'function',

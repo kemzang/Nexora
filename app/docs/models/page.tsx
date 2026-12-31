@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Callout } from '@/components/docs/callout'
+import { MODELS, getModelsForPlan, type PlanId } from '@/lib/models'
 import { C, DocArticle, H2, H3, P, Table, Ul } from '@/components/docs/doc-ui'
 
 export const metadata: Metadata = {
@@ -13,6 +14,12 @@ export const metadata: Metadata = {
  * your-own-models, azure-openai, moonshot) sont appelees par l'extension :
  * ne pas les renommer sans changer le lien de l'autre cote.
  */
+/** Lu dans le catalogue : ecrite a la main, cette liste etait devenue fausse. */
+function noms(plan: PlanId, dejaDans?: PlanId): string {
+  const deja = new Set(dejaDans ? getModelsForPlan(dejaDans) : [])
+  return getModelsForPlan(plan).filter((id) => !deja.has(id)).map((id) => MODELS[id].name).join(', ')
+}
+
 export default function ModelsPage() {
   return (
     <DocArticle
@@ -47,10 +54,9 @@ export default function ModelsPage() {
       <Table
         head={['Plan', 'Chat models']}
         rows={[
-          ['Free', 'DeepSeek Flash, Gemini 3.8 Flash, Claude Haiku 5.5'],
-          ['Starter', '+ Claude Sonnet 5.5, Gemini 3.1 Pro'],
-          ['Pro', '+ Claude Opus 5.5'],
-          ['Business, Enterprise', 'All models'],
+          ['Free', noms('free')],
+          ['Starter', `+ ${noms('starter', 'free')}`],
+          ['Pro, Business, Enterprise', `+ ${noms('pro', 'starter')}`],
         ]}
       />
 

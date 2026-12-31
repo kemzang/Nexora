@@ -1,4 +1,4 @@
-export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'glm' | 'minimax-flash' | 'gpt-oss' | 'codestral'
+export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'glm' | 'minimax-flash' | 'gpt-oss' | 'codestral' | 'gemini-hydrogen' | 'gemini-neon' | 'gemini-carbon' | 'claude-fable'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
 
@@ -43,6 +43,11 @@ export interface AIModel {
    * multiplicateurs doit suivre le rapport entre prix d'API.
    */
   creditMultiplier: number
+  /**
+   * Tarif majore des longues demandes : au-dela de `auDela` jetons d'entree
+   * (cache compris), TOUTE la requete coute `facteur` fois plus cher.
+   */
+  tarifLong?: { auDela: number; facteur: number }
 }
 
 export interface Plan {
@@ -192,6 +197,11 @@ export const MODELS: Record<ModelId, AIModel> = {
     sortOrder: 4,
     supportsVision: true,
     creditMultiplier: 1,
+    // Page des prix d'Anthropic, lue le 31 decembre 2026 : 0,10 $ / 0,50 $
+    // jusqu'a 100 000 jetons de demande, 0,50 $ / 2,50 $ au-dela, cache
+    // compris. Sans cette ligne, une longue conversation d'agent nous coutait
+    // 1,50 $ par million de credits, deux fois et demie le plafond.
+    tarifLong: { auDela: 100_000, facteur: 5 },
   },
   'claude-sonnet': {
     id: 'claude-sonnet',
@@ -218,12 +228,12 @@ export const MODELS: Record<ModelId, AIModel> = {
     // Leur point d'entree est compatible OpenAI, donc aucun adaptateur.
     apiIdentifier: 'z-ai/glm-5.3-flash',
     apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // Releve sur le catalogue OpenRouter le 30 novembre 2026 : 0,036 $ et
-    // 0,081 $ par million. Majore ici des 5,5 % qu'OpenRouter preleve a
-    // l'achat de credits — une grille qui ignore la commission ferait croire
-    // a une marge qu'on n'a pas.
-    inputCostPer1K: 0.000038,
-    outputCostPer1K: 0.000086,
+    // Releve sur le catalogue OpenRouter le 31 decembre 2026 : 0,075 $ et
+    // 0,25 $ par million (0,036 $ et 0,081 $ un mois plus tot). Majore ici des
+    // 5,5 % qu'OpenRouter preleve a l'achat de credits — une grille qui ignore
+    // la commission ferait croire a une marge qu'on n'a pas.
+    inputCostPer1K: 0.0000791,
+    outputCostPer1K: 0.000264,
     // Un million de jetons de contexte pour un vingtieme du prix de Gemini
     // Flash. C'est la raison d'etre de ce modele dans le catalogue : ni
     // Cursor ni Copilot ne proposent ca.
@@ -233,12 +243,11 @@ export const MODELS: Record<ModelId, AIModel> = {
     capability: 2,
     sortOrder: 7,
     supportsVision: false,
-    // 0,2 et non 1 : a 50/50 ce modele coute 0,062 $/Mtok, soit 0,31 $/Mcr a
-    // multiplicateur 1 — tres loin sous le plafond de 0,600. Le laisser a 1
-    // reviendrait a encaisser cinq fois son cout au lieu de rendre l'economie
-    // a l'utilisateur, et casserait la regle du fichier : un million de
-    // credits coute le meme prix quel que soit le modele.
-    creditMultiplier: 0.2,
+    // 0,3 et non 1 : a 50/50 ce modele coute 0,172 $/Mtok, soit 0,572 $/Mcr,
+    // sous le plafond de 0,600. A 0,2, apres la hausse de decembre, il en
+    // coutait 0,857 : vendu a perte. Le laisser a 1 reviendrait a encaisser
+    // trois fois son cout au lieu de rendre l'economie a l'utilisateur.
+    creditMultiplier: 0.3,
   },
   /*
    * GLM 5.3 et MiniMax M3.1 Flash : mesures sur le banc de 17 taches le
@@ -253,18 +262,18 @@ export const MODELS: Record<ModelId, AIModel> = {
     provider: 'OpenRouter',
     apiIdentifier: 'z-ai/glm-5.3',
     apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // Releve sur OpenRouter le 18 decembre 2026 : 0,0697 $ et 1,40 $ par
+    // Releve sur OpenRouter le 31 decembre 2026 : 0,0774 $ et 1,554 $ par
     // million, majores des 5,5 % de commission a l'achat de credits.
-    inputCostPer1K: 0.0000735,
-    outputCostPer1K: 0.001477,
+    inputCostPer1K: 0.0000817,
+    outputCostPer1K: 0.00164,
     contextWindow: 1048576,
     maxOutput: 943718,
     capability: 3,
     sortOrder: 4,
     supportsVision: false,
-    // 1,4 : a 50/50 il coute 0,775 $/Mtok, soit 0,554 $/Mcr, sous le plafond
+    // 1,5 : a 50/50 il coute 0,861 $/Mtok, soit 0,574 $/Mcr, sous le plafond
     // de 0,600. En agent, ou l'entree domine, il revient bien moins cher.
-    creditMultiplier: 1.4,
+    creditMultiplier: 1.5,
   },
   'minimax-flash': {
     id: 'minimax-flash',
@@ -290,9 +299,9 @@ export const MODELS: Record<ModelId, AIModel> = {
     provider: 'OpenRouter',
     apiIdentifier: 'openai/gpt-oss-120b',
     apiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    // 0,050 $ / 0,250 $ le million, majores des 5,5 %.
-    inputCostPer1K: 0.0000528,
-    outputCostPer1K: 0.000264,
+    // Releve le 31 decembre 2026 : 0,09 $ / 0,36 $ le million, + 5,5 %.
+    inputCostPer1K: 0.000095,
+    outputCostPer1K: 0.00038,
     // Poids ouverts. L'argument n'est pas le prix mais la provenance : un
     // modele OpenAI sans envoyer le code a OpenAI. C'est une reponse a une
     // question que posent les equipes, pas une ligne de catalogue de plus.
@@ -302,8 +311,8 @@ export const MODELS: Record<ModelId, AIModel> = {
     capability: 3,
     sortOrder: 9,
     supportsVision: false,
-    // 0,45 : 0,158 $/Mtok a 50/50 soit 0,35 $/Mcr. Au pire cas 0,59 $/Mcr,
-    // juste sous le plafond — a surveiller si OpenRouter remonte ses tarifs.
+    // 0,45 : 0,238 $/Mtok a 50/50 soit 0,528 $/Mcr, sous le plafond — a
+    // surveiller si OpenRouter remonte encore ses tarifs.
     creditMultiplier: 0.45,
   },
   'claude-opus': {
@@ -343,6 +352,91 @@ export const MODELS: Record<ModelId, AIModel> = {
     // et toujours sous le plafond.
     creditMultiplier: 1.25,
   },
+  /*
+   * Gemini 4 et Claude Fable : prix lus le 31 decembre 2026 sur les pages
+   * officielles de Google et d'Anthropic. Argon n'y est pas : Google l'a
+   * retire, les nouveaux projets ne peuvent plus l'appeler et il renvoie vers
+   * Carbon. Multiplicateurs cales comme les autres, sous 0,600 $/Mcr a 50/50.
+   */
+  'gemini-hydrogen': {
+    id: 'gemini-hydrogen',
+    name: 'Gemini Hydrogen',
+    provider: 'Google',
+    apiIdentifier: 'gemini-4-hydrogen',
+    apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent',
+    // Le prix exact de Gemini 3.8 Flash a partir du 1er janvier 2027.
+    inputCostPer1K: 0.0015,
+    outputCostPer1K: 0.0075,
+    contextWindow: 1048576,
+    // 65 536 en appel direct ; au-dela Google exige un appel en arriere-plan.
+    maxOutput: 65536,
+    capability: 3,
+    sortOrder: 13,
+    supportsVision: true,
+    creditMultiplier: 8,
+  },
+  'gemini-neon': {
+    id: 'gemini-neon',
+    name: 'Gemini Neon',
+    provider: 'Google',
+    apiIdentifier: 'gemini-4-neon',
+    apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent',
+    inputCostPer1K: 0.003,
+    outputCostPer1K: 0.015,
+    contextWindow: 1048576,
+    maxOutput: 65536,
+    capability: 4,
+    sortOrder: 14,
+    supportsVision: true,
+    creditMultiplier: 16,
+  },
+  'gemini-carbon': {
+    id: 'gemini-carbon',
+    name: 'Gemini Carbon',
+    provider: 'Google',
+    apiIdentifier: 'gemini-4-carbon',
+    apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:generateContent',
+    inputCostPer1K: 0.004,
+    outputCostPer1K: 0.02,
+    contextWindow: 1048576,
+    maxOutput: 65536,
+    capability: 5,
+    sortOrder: 15,
+    supportsVision: true,
+    creditMultiplier: 22,
+  },
+  'claude-fable': {
+    id: 'claude-fable',
+    name: 'Claude Fable 5.2',
+    provider: 'Anthropic',
+    // Anthropic exige de garder 30 jours les demandes faites a ce modele : a
+    // dire sur la page Confidentialite avant de l'ouvrir aux clients.
+    apiIdentifier: 'claude-fable-5-2',
+    apiBaseUrl: 'https://api.anthropic.com/v1/messages',
+    inputCostPer1K: 0.008,
+    outputCostPer1K: 0.04,
+    contextWindow: 1000000,
+    maxOutput: 64000,
+    capability: 5,
+    sortOrder: 16,
+    supportsVision: true,
+    creditMultiplier: 44,
+  },
+}
+
+/**
+ * Modeles A L'ESSAI : branches, mais jamais encore appeles pour de vrai.
+ *
+ * Ils ne repondent que si on les demande par leur nom, sur un forfait qui les
+ * aura. Ils n'apparaissent ni dans l'editeur, ni sur les pages du site, et ni
+ * le mode Auto ni le repli ne les choisissent. Apres un essai reussi avec le
+ * compte de test, on deplace l'identifiant dans `PLANS[...].models`.
+ */
+export const EN_ESSAI: Partial<Record<PlanId, readonly ModelId[]>> = {
+  starter: ['gemini-hydrogen'],
+  pro: ['gemini-hydrogen', 'gemini-neon', 'gemini-carbon'],
+  business: ['gemini-hydrogen', 'gemini-neon', 'gemini-carbon', 'claude-fable'],
+  enterprise: ['gemini-hydrogen', 'gemini-neon', 'gemini-carbon', 'claude-fable'],
 }
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -519,8 +613,23 @@ export const PLANS: Record<PlanId, Plan> = {
   },
 }
 
+/** Les modeles reellement proposes par au moins un forfait : ceux qu'on affiche. */
+export function modelesServis(): AIModel[] {
+  const servis = new Set(Object.values(PLANS).flatMap((p) => p.models))
+  return Object.values(MODELS).filter((m) => servis.has(m.id))
+}
+
 export function getModelsForPlan(planId: PlanId): ModelId[] {
   return PLANS[planId].models
+}
+
+/**
+ * Majoration des longues demandes (1 en dehors). `inputTokens` est la taille
+ * TOTALE de la demande, cache compris : c'est ainsi que le fournisseur juge.
+ */
+export function facteurLong(modelId: string, inputTokens: number): number {
+  const long = MODELS[modelId as ModelId]?.tarifLong
+  return long && inputTokens > long.auDela ? long.facteur : 1
 }
 
 /** Multiplicateur de crédit d'un modèle (défaut 1x si inconnu). */
@@ -585,7 +694,7 @@ export function computeCreditsConsumed(
   const cached = Math.min(Math.max(0, cachedInputTokens), Math.max(0, inputTokens))
   const fresh = Math.max(0, inputTokens - cached)
   const weighted = fresh + cached * cacheReadFactor(modelId) + outputTokens
-  return Math.ceil(weighted * getCreditMultiplier(modelId))
+  return Math.ceil(weighted * getCreditMultiplier(modelId) * facteurLong(modelId, inputTokens))
 }
 
 // Limite mensuelle du plan. `userCreatedAt` n'est plus utilisé pour un bonus
@@ -837,7 +946,11 @@ export function selectBestModel(
   // rebasculer vers un autre modèle sans le dire à l'utilisateur). Seule
   // l'absence de support vision peut forcer un changement, pour éviter
   // d'envoyer une image à un modèle qui ne peut pas la lire.
-  if (preferredModel && availableModels.includes(preferredModel)) {
+  const demandable =
+    !!preferredModel &&
+    (availableModels.includes(preferredModel) ||
+      (!disabled.has(preferredModel) && !!EN_ESSAI[userPlan]?.includes(preferredModel)))
+  if (preferredModel && demandable) {
     const chosen = MODELS[preferredModel]
     if (!needsVision || chosen.supportsVision) {
       return { model: chosen, complexity, downgraded: false }

@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-verify'
 import { captureServerError } from '@/lib/sentry'
+import { signalerSalon } from '@/lib/signaler-salon'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -108,6 +109,7 @@ export async function POST(
       return NextResponse.json({ error: 'Could not add the comment' }, { status: 500 })
     }
 
+    after(() => signalerSalon(roomId, 'commentaires'))
     return NextResponse.json({ annotation }, { status: 201 })
   } catch (err) {
     captureServerError(err, { route: 'collab/annotations/POST', roomId })

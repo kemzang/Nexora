@@ -8,6 +8,7 @@ import {
   Users, Copy, CheckCircle2, Trash2, ExternalLink, Loader2, Link2,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { relireSiVisible } from '@/lib/relecture'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/components/ui/toast'
 import { APP_URL } from '@/lib/appUrl'
@@ -39,12 +40,17 @@ export default function CollaborationsSection() {
   const [deleting, setDeleting] = useState<string | null>(null)
 
   const fetchRooms = useCallback(async (userId: string) => {
-    setLoading(true)
-    const { data } = await (supabase.from('collaboration_rooms') as any)
+    const { data, error } = await (supabase.from('collaboration_rooms') as any)
       .select('id, name, invite_token, is_active, created_at')
       .eq('owner_id', userId)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
+
+    // Base injoignable : garder la liste affichee, ne pas annoncer « aucun ».
+    if (error) {
+      setLoading(false)
+      return
+    }
 
     const list = (data as Omit<Room, 'memberCount'>[]) || []
 
@@ -76,24 +82,9 @@ export default function CollaborationsSection() {
     if (!user?.id) return
     fetchRooms(user.id)
 
-    // Realtime : dès qu'un membre rejoint/quitte ou que son heartbeat met à
-    // jour last_seen_at, on recompte immédiatement — plus besoin d'attendre
-    // le prochain sondage. Un sondage de secours (60s) reste en filet, au
-    // cas où la connexion websocket serait momentanément coupée.
-    const channel = supabase
-      .channel(`dashboard-collab:${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'room_members' },
-        () => { if (user.id) void fetchRooms(user.id) },
-      )
-      .subscribe()
-
-    const t = setInterval(() => { if (user.id) fetchRooms(user.id) }, 60_000)
-    return () => {
-      clearInterval(t)
-      void supabase.removeChannel(channel)
-    }
+    // Pas d'abonnement a la base ici : voir lib/signal-salon.ts.
+    const id = user.id
+    return relireSiVisible(() => fetchRooms(id), 20_000)
   }, [user?.id, fetchRooms])
 
   const webLink = (room: Room) =>

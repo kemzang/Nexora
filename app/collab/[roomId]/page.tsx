@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/lib/supabase/client'
+import { relireSiVisible } from '@/lib/relecture'
+import { EVENEMENT_SALON, sujetDuSalon, type Nouveaute } from '@/lib/signal-salon'
 import { Send, Users, Wifi, WifiOff, ExternalLink, Copy, Check, LogIn, MessageCircle } from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 
@@ -120,7 +122,7 @@ function MessageBubble({
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1 mt-0.5 transition-colors"
         >
           <MessageCircle className="w-3 h-3" />
-          {annotations.length > 0 ? annotations.length : 'Commenter'}
+          {annotations.length > 0 ? annotations.length : 'Comment'}
         </button>
 
         {expanded && (
@@ -262,58 +264,98 @@ export default function CollabRoomPage() {
     if (data) setMembers(data as CollabMember[])
   }, [roomId])
 
-  // ── Connexion temps réel : Supabase Realtime remplace le sondage SSE.
-  // room_members reste la source de vérité commune avec le client VS Code
-  // (qui met à jour last_seen_at via son propre heartbeat) — Realtime nous
-  // notifie juste instantanément au lieu de re-sonder toutes les 5s.
+  /** Les derniers messages, ou seulement ceux d'apres le dernier affiche. */
+  const dernierMessage = useRef<string | null>(null)
+  const refreshMessages = useCallback(async () => {
+    if (!roomId) return
+    let requete = (supabase.from('collab_messages') as any)
+      .select('id, sender_id, sender_name, role, content, model_id, created_at')
+      .eq('room_id', roomId)
+      .order('created_at', { ascending: false })
+      .limit(200)
+    // Cinq secondes de recouvrement : deux messages envoyes ensemble peuvent
+    // etre enregistres dans le desordre. Les doublons sont ecartes.
+    if (dernierMessage.current) {
+      requete = requete.gte(
+        'created_at',
+        new Date(Date.parse(dernierMessage.current) - 5_000).toISOString(),
+      )
+    }
+    const { data } = await requete
+    const recus = ((data ?? []) as CollabMessage[]).reverse()
+    if (recus.length === 0) return
+    dernierMessage.current = recus[recus.length - 1].created_at
+    setMessages(prev => {
+      const connus = new Set(prev.map(m => m.id))
+      const neufs = recus.filter(m => !connus.has(m.id))
+      if (neufs.length === 0) return prev
+      return [...prev, ...neufs].sort(
+        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+      )
+    })
+  }, [roomId])
+
+  const refreshAnnotations = useCallback(async () => {
+    if (!roomId || !authToken) return
+    const res = await fetch(`/api/collab/rooms/${roomId}/annotations`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    }).catch(() => null)
+    const data = await res?.json().catch(() => null)
+    if (data?.annotations) setAnnotations(data.annotations as Annotation[])
+  }, [roomId, authToken])
+
+  // ── Temps réel : le serveur signale qu'il y a du nouveau, la page relit.
+  // Ni abonnement aux changements de la base, ni sondage serré : voir
+  // lib/signal-salon.ts. La relecture periodique rattrape un signal perdu.
   useEffect(() => {
-    if (!joined || !roomId || !user) return
+    if (!joined || !roomId) return
+    const toutRelire = () =>
+      Promise.all([refreshMessages(), refreshMembers(), refreshAnnotations()])
+    void toutRelire()
 
-    ;(async () => {
-      const { data: msgs } = await (supabase.from('collab_messages') as any)
-        .select('id, sender_id, sender_name, role, content, model_id, created_at')
-        .eq('room_id', roomId)
-        .order('created_at', { ascending: false })
-        .limit(200)
-      if (msgs) setMessages((msgs as CollabMessage[]).reverse())
-      await refreshMembers()
-
-      if (authToken) {
-        const res = await fetch(`/api/collab/rooms/${roomId}/annotations`, {
-          headers: { Authorization: `Bearer ${authToken}` },
-        }).catch(() => null)
-        const data = await res?.json().catch(() => null)
-        if (data?.annotations) setAnnotations(data.annotations as Annotation[])
-      }
-    })()
-
+    const lectures: Record<Nouveaute, () => Promise<void>> = {
+      messages: refreshMessages,
+      membres: refreshMembers,
+      commentaires: refreshAnnotations,
+    }
+    // N'importe qui connaissant le salon peut envoyer un signal : au plus une
+    // relecture par demi-seconde et par sorte.
+    const attentes = new Map<Nouveaute, ReturnType<typeof setTimeout>>()
+    const aRelire = new Set<Nouveaute>()
     const channel = supabase
-      .channel(`room:${roomId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'collab_messages', filter: `room_id=eq.${roomId}` },
-        (payload: { new: CollabMessage }) => {
-          const msg = payload.new
-          setMessages(prev => (prev.some(m => m.id === msg.id) ? prev : [...prev, msg]))
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${roomId}` },
-        () => { void refreshMembers() },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'collab_annotations', filter: `room_id=eq.${roomId}` },
-        (payload: { new: Annotation }) => {
-          const a = payload.new
-          setAnnotations(prev => (prev.some(x => x.id === a.id) ? prev : [...prev, a]))
-        },
-      )
-      .subscribe((status: string) => setConnected(status === 'SUBSCRIBED'))
+      .channel(sujetDuSalon(roomId))
+      .on('broadcast', { event: EVENEMENT_SALON }, ({ payload }) => {
+        const quoi = payload?.quoi as Nouveaute
+        if (!Object.hasOwn(lectures, quoi)) return
+        if (attentes.has(quoi)) {
+          aRelire.add(quoi)
+          return
+        }
+        const lire = () => {
+          void lectures[quoi]()
+          attentes.set(
+            quoi,
+            setTimeout(() => {
+              attentes.delete(quoi)
+              if (aRelire.delete(quoi)) lire()
+            }, 500),
+          )
+        }
+        lire()
+      })
+      .subscribe((status: string) => {
+        setConnected(status === 'SUBSCRIBED')
+        // Ce qui est arrive pendant la connexion, ou une coupure.
+        if (status === 'SUBSCRIBED') void refreshMessages()
+      })
 
-    return () => { void supabase.removeChannel(channel) }
-  }, [joined, roomId, user, authToken, refreshMembers])
+    const arreter = relireSiVisible(toutRelire, 15_000)
+    return () => {
+      arreter()
+      attentes.forEach(t => clearTimeout(t))
+      void supabase.removeChannel(channel)
+    }
+  }, [joined, roomId, refreshMessages, refreshMembers, refreshAnnotations])
 
   // ── Heartbeat : signale qu'on est toujours actif (comme le fait déjà
   // l'extension VS Code côté client desktop) — sans ça, un participant qui

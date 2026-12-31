@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-verify'
 import { captureServerError } from '@/lib/sentry'
+import { signalerSalon } from '@/lib/signaler-salon'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -75,6 +76,8 @@ export async function POST(
       captureServerError(joinError, { route: 'collab/join', roomId })
       return NextResponse.json({ error: 'Could not join the session' }, { status: 500 })
     }
+
+    after(() => signalerSalon(roomId, 'membres'))
 
     const { data: members } = await supabase
       .from('room_members')

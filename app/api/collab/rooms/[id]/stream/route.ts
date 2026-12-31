@@ -1,13 +1,13 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { delaiDeLecture } from '@/lib/signal-salon'
 
 // Edge runtime : pas de timeout Node.js, compatible streaming long
 export const runtime = 'edge'
 
 // Vercel Hobby → 25s max ; Pro → 90s. On ferme à 20s et le client reconnecte.
 const SSE_MAX_MS = 20_000
-const POLL_INTERVAL_MS = 800
-const PRESENCE_INTERVAL_MS = 5_000
+const PRESENCE_INTERVAL_MS = 10_000
 const PRESENCE_TIMEOUT_S = 30
 
 // ── Rate limiting (in-memory, par edge instance, fenêtre glissante 60s) ──────
@@ -182,11 +182,22 @@ export async function GET(
         }
       }
 
-      const interval = setInterval(() => void poll(), POLL_INTERVAL_MS)
+      // Une lecture n'est programmee qu'apres la precedente : sur une base
+      // lente, un rythme fixe empilait les requetes et l'aggravait.
+      let prochaine: ReturnType<typeof setTimeout> | undefined
+      const programmer = () => {
+        if (closed) return
+        prochaine = setTimeout(async () => {
+          await poll()
+          programmer()
+        }, delaiDeLecture(since))
+      }
+      void poll().then(programmer)
+      void presencePoll()
       const presenceInterval = setInterval(() => void presencePoll(), PRESENCE_INTERVAL_MS)
 
       const maxTimer = setTimeout(() => {
-        clearInterval(interval)
+        clearTimeout(prochaine)
         clearInterval(presenceInterval)
         // AVANT `closed` : enqueue n'ecrit plus rien ensuite, et le curseur
         // de reprise n'arrivait donc jamais au client.
@@ -197,7 +208,7 @@ export async function GET(
 
       req.signal.addEventListener('abort', () => {
         closed = true
-        clearInterval(interval)
+        clearTimeout(prochaine)
         clearInterval(presenceInterval)
         clearTimeout(maxTimer)
         try { controller.close() } catch { /* déjà fermé */ }

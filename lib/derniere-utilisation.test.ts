@@ -56,6 +56,16 @@ describe('derniere utilisation', () => {
     expect(filtres).toContainEqual(['is_active', true])
   })
 
+  it("n'ecrit pas plus d'une fois par heure", async () => {
+    const { db, appels } = base()
+    const ilYA = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+    await marquerUtilisation('empreinte-abc', db, ilYA(10))
+    expect(appels).toHaveLength(0)
+    await marquerUtilisation('empreinte-abc', db, ilYA(61))
+    await marquerUtilisation('empreinte-abc', db, null)
+    expect(appels).toHaveLength(2)
+  })
+
   it("n'ecrit que last_used_at", async () => {
     const { db, appels } = base()
     await marquerUtilisation('empreinte-abc', db)

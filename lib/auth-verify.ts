@@ -146,15 +146,17 @@ export async function prolongerSiProche(
  * utilisateur lisait une date fausse. Pire pour l'hygiene des clefs — on ne
  * pouvait pas distinguer une clef active d'une clef oubliee.
  *
- * L'ecriture n'a lieu que sur un echec de cache, donc au plus une fois par
- * periode de cache (5 minutes) et par clef : « derniere utilisation » n'a pas
- * besoin d'etre plus fin que ca. Detachee (`void`) comme la prolongation, pour
+ * L'ecriture n'a lieu qu'une fois par heure et par clef (`dernier` est la date
+ * deja en base) : « derniere utilisation » n'a pas besoin d'etre plus fin, et
+ * toutes les 5 minutes c'etait l'ecriture la plus couteuse de la base. Detachee (`void`) comme la prolongation, pour
  * ne pas ajouter un aller-retour sur le chemin chaud de l'autocompletion.
  */
 export async function marquerUtilisation(
   tokenHash: string,
   db?: { from: (t: string) => any },
+  dernier?: string | null,
 ): Promise<void> {
+  if (dernier && Date.now() - Date.parse(dernier) < 3_600_000) return
   try {
     await (db ?? supabase)
       .from('api_keys')
@@ -252,7 +254,7 @@ export async function verifyToken(token: string): Promise<string | null> {
     const tokenHash = empreinte
     const { data, error } = await supabase
       .from('api_keys')
-      .select('user_id, expires_at, is_active')
+      .select('user_id, expires_at, is_active, last_used_at')
       .eq('key_hash', tokenHash)
       .eq('is_active', true)
       .single()
@@ -264,7 +266,7 @@ export async function verifyToken(token: string): Promise<string | null> {
     if (!(await adresseConfirmee(data.user_id))) return null
 
     void prolongerSiProche(tokenHash, data.expires_at as string | null)
-    void marquerUtilisation(tokenHash)
+    void marquerUtilisation(tokenHash, undefined, data.last_used_at as string | null)
 
     // Mettre en cache pour 5 minutes
     tokenCache.set(token, { userId: data.user_id, expiresAt: Date.now() + 5 * 60 * 1000 })

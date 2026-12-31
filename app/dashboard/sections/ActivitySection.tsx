@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Radio, LogIn, MessageCircle, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { relireSiVisible } from '@/lib/relecture'
 import { useAuth } from '@/hooks/use-auth'
 
 type ActivityEvent =
@@ -29,9 +30,14 @@ export default function ActiviteSection() {
   const [loading, setLoading] = useState(true)
 
   const fetchActivity = useCallback(async (userId: string) => {
-    const { data: memberships } = await (supabase.from('room_members') as any)
+    const { data: memberships, error } = await (supabase.from('room_members') as any)
       .select('room_id')
       .eq('user_id', userId)
+    // Base injoignable : garder le fil affiche.
+    if (error) {
+      setLoading(false)
+      return
+    }
     const roomIds = ((memberships as { room_id: string }[]) || []).map((m) => m.room_id)
     if (roomIds.length === 0) {
       setEvents([])
@@ -90,15 +96,9 @@ export default function ActiviteSection() {
     if (!user?.id) return
     fetchActivity(user.id)
 
-    const channel = supabase
-      .channel(`dashboard-activity:${user.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'collab_messages' },
-        () => { if (user.id) void fetchActivity(user.id) })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_members' },
-        () => { if (user.id) void fetchActivity(user.id) })
-      .subscribe()
-
-    return () => { void supabase.removeChannel(channel) }
+    // Pas d'abonnement a la base ici : voir lib/signal-salon.ts.
+    const id = user.id
+    return relireSiVisible(() => fetchActivity(id), 20_000)
   }, [user?.id, fetchActivity])
 
   return (

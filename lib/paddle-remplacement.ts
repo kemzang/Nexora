@@ -1,28 +1,6 @@
-import { messagePaddle, paddleApiBaseUrl, paddleSubscriptionIdFromReference } from '@/lib/paddle'
+import { paddleSubscriptionIdFromReference } from '@/lib/paddle'
+import { appelerPaddle } from '@/lib/paddle-api'
 import { captureServerError } from '@/lib/sentry'
-
-const DELAI_MS = 8_000
-const ESSAIS = 2
-
-async function appeler(chemin: string, corps?: unknown): Promise<any> {
-  for (let essai = 1; ; essai++) {
-    try {
-      const r = await fetch(`${paddleApiBaseUrl()}${chemin}`, {
-        method: corps ? 'POST' : 'GET',
-        headers: {
-          Authorization: `Bearer ${process.env.PADDLE_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: corps ? JSON.stringify(corps) : undefined,
-        signal: AbortSignal.timeout(DELAI_MS),
-      })
-      if (r.ok) return (await r.json()).data
-      throw new Error(messagePaddle(r.status, await r.text().catch(() => '')))
-    } catch (err) {
-      if (essai >= ESSAIS) throw err
-    }
-  }
-}
 
 /**
  * Arrete chez Paddle un abonnement qu'un autre a remplace.
@@ -41,12 +19,12 @@ export async function arreterRemplace(
   const id = paddleSubscriptionIdFromReference(reference)
   if (!id) return
   try {
-    const ancien = await appeler(`/subscriptions/${id}`)
+    const ancien = await appelerPaddle('GET', `/subscriptions/${id}`)
     if (ancien?.status === 'canceled') return
     if (!clientId || ancien?.customer_id !== clientId) {
       throw new Error('Clients Paddle differents : a verifier a la main')
     }
-    await appeler(`/subscriptions/${id}/cancel`, { effective_from: 'immediately' })
+    await appelerPaddle('POST', `/subscriptions/${id}/cancel`, { effective_from: 'immediately' })
   } catch (err) {
     // Le client risque d'etre preleve deux fois : quelqu'un doit le voir.
     console.error('[paddle] ancien abonnement non arrete:', reference, err)

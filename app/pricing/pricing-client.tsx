@@ -95,7 +95,7 @@ export default function PricingPageClient() {
     },
     {
       q: 'Can I change plan at any time?',
-      a: "Yes. Go to the Subscription section of your dashboard to upgrade whenever you like. To cancel, email our support — see the Contact page.",
+      a: "Yes. Go to the Subscription section of your dashboard to change whenever you like. A higher plan starts right away; a lower one starts at your next renewal, so you keep what you paid for. You can also turn off automatic renewal there.",
     },
     {
       q: 'Do unused credits roll over to the next month?',

@@ -93,6 +93,12 @@ export type Translations = {
     digits: string
     valid: string
     mobilePrompt: string
+    dejaAbonne: {
+      memePlan: string
+      autrePlan: string
+      plusBas: string
+      lien: string
+    }
     errors: {
       cardName: string
       cardNumber: string
@@ -276,6 +282,12 @@ const fr: Translations = {
     digits: 'chiffres',
     valid: '✓ Valide',
     mobilePrompt: 'Validez le paiement sur votre téléphone',
+    dejaAbonne: {
+      memePlan: 'Vous avez déjà {actuel} jusqu’au {date}. Payer maintenant relance un mois aujourd’hui, et les jours restants ne sont pas reportés.',
+      autrePlan: 'Vous avez {actuel} jusqu’au {date}. Si vous payez maintenant, {voulu} le remplace aujourd’hui et les jours restants ne sont pas reportés.',
+      plusBas: 'Pour ne rien perdre, passez à {voulu} depuis votre tableau de bord : vous gardez {actuel} jusqu’à cette date.',
+      lien: 'Ouvrir mon abonnement',
+    },
     errors: {
       cardName: 'Veuillez saisir le nom du titulaire',
       cardNumber: 'Numéro de carte incomplet (16 chiffres requis)',
@@ -459,6 +471,12 @@ const en: Translations = {
     digits: 'digits',
     valid: '✓ Valid',
     mobilePrompt: 'Confirm the payment on your phone',
+    dejaAbonne: {
+      memePlan: 'You already have {actuel} until {date}. Paying now starts a new month today, and the remaining days are not carried over.',
+      autrePlan: 'You have {actuel} until {date}. If you pay now, {voulu} replaces it today and the remaining days are not carried over.',
+      plusBas: 'To lose nothing, switch to {voulu} from your dashboard: you keep {actuel} until that date.',
+      lien: 'Open my subscription',
+    },
     errors: {
       cardName: 'Please enter the cardholder name',
       cardNumber: 'Incomplete card number (16 digits required)',
@@ -642,6 +660,12 @@ const es: Translations = {
     digits: 'dígitos',
     valid: '✓ Válido',
     mobilePrompt: 'Confirma el pago en tu teléfono',
+    dejaAbonne: {
+      memePlan: 'Ya tienes {actuel} hasta el {date}. Si pagas ahora, empieza un mes nuevo hoy y los días restantes no se conservan.',
+      autrePlan: 'Tienes {actuel} hasta el {date}. Si pagas ahora, {voulu} lo reemplaza hoy y los días restantes no se conservan.',
+      plusBas: 'Para no perder nada, cambia a {voulu} desde tu panel: conservas {actuel} hasta esa fecha.',
+      lien: 'Abrir mi suscripción',
+    },
     errors: {
       cardName: 'Por favor ingresa el nombre del titular',
       cardNumber: 'Número de tarjeta incompleto (16 dígitos requeridos)',
@@ -825,6 +849,12 @@ const pt: Translations = {
     digits: 'dígitos',
     valid: '✓ Válido',
     mobilePrompt: 'Confirme o pagamento no seu telemóvel',
+    dejaAbonne: {
+      memePlan: 'Você já tem {actuel} até {date}. Pagar agora inicia um novo mês hoje, e os dias restantes não são mantidos.',
+      autrePlan: 'Você tem {actuel} até {date}. Se pagar agora, {voulu} o substitui hoje e os dias restantes não são mantidos.',
+      plusBas: 'Para não perder nada, mude para {voulu} no seu painel: você mantém {actuel} até essa data.',
+      lien: 'Abrir minha assinatura',
+    },
     errors: {
       cardName: 'Por favor insira o nome do titular',
       cardNumber: 'Número de cartão incompleto (16 dígitos necessários)',

@@ -139,6 +139,12 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
   const { showToast } = useToast()
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  // Passage a un forfait inferieur : possible ou non, et deja programme ou non.
+  const [changement, setChangement] = useState<{ possible: boolean; prevu: PlanId | null }>({
+    possible: false,
+    prevu: null,
+  })
+  const [aConfirmer, setAConfirmer] = useState<PlanId | null>(null)
   // Plans actifs en base qui ne sont pas déjà dans la liste codée en dur
   // (ex. plans de test). Ils s'affichent automatiquement et se masquent dès
   // qu'on passe leur `is_active` à false en base — aucun redéploiement requis.
@@ -317,6 +323,47 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
     }
   }
 
+  // Paddle seul sait si un changement attend le prochain prelevement.
+  const abonnePayant = !!sub && PLAN_ORDER.indexOf(sub.planSlug) > 0
+  useEffect(() => {
+    if (!abonnePayant || !token) return
+    let parti = false
+    fetch('/api/payments/paddle/change-plan', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && !parti) setChangement({ possible: !!d.possible, prevu: d.prevu ?? null })
+      })
+      .catch(() => undefined)
+    return () => {
+      parti = true
+    }
+  }, [abonnePayant, token])
+
+  async function changerDeForfait(plan: PlanId) {
+    setCancelling(true)
+    try {
+      const res = await fetch('/api/payments/paddle/change-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ plan }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(data.error)
+      setChangement({ possible: true, prevu: data.prevu })
+      setAConfirmer(null)
+      showToast(
+        data.prevu
+          ? `${PLANS[plan].name} will start at your next renewal.`
+          : `You are staying on ${PLANS[plan].name}.`,
+        'success',
+      )
+    } catch (err) {
+      showToast((err instanceof Error && err.message) || 'Something went wrong on our side.', 'error')
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   async function handleCancelRenewal() {
     setCancelling(true)
     try {
@@ -358,6 +405,8 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
   })
 
   const currentSlug = sub?.planSlug || 'free'
+  const prevu = changement.prevu ? PLANS[changement.prevu] : null
+  const plusBas = (['starter', 'pro'] as const).filter((p) => PLAN_ORDER.indexOf(p) < currentPlanIdx)
   const plansToShow = [
     // Plans standards : uniquement ceux au-dessus du plan actuel (upgrade).
     ...UPGRADE_PLANS.filter((p) => PLAN_ORDER.indexOf(p.slug) > currentPlanIdx),
@@ -540,7 +589,7 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                           ailleurs sur la page etait une raison d'hesiter.
                         */}
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          ${sub.price} will be charged on {formatRenewal(sub.renewalDate)}.
+                          ${prevu?.price ?? sub.price} will be charged on {formatRenewal(sub.renewalDate)}.
                         </p>
                       </div>
                     </div>
@@ -551,6 +600,80 @@ export default function SubscriptionSection({ onNavigate }: { onNavigate?: (s: s
                       Cancel renewal
                     </button>
                   </div>
+                )}
+
+                {/* Descendre de forfait. Cache quand le renouvellement est
+                    coupe : Paddle refuse alors tout changement. */}
+                {changement.possible && !sub.cancelAtPeriodEnd && !cancelConfirm && (
+                  prevu ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-white/[0.02] px-3.5 py-3">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Calendar className="w-4 h-4 shrink-0 text-muted-foreground mt-0.5" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">
+                            {prevu.name} starts on {formatRenewal(sub.renewalDate)}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            You keep {sub.planName} until then. Nothing is charged today.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => changerDeForfait(sub.planSlug as PlanId)}
+                        disabled={cancelling}
+                        className="shrink-0 rounded-lg bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.14] disabled:opacity-50"
+                      >
+                        {cancelling ? 'Saving…' : `Stay on ${sub.planName}`}
+                      </button>
+                    </div>
+                  ) : aConfirmer ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-white/[0.04] px-3.5 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">
+                          Switch to {PLANS[aConfirmer].name}?
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          You keep {sub.planName} until {formatRenewal(sub.renewalDate)}, then pay ${PLANS[aConfirmer].price} a month. Nothing is charged today.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          onClick={() => setAConfirmer(null)}
+                          disabled={cancelling}
+                          className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-50"
+                        >
+                          Stay on {sub.planName}
+                        </button>
+                        <button
+                          onClick={() => changerDeForfait(aConfirmer)}
+                          disabled={cancelling}
+                          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {cancelling ? 'Saving…' : `Switch to ${PLANS[aConfirmer].name}`}
+                        </button>
+                      </div>
+                    </div>
+                  ) : plusBas.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-white/[0.02] px-3.5 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">Need less?</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          A lower plan starts at your next renewal. You keep {sub.planName} until then.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {plusBas.map((p) => (
+                          <button
+                            key={p}
+                            onClick={() => setAConfirmer(p)}
+                            className="rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.08]"
+                          >
+                            Switch to {PLANS[p].name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
                 )}
               </div>
             )}

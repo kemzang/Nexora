@@ -89,6 +89,18 @@ const renouveler = (id: string) =>
     next_billed_at: '2027-03-01T00:00:00Z',
   })
 
+/** Paddle envoie cet evenement a chaque modification, prelevement ou non. */
+const evenement = (id: string, prix: string, fin: string, plus: Ligne = {}) =>
+  envoyer('subscription.updated', {
+    id,
+    status: 'active',
+    customer_id: 'ctm_1',
+    next_billed_at: fin,
+    current_billing_period: { starts_at: '2027-01-08T00:00:00Z', ends_at: fin },
+    items: [{ quantity: 1, price: { id: prix } }],
+    ...plus,
+  })
+
 const actifs = () =>
   base.abonnements.filter((l) => l.status === 'active').map((l) => l.plan_id)
 
@@ -187,6 +199,40 @@ describe('webhook Paddle : changer de forfait', () => {
     await achat('sub_1', 'pri_b', 30, 'business')
     base.abonnements[0].status = 'cancelled'
     await renouveler('sub_1')
+    expect(actifs()).toEqual(['plan-business'])
+  })
+})
+
+describe('webhook Paddle : descendre de forfait', () => {
+  const FIN = '2027-01-08T00:00:00.000Z'
+  const DEBUT = '2026-12-08T00:00:00.000Z'
+  beforeEach(async () => {
+    await achat('sub_1', 'pri_b', 30, 'business')
+    Object.assign(base.abonnements[0], { current_period_start: DEBUT, current_period_end: FIN })
+  })
+
+  it('le forfait paye reste jusqu au prelevement, puis change', async () => {
+    await evenement('sub_1', 'pri_s', FIN)
+    expect(actifs()).toEqual(['plan-business'])
+
+    await evenement('sub_1', 'pri_s', '2027-02-08T00:00:00Z')
+    expect(actifs()).toEqual(['plan-starter'])
+    expect(base.abonnements[0].current_period_start).toBe('2027-01-08T00:00:00.000Z')
+    expect(base.abonnements[0].current_period_end).toBe('2027-02-08T00:00:00.000Z')
+  })
+
+  it('couper puis reprendre le renouvellement ne rend pas les credits', async () => {
+    await evenement('sub_1', 'pri_b', FIN, {
+      next_billed_at: null,
+      scheduled_change: { action: 'cancel' },
+    })
+    expect(base.abonnements[0]).toMatchObject({ current_period_start: DEBUT, cancel_at_period_end: true })
+    await evenement('sub_1', 'pri_b', FIN)
+    expect(base.abonnements[0]).toMatchObject({ current_period_start: DEBUT, cancel_at_period_end: false })
+  })
+
+  it('un tarif inconnu au renouvellement garde le forfait', async () => {
+    await evenement('sub_1', 'pri_ancien', '2027-02-08T00:00:00Z')
     expect(actifs()).toEqual(['plan-business'])
   })
 })

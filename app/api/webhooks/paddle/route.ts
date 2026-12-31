@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { PLANS, type PlanId } from '@/lib/models'
 import { captureServerError } from '@/lib/sentry'
-import { planPaye, type ArticlePaddle } from '@/lib/paddle'
+import { FORFAITS_INDIVIDUELS, planPaye, planVendu, type ArticlePaddle } from '@/lib/paddle'
 import { arreterRemplace } from '@/lib/paddle-remplacement'
 import { planHighlights } from '@/lib/models'
 import { sendPaymentConfirmation } from '@/lib/resend'
@@ -53,7 +53,7 @@ interface PaddlePayload {
     custom_data?: { user_id?: string; plan?: string } | null
     items?: ArticlePaddle[]
     next_billed_at?: string | null
-    current_billing_period?: { ends_at?: string } | null
+    current_billing_period?: { starts_at?: string; ends_at?: string } | null
     billing_period?: { starts_at?: string; ends_at?: string } | null
     scheduled_change?: { action?: string; effective_at?: string } | null
     details?: { totals?: { total?: string; tax?: string } }
@@ -128,24 +128,48 @@ async function activateFromCustomData(
   }
 }
 
+const UNE_HEURE_MS = 60 * 60_000
+
+/**
+ * Ce qu'un nouveau prelevement change : le compteur repart, et le forfait
+ * devient celui que Paddle vient de facturer (voir change-plan). Un tarif
+ * inconnu laisse le forfait en place.
+ */
+async function debutDePeriode(data: PaddlePayload['data']) {
+  const debut = data.current_billing_period?.starts_at
+  const champs: { current_period_start: string; plan_id?: string } = {
+    current_period_start: (debut ? new Date(debut) : new Date()).toISOString(),
+  }
+  const vendu = planVendu(data.items)
+  if (vendu && (FORFAITS_INDIVIDUELS as readonly string[]).includes(vendu)) {
+    const { data: plan } = await admin
+      .from('subscription_plans')
+      .select('id')
+      .eq('slug', vendu)
+      .single()
+    if (plan) champs.plan_id = plan.id
+  }
+  return champs
+}
+
 async function renewSubscription(
   reference: string,
   periodEnd: string | undefined,
-  scheduledChange: PaddlePayload['data']['scheduled_change'],
-  clientId: string | null | undefined,
+  data: PaddlePayload['data'],
 ): Promise<void> {
   if (!periodEnd) return
   // `scheduled_change.action === 'cancel'` reflète une résiliation programmée
   // (via notre bouton ou le portail client Paddle) : on garde ce champ en
   // phase avec Paddle, quelle que soit son origine.
-  // `current_period_start` doit AUSSI avancer. La fenetre de quota part de
+  //
+  // A chaque nouvelle periode, `current_period_start` doit AUSSI avancer. La fenetre de quota part de
   // cette date : en ne repoussant que la fin, la fenetre s'allongeait de mois
   // en mois et la consommation s'accumulait sans jamais repartir de zero. Un
   // abonne se serait retrouve definitivement au-dela de son quota des son
   // deuxieme mois.
   const { data: row } = await admin
     .from('user_subscriptions')
-    .select('user_id, status')
+    .select('user_id, status, current_period_end')
     .eq('stripe_subscription_id', reference)
     .maybeSingle()
 
@@ -159,18 +183,24 @@ async function renewSubscription(
       .eq('status', 'active')
       .limit(1)
     if (autres && autres.length > 0) {
-      await arreterRemplace(reference, clientId)
+      await arreterRemplace(reference, data.customer_id)
       return
     }
   }
 
+  // Paddle envoie cet evenement a CHAQUE modification, pas seulement au
+  // prelevement. Sans cette distinction, couper puis reactiver le
+  // renouvellement remettait les credits du mois a zero, a volonte.
+  const finConnue = Date.parse(row?.current_period_end ?? '')
+  const nouvellePeriode = !(Date.parse(periodEnd) - finConnue < UNE_HEURE_MS)
+
   const { error } = await admin
     .from('user_subscriptions')
     .update({
-      current_period_start: new Date().toISOString(),
+      ...(nouvellePeriode ? await debutDePeriode(data) : {}),
       current_period_end: new Date(periodEnd).toISOString(),
       status: 'active',
-      cancel_at_period_end: scheduledChange?.action === 'cancel',
+      cancel_at_period_end: data.scheduled_change?.action === 'cancel',
     })
     .eq('stripe_subscription_id', reference)
   if (error) console.error('[paddle webhook] renew failed:', error.message)
@@ -264,10 +294,13 @@ async function recordInvoiceAndNotify(txn: PaddlePayload['data']): Promise<void>
         .eq('id', sub.user_id)
         .maybeSingle()
       const planRow = (sub as any).subscription_plans
-      const planName = planRow?.name || 'Nexora'
+      // Le forfait facture : la base peut encore porter l'ancien si ce
+      // paiement arrive avant l'evenement qui le change.
+      const facture = planVendu(txn.items) ?? planRow?.slug
+      const planName = PLANS[facture as PlanId]?.name || planRow?.name || 'Nexora'
       // Le montant et la carte ne sont plus repris : Paddle envoie son propre
       // recu, qui les porte avec l'identifiant de transaction.
-      const { credits, models } = planHighlights(planRow?.slug || '')
+      const { credits, models } = planHighlights(facture || '')
       await sendPaymentConfirmation({
         to: email,
         userName: (profile as any)?.display_name || email.split('@')[0],
@@ -330,7 +363,7 @@ export async function POST(req: NextRequest) {
           break
         case 'subscription.updated':
           if (payload.data.status === 'active') {
-            await renewSubscription(reference, periodEnd, payload.data.scheduled_change, payload.data.customer_id)
+            await renewSubscription(reference, periodEnd, payload.data)
           } else if (payload.data.status === 'canceled' || payload.data.status === 'paused') {
             await deactivateSubscription(reference)
           }

@@ -86,8 +86,24 @@ export interface ArticlePaddle {
 
 /** Dix sieges : le plancher annonce pour Enterprise. */
 const SIEGES_ENTERPRISE = 10
-const INDIVIDUELS = ['business', 'pro', 'starter'] as const
+/** Du moins cher au plus cher. */
+export const FORFAITS_INDIVIDUELS = ['starter', 'pro', 'business'] as const
+const INDIVIDUELS = [...FORFAITS_INDIVIDUELS].reverse()
 const DEVISES = ['USD', 'EUR', 'GBP']
+
+/** Le forfait dont le tarif figure dans ces articles, ou null si inconnu. */
+export function planVendu(
+  articles: ArticlePaddle[] | null | undefined,
+  tarifs: Partial<Record<PlanId, string | undefined>> = PADDLE_PRICE_IDS,
+): PlanId | null {
+  const ids = (articles ?? []).map((a) => a.price?.id).filter(Boolean)
+  const plans = Object.keys(tarifs) as PlanId[]
+  for (const id of ids) {
+    const plan = plans.find((p) => tarifs[p] === id)
+    if (plan) return plan
+  }
+  return null
+}
 
 /**
  * Le forfait que ce paiement couvre, d'apres ce que Paddle a vendu.
@@ -102,12 +118,8 @@ export function planPaye(
   tarifs: Partial<Record<PlanId, string | undefined>> = PADDLE_PRICE_IDS,
 ): PlanId | null {
   let total = 0
-  let vendu: PlanId | undefined
+  const vendu = planVendu(articles, tarifs)
   for (const a of articles ?? []) {
-    const id = a.price?.id
-    if (id) {
-      vendu ??= (Object.keys(tarifs) as PlanId[]).find((p) => tarifs[p] === id)
-    }
     const prix = a.price?.unit_price
     const centimes = Number(prix?.amount) * (a.quantity ?? 1)
     if (centimes > 0 && DEVISES.includes(prix?.currency_code ?? '')) total += centimes

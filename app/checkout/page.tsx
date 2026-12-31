@@ -8,14 +8,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CreditCard, Lock, ArrowLeft, Loader2, Shield, Wifi } from 'lucide-react'
+import { AlertCircle, CreditCard, Lock, ArrowLeft, Loader2, Shield, Wifi } from 'lucide-react'
 import { BrandLogo } from '@/components/patterns/brand-logo'
 import { LoadingScreen } from '@/components/patterns/loading-screen'
 import { useAuth } from '@/hooks/use-auth'
+import { supabase } from '@/lib/supabase/client'
 import { useTranslation } from '@/lib/i18n/context'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { PLANS, type PlanId } from '@/lib/models'
-import { PADDLE_PRICE_IDS, isPaddleSandbox } from '@/lib/paddle'
+import { FORFAITS_INDIVIDUELS, PADDLE_PRICE_IDS, isPaddleSandbox } from '@/lib/paddle'
 import { APP_URL } from '@/lib/appUrl'
 
 declare global {
@@ -96,6 +97,54 @@ function VirtualCard({ holder, exp }: { holder: string; exp: string }) {
         </div>
       </div>
     </motion.div>
+  )
+}
+
+/* ─── Deja abonne ────────────────────────────────────────────────── */
+/** Un nouvel achat remplace le forfait en cours : le dire AVANT de payer. */
+function DejaAbonne({ userId, voulu }: { userId: string; voulu: string }) {
+  const { t, lang } = useTranslation()
+  const [encours, setEncours] = useState<{ slug: string; fin: string } | null>(null)
+
+  useEffect(() => {
+    let parti = false
+    void (async () => {
+      const { data } = (await supabase
+        .from('user_subscriptions')
+        .select('current_period_end, subscription_plans(slug)')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .gt('current_period_end', new Date().toISOString())
+        .maybeSingle()) as any
+      const slug = data?.subscription_plans?.slug
+      if (!parti && slug && slug !== 'free') setEncours({ slug, fin: data.current_period_end })
+    })()
+    return () => {
+      parti = true
+    }
+  }, [userId])
+
+  if (!encours) return null
+  const rang = (slug: string) => (FORFAITS_INDIVIDUELS as readonly string[]).indexOf(slug)
+  const textes = t.checkout.dejaAbonne
+  const remplir = (texte: string) =>
+    texte
+      .replaceAll('{actuel}', planDetails[encours.slug]?.name ?? encours.slug)
+      .replaceAll('{voulu}', planDetails[voulu]?.name ?? voulu)
+      .replaceAll('{date}', new Date(encours.fin).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }))
+  const plusBas = rang(voulu) >= 0 && rang(voulu) < rang(encours.slug)
+
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-xl border border-foreground/25 bg-foreground/[0.06] p-4">
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-foreground" />
+      <div className="space-y-2 text-sm text-foreground leading-relaxed">
+        <p>{remplir(encours.slug === voulu ? textes.memePlan : textes.autrePlan)}</p>
+        {plusBas && <p>{remplir(textes.plusBas)}</p>}
+        <Link href="/dashboard?section=abonnement" className="inline-block font-medium underline underline-offset-4">
+          {textes.lien}
+        </Link>
+      </div>
+    </div>
   )
 }
 
@@ -264,7 +313,7 @@ function CheckoutForm() {
               <div className="flex justify-center">
                 <div className="relative w-14 h-14 rounded-2xl bg-primary flex items-center justify-center">
                   <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-white/10 to-transparent" />
-                  <Lock className="w-6 h-6 text-white relative z-10" />
+                  <Lock className="w-6 h-6 text-primary-foreground relative z-10" />
                 </div>
               </div>
               <div>
@@ -288,6 +337,8 @@ function CheckoutForm() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {user && <DejaAbonne userId={user.id} voulu={plan} />}
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Notice : la carte est saisie dans l'overlay Lemon Squeezy,

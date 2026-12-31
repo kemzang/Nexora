@@ -29,7 +29,7 @@ const FAQ = [
   },
   {
     q: 'How do I change plan or cancel my subscription?',
-    a: 'Go to the Subscription section of your dashboard. You can upgrade your plan at any time. To cancel, email our support.',
+    a: 'Go to the Subscription section of your dashboard. A higher plan starts right away; a lower one starts at your next renewal, so you keep what you paid for. To cancel, turn off automatic renewal there.',
   },
 ]
 

@@ -87,8 +87,7 @@ async function activateFromCustomData(
     current_period_start: now.toISOString(),
     current_period_end: periodEnd.toISOString(),
     tokens_remaining: plan.tokens_per_month,
-    // Réutilise cette colonne comme clé d'idempotence générique (déjà le cas
-    // pour NotchPay) — voir app/api/payments/verify/route.ts.
+    // Réutilise cette colonne comme clé d'idempotence générique.
     stripe_subscription_id: reference,
   })
   if (error) console.error('[lemonsqueezy webhook] insert user_subscriptions failed:', error.message)

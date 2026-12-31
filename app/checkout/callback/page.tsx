@@ -66,32 +66,8 @@ function CallbackContent() {
       return
     }
 
-    // ── Autres fournisseurs (legacy) : vérification synchrone par référence.
-    const reference = searchParams.get('reference')
-    if (!reference) { setStatus('failed'); return }
-
-    const verify = async () => {
-      try {
-        const res = await fetch(`/api/payments/verify?reference=${reference}`)
-        const data = await res.json()
-
-        if (data.status === 'complete') {
-          setStatus('success')
-          showToast('Payment confirmed.', 'success')
-          // Le message de bienvenue part du webhook Paddle, pas d'ici.
-          // L'envoyer aussi depuis le navigateur le dedoublait, et la route
-          // qui le faisait n'etait pas authentifiee : n'importe qui pouvait
-          // la POSTer avec l'adresse de son choix.
-          setTimeout(() => router.push('/dashboard'), 3000)
-        } else if (data.status === 'failed') {
-          setStatus('failed')
-        } else {
-          setTimeout(verify, 3000)
-        }
-      } catch { setStatus('failed') }
-    }
-
-    verify()
+    // Aucun autre prestataire ne renvoie ici.
+    setStatus('failed')
   }, [searchParams, router, showToast, user])
 
   return (
@@ -106,8 +82,8 @@ function CallbackContent() {
               <div className="w-12 h-12 border-2 border-foreground/30 border-t-transparent rounded-full animate-spin" />
               <div className="absolute inset-0 w-12 h-12 border-2 border-foreground/20 border-b-transparent rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '0.8s' }} />
             </div>
-            <h1 className="text-xl font-bold tracking-tight mb-3">Vérification du paiement...</h1>
-            <p className="text-muted-foreground text-sm">Veuillez patienter pendant la confirmation.</p>
+            <h1 className="text-xl font-bold tracking-tight mb-3">Confirming your payment…</h1>
+            <p className="text-muted-foreground text-sm">This usually takes a few seconds.</p>
           </div>
         )}
         {status === 'success' && (
@@ -115,8 +91,8 @@ function CallbackContent() {
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center mx-auto mb-6">
               <CheckCircle className="w-8 h-8 text-emerald-400" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight mb-3">Paiement réussi !</h1>
-            <p className="text-muted-foreground mb-8">Votre abonnement est actif. Redirection...</p>
+            <h1 className="text-2xl font-bold tracking-tight mb-3">Payment confirmed</h1>
+            <p className="text-muted-foreground mb-8">Your plan is active. Taking you to your dashboard…</p>
             <div className="flex justify-center">
               <div className="w-6 h-6 border-2 border-foreground/30 border-t-transparent rounded-full animate-spin" />
             </div>
@@ -127,10 +103,10 @@ function CallbackContent() {
             <div className="w-16 h-16 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center mx-auto mb-6">
               <XCircle className="w-8 h-8 text-red-400" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight mb-3">Paiement échoué</h1>
+            <h1 className="text-2xl font-bold tracking-tight mb-3">Payment failed</h1>
             <p className="text-muted-foreground mb-8">The payment could not be processed.</p>
             <Link href="/#pricing">
-              <Button variant="outline">Réessayer</Button>
+              <Button variant="outline">Try again</Button>
             </Link>
           </div>
         )}

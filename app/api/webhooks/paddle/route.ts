@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { PLANS, type PlanId } from '@/lib/models'
 import { captureServerError } from '@/lib/sentry'
 import { planPaye, type ArticlePaddle } from '@/lib/paddle'
+import { arreterRemplace } from '@/lib/paddle-remplacement'
 import { planHighlights } from '@/lib/models'
 import { sendPaymentConfirmation } from '@/lib/resend'
 
@@ -46,6 +47,7 @@ interface PaddlePayload {
     id: string
     status?: string
     subscription_id?: string | null
+    customer_id?: string | null
     invoice_number?: string | null
     currency_code?: string
     custom_data?: { user_id?: string; plan?: string } | null
@@ -63,6 +65,7 @@ async function activateFromCustomData(
   userId: string | undefined,
   planSlug: string | undefined,
   periodEnd: string | undefined,
+  clientId: string | null | undefined,
 ): Promise<void> {
   if (!userId || !planSlug) {
     console.warn('[paddle webhook] missing user_id/plan in custom_data, cannot activate')
@@ -92,11 +95,12 @@ async function activateFromCustomData(
     return
   }
 
-  await admin
+  const { data: remplaces } = await admin
     .from('user_subscriptions')
     .update({ status: 'cancelled' })
     .eq('user_id', userId)
     .eq('status', 'active')
+    .select('stripe_subscription_id')
 
   const now = new Date()
   const end = periodEnd ? new Date(periodEnd) : new Date(now.getFullYear(), now.getMonth() + 1, now.getDate())
@@ -109,17 +113,26 @@ async function activateFromCustomData(
     current_period_end: end.toISOString(),
     tokens_remaining: plan.tokens_per_month,
     // Réutilise cette colonne comme clé d'idempotence générique (déjà le cas
-    // pour NotchPay et Lemon Squeezy).
+    // pour Lemon Squeezy).
     stripe_subscription_id: reference,
   })
-  if (error) console.error('[paddle webhook] insert user_subscriptions failed:', error.message)
-  else await invalidateUser(userId)
+  if (error) {
+    console.error('[paddle webhook] insert user_subscriptions failed:', error.message)
+    captureServerError(new Error(error.message), { context: 'activation', reference })
+    return
+  }
+  await invalidateUser(userId)
+  // Apres l'activation : le nouveau forfait ne depend pas de cet appel.
+  for (const { stripe_subscription_id: ancien } of remplaces ?? []) {
+    if (ancien) await arreterRemplace(ancien, clientId)
+  }
 }
 
 async function renewSubscription(
   reference: string,
   periodEnd: string | undefined,
   scheduledChange: PaddlePayload['data']['scheduled_change'],
+  clientId: string | null | undefined,
 ): Promise<void> {
   if (!periodEnd) return
   // `scheduled_change.action === 'cancel'` reflète une résiliation programmée
@@ -132,9 +145,24 @@ async function renewSubscription(
   // deuxieme mois.
   const { data: row } = await admin
     .from('user_subscriptions')
-    .select('user_id')
+    .select('user_id, status')
     .eq('stripe_subscription_id', reference)
     .maybeSingle()
+
+  // Un abonnement remplace qui se renouvelle ne reprend pas sa place : deux
+  // forfaits actifs rendaient le compte illisible, donc gratuit.
+  if (row && row.status !== 'active') {
+    const { data: autres } = await admin
+      .from('user_subscriptions')
+      .select('id')
+      .eq('user_id', row.user_id)
+      .eq('status', 'active')
+      .limit(1)
+    if (autres && autres.length > 0) {
+      await arreterRemplace(reference, clientId)
+      return
+    }
+  }
 
   const { error } = await admin
     .from('user_subscriptions')
@@ -297,12 +325,12 @@ export async function POST(req: NextRequest) {
                 active: plan,
               })
             }
-            await activateFromCustomData(reference, customData?.user_id, plan ?? undefined, periodEnd)
+            await activateFromCustomData(reference, customData?.user_id, plan ?? undefined, periodEnd, payload.data.customer_id)
           }
           break
         case 'subscription.updated':
           if (payload.data.status === 'active') {
-            await renewSubscription(reference, periodEnd, payload.data.scheduled_change)
+            await renewSubscription(reference, periodEnd, payload.data.scheduled_change, payload.data.customer_id)
           } else if (payload.data.status === 'canceled' || payload.data.status === 'paused') {
             await deactivateSubscription(reference)
           }

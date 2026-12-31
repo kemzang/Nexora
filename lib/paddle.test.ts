@@ -68,7 +68,7 @@ describe('reference d abonnement', () => {
   })
 
   it('rend null pour une reference d un autre prestataire', () => {
-    // Les abonnements Lemon Squeezy et NotchPay vivent encore en base.
+    // D'anciens abonnements d'autres prestataires peuvent rester en base.
     expect(paddleSubscriptionIdFromReference('ls_sub_999')).toBeNull()
   })
 })

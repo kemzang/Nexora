@@ -48,7 +48,7 @@ vrai plan**, selon le plan souscrit :
 3. À l'**inscription**, on enregistre `referred_by = <id du parrain>` sur le
    nouveau compte (le filleul).
 4. Quand le filleul effectue son **1er paiement d'un plan payant ≥ Starter**
-   (détecté dans l'activation d'abonnement, cf. `app/api/payments/verify`) :
+   (détecté dans l'activation d'abonnement, cf. `app/api/webhooks/paddle`) :
    - on crédite le parrain du montant correspondant (table 2),
    - on marque le filleul comme « récompense versée » → **plus jamais** de
      nouvelle récompense pour ce filleul, même s'il change/re-souscrit.
@@ -108,12 +108,12 @@ CREATE TABLE referrals (
 
 ## 6. Intégration au checkout (déduction du solde)
 
-Dans `app/api/payments/initialize` (ou au moment de fixer le montant) :
+À l'ouverture du paiement Paddle (`app/checkout/page.tsx`) :
 
 - récupérer `referral_balance` du payeur,
 - `montant_final = max(0, prix_plan - referral_balance)`,
 - si `montant_final == 0` : activer l'abonnement directement sans passer par
-  NotchPay (paiement entièrement couvert par le crédit),
+  Paddle (paiement entièrement couvert par le crédit),
 - décrémenter `referral_balance` du montant appliqué (de façon atomique).
 
 > ⚠️ Le crédit s'applique au **paiement d'abonnement**, jamais à autre chose.
@@ -122,7 +122,7 @@ Dans `app/api/payments/initialize` (ou au moment de fixer le montant) :
 
 ## 7. Déclenchement de la récompense
 
-Dans `app/api/payments/verify` → `activateSubscription()` (là où on active déjà
+Dans `app/api/webhooks/paddle` → `activateFromCustomData()` (là où on active déjà
 l'abonnement après paiement confirmé), AJOUTER après l'activation :
 
 ```

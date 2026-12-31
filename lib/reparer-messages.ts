@@ -11,7 +11,9 @@
  * valoir chez tous les fournisseurs :
  *  - un appel sans reponse recoit une reponse qui dit la verite ;
  *  - une reponse sans appel est retiree ;
- *  - de deux reponses au meme appel, on garde la derniere, la plus complete.
+ *  - de deux reponses au meme appel, on garde la derniere, la plus complete ;
+ *  - un appel sans nom de fonction est retire : il faisait echouer toute la
+ *    requete.
  *
  * Un historique sain est rendu tel quel, au meme octet : le cache du
  * fournisseur depend du prefixe.
@@ -25,7 +27,15 @@ export function reparerMessages(messages: any[]): any[] {
   let modifie = false
 
   for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i]
+    let msg = messages[i]
+    if (Array.isArray(msg?.tool_calls)) {
+      const bons = msg.tool_calls.filter((t: any) => t?.function?.name)
+      if (bons.length < msg.tool_calls.length) {
+        modifie = true
+        const { tool_calls: _abimes, ...reste } = msg
+        msg = bons.length > 0 ? { ...reste, tool_calls: bons } : { ...reste, content: reste.content ?? '' }
+      }
+    }
     if (msg?.role === 'tool') {
       // Les reponses legitimes sont consommees avec leur appel, plus bas.
       modifie = true

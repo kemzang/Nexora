@@ -691,10 +691,13 @@ export function computeCreditsConsumed(
   outputTokens: number,
   cachedInputTokens = 0,
 ): number {
-  const cached = Math.min(Math.max(0, cachedInputTokens), Math.max(0, inputTokens))
-  const fresh = Math.max(0, inputTokens - cached)
-  const weighted = fresh + cached * cacheReadFactor(modelId) + outputTokens
-  return Math.ceil(weighted * getCreditMultiplier(modelId) * facteurLong(modelId, inputTokens))
+  // Un decompte absent ou absurde chez le fournisseur ne doit pas donner NaN :
+  // l'enregistrement echouait, et la reponse entiere etait offerte.
+  const propre = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
+  const entree = propre(inputTokens)
+  const cached = Math.min(propre(cachedInputTokens), entree)
+  const weighted = entree - cached + cached * cacheReadFactor(modelId) + propre(outputTokens)
+  return Math.ceil(weighted * getCreditMultiplier(modelId) * facteurLong(modelId, entree))
 }
 
 // Limite mensuelle du plan. `userCreatedAt` n'est plus utilisé pour un bonus

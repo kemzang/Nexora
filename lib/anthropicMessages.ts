@@ -111,7 +111,11 @@ export function buildAnthropicMessages(messages: any[]): any[] {
       const vus = new Set<string>()
       msg.tool_calls.forEach((tc: any, k: number) => {
         let input: any = {}
-        try { input = JSON.parse(tc.function.arguments) } catch { /* use {} */ }
+        try {
+          const lu = JSON.parse(tc.function.arguments)
+          // Claude n'accepte qu'un objet : `null` ou une liste bloquait la suite.
+          if (lu && typeof lu === 'object' && !Array.isArray(lu)) input = lu
+        } catch { /* use {} */ }
         const origine = typeof tc.id === 'string' ? tc.id : ''
         let id = idPourAnthropic(origine || `vide_${k}`)
         if (vus.has(id)) id = `${id}_${k}`

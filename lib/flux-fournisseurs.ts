@@ -46,6 +46,17 @@ export function raisonGemini(raison: string | null | undefined, aAppeleUnOutil: 
   }
 }
 
+/**
+ * Jetons de sortie que Google nous facture : la reponse ET la reflexion.
+ *
+ * `candidatesTokenCount` ne compte que la reponse. La reflexion, souvent plus
+ * longue, etait payee par nous et jamais decomptee (31 decembre 2026).
+ */
+function sortieGemini(m: any): number | undefined {
+  const n = [m?.candidatesTokenCount, m?.thoughtsTokenCount].filter((x) => typeof x === 'number')
+  return n.length > 0 ? n.reduce((a, b) => a + b, 0) : undefined
+}
+
 /** Lit les evenements `data:` d'un flux SSE, lignes coupees comprises. */
 function transformerSse(
   stream: ReadableStream<Uint8Array>,
@@ -270,7 +281,9 @@ export function buildGeminiContents(
         nomParId.set(tc.id, tc.function.name)
         let args: any = {}
         try {
-          args = JSON.parse(tc.function.arguments)
+          const lu = JSON.parse(tc.function.arguments)
+          // Google n'accepte qu'un objet : `null` ou une liste bloquait la suite.
+          if (lu && typeof lu === 'object' && !Array.isArray(lu)) args = lu
         } catch {
           /* arguments illisibles : objet vide */
         }
@@ -335,7 +348,7 @@ export function geminiStreamToOpenAI(
       const m = event.usageMetadata
       if (typeof m.promptTokenCount === 'number') usage.inputTokens = m.promptTokenCount
       if (typeof m.cachedContentTokenCount === 'number') usage.cachedInputTokens = m.cachedContentTokenCount
-      if (typeof m.candidatesTokenCount === 'number') usage.outputTokens = m.candidatesTokenCount
+      usage.outputTokens = sortieGemini(m) ?? usage.outputTokens
     }
     if (event.promptFeedback?.blockReason) {
       envoyer(morceau(id, modelId, {}, 'content_filter'))
@@ -385,7 +398,7 @@ export function geminiNonStreamingToOpenAI(
     ],
     usage: {
       prompt_tokens: json.usageMetadata?.promptTokenCount ?? 0,
-      completion_tokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+      completion_tokens: sortieGemini(json.usageMetadata) ?? 0,
       total_tokens: json.usageMetadata?.totalTokenCount ?? 0,
       prompt_cache_hit_tokens: json.usageMetadata?.cachedContentTokenCount ?? 0,
     },

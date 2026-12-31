@@ -46,8 +46,8 @@ describe('repli quand OpenRouter n a aucun hebergeur', () => {
     const texte = '{"error":{"message":"No endpoints found for meta-llama/llama-4-scout. Every candidate endpoint was removed during routing"}}'
     expect(vautUnAutreEssai(404, texte)).toBe(true)
   })
-  it("ne relance pas un 404 ordinaire", () => {
-    expect(vautUnAutreEssai(404, 'Not Found')).toBe(false)
+  it("passe aussi au suivant quand le fournisseur a retire le modele", () => {
+    expect(vautUnAutreEssai(404, 'Not Found')).toBe(true)
   })
 })
 

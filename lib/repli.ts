@@ -40,12 +40,16 @@ export function vautUnAutreEssai(status: number, texte = ''): boolean {
   return (
     status === 401 ||
     status === 402 ||
+    // Le fournisseur a trop attendu, ou ne connait pas (ou plus) ce modele :
+    // la requete n'y est pour rien. Un modele retire bloquait tout le monde.
+    status === 404 ||
+    status === 408 ||
     status === 429 ||
     status >= 500 ||
-    ((status === 400 || status === 403) && OUT_OF_CREDIT.test(texte)) ||
-    // OpenRouter : aucun hebergeur du modele n'accepte cette requete (souvent
-    // parce qu'elle porte des outils). Un autre modele, lui, le peut.
-    (status === 404 && /no endpoints found/i.test(texte))
+    (status === 400 && OUT_OF_CREDIT.test(texte)) ||
+    // 403 : notre clef n'a pas le droit. Sauf si c'est le contenu qui est
+    // refuse : on ne le represente pas ailleurs.
+    (status === 403 && !/moderation|flagged|content policy|safety/i.test(texte))
   )
 }
 
@@ -158,6 +162,16 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
       return new Response(JSON.stringify({ error: { message } }), { status: 502 })
     }
   }
+  // La connexion peut aussi tomber pendant qu'on lit l'explication du refus :
+  // l'exception faisait perdre le repli de la meme facon.
+  const lire = async (r: Response): Promise<string> => {
+    if (r.ok) return ''
+    try {
+      return await r.text()
+    } catch {
+      return ''
+    }
+  }
   const comptesEnPanne = new Set<string>()
   const tentes: C[] = []
   // Appels qui ont fait ATTENDRE l'utilisateur : seuls ceux-la comptent pour
@@ -169,18 +183,26 @@ export async function essayerDansLOrdre<C, P extends Preparation>(options: {
     if (essais >= max) break
     if (comptesEnPanne.has(fournisseur(candidat))) continue
 
-    const preparation = await preparer(candidat)
+    let preparation: P | null
+    try {
+      preparation = await preparer(candidat)
+    } catch (e) {
+      // Panne chez nous (base injoignable) : le modele suivant peut passer.
+      console.error('[repli] preparation impossible:', e)
+      dernierEchec = { candidat, status: 503, texte: '' }
+      continue
+    }
     if (!preparation) continue
 
     tentes.push(candidat)
     let reponse = await appeler(candidat, preparation)
-    let texte = reponse.ok ? '' : await reponse.text()
+    let texte = await lire(reponse)
     if (!reponse.ok) {
       const ms = delaiAvantNouvelEssai(reponse, texte)
       if (ms !== null) {
         await attendre(ms)
         reponse = await appeler(candidat, preparation)
-        texte = reponse.ok ? '' : await reponse.text()
+        texte = await lire(reponse)
       }
     }
     if (reponse.ok) {

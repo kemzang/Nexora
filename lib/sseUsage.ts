@@ -73,11 +73,16 @@ export function trackSseUsage(
     } catch {
       return true
     }
-    const delta = json?.choices?.[0]?.delta?.content
-    if (typeof delta === 'string') {
-      outputChars += delta.length
-      usage.outputChars = outputChars
-    }
+    // La reflexion et le contenu des outils (un fichier ecrit, par exemple)
+    // sont factures comme le texte : un Stop a ce moment ne comptait rien.
+    const delta = json?.choices?.[0]?.delta
+    const ecrits = [
+      delta?.content,
+      delta?.reasoning_content ?? delta?.reasoning,
+      ...(Array.isArray(delta?.tool_calls) ? delta.tool_calls.map((t: any) => t?.function?.arguments) : []),
+    ]
+    for (const e of ecrits) if (typeof e === 'string') outputChars += e.length
+    if (outputChars > 0) usage.outputChars = outputChars
     if (!json?.usage) return true
     readOpenAIUsage(json.usage, usage)
     // Morceau de fin porteur du seul `usage` : a consommer, pas a relayer.

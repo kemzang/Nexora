@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { montantMinimal, montantSuffisant } from './prix'
+import { PLANS, type PlanId } from '../models'
+import { montantMinimal, montantSuffisant, PRIX_EUR } from './prix'
 
 describe('prix des plans', () => {
   it("refuse un Enterprise paye un franc CFA", () => {
     expect(montantSuffisant('enterprise', 'XAF', 1)).toBe(false)
+    expect(montantSuffisant('enterprise', 'EUR', 80)).toBe(false)
+    expect(montantSuffisant('enterprise', 'EUR', 300)).toBe(true)
   })
 
   it('accepte le vrai prix, avec une petite marge', () => {
@@ -19,5 +22,12 @@ describe('prix des plans', () => {
     expect(montantSuffisant('inconnu', 'EUR', 1000)).toBe(false)
     expect(montantSuffisant('pro', 'JPY', 100000)).toBe(false)
     expect(montantMinimal('free', 'EUR')).toBeNull()
+  })
+
+  it('suit les prix affiches', () => {
+    for (const [plan, prix] of Object.entries(PRIX_EUR)) {
+      const sieges = plan === 'enterprise' ? 10 : 1
+      expect(prix).toBe(PLANS[plan as PlanId].price * sieges)
+    }
   })
 })

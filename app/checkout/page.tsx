@@ -115,6 +115,12 @@ function CheckoutForm() {
 
   const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
 
+  // Dix sieges minimum : Enterprise passe par le formulaire, pas par la caisse.
+  const surDevis = plan === 'enterprise'
+  useEffect(() => {
+    if (surDevis) router.replace('/enterprise')
+  }, [surDevis, router])
+
   // Initialise Paddle.js dès que le script est chargé. Le callback d'event
   // nous dit que le paiement (dans l'overlay, jamais hors de cette page) a
   // abouti côté client. La vraie activation de l'abonnement se fait par
@@ -141,7 +147,7 @@ function CheckoutForm() {
       setError(ch.errors.initError)
       return
     }
-    if (!user) {
+    if (!user || surDevis) {
       setError(ch.errors.initError)
       return
     }

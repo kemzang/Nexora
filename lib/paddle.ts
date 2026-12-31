@@ -1,4 +1,4 @@
-import type { PlanId } from './models'
+import { PLANS, type PlanId } from './models'
 
 /**
  * Paddle price IDs — un produit/prix par plan payant, créés dans le
@@ -74,4 +74,53 @@ export function messagePaddle(status: number, corps: string): string {
     )
   }
   return `Paddle error (${status})${code ? ` ${code}` : ''}${detail ? ` — ${detail}` : ''}`
+}
+
+export interface ArticlePaddle {
+  quantity?: number
+  price?: {
+    id?: string
+    unit_price?: { amount?: string; currency_code?: string }
+  }
+}
+
+/** Dix sieges : le plancher annonce pour Enterprise. */
+const SIEGES_ENTERPRISE = 10
+const INDIVIDUELS = ['business', 'pro', 'starter'] as const
+const DEVISES = ['USD', 'EUR', 'GBP']
+
+/**
+ * Le forfait que ce paiement couvre, d'apres ce que Paddle a vendu.
+ *
+ * Le webhook activait `custom_data.plan`, que le NAVIGATEUR envoie a
+ * l'ouverture du paiement : on pouvait payer Starter et recevoir Business.
+ * `annonce` ne sert plus qu'a departager, et seulement si le montant suit.
+ */
+export function planPaye(
+  articles: ArticlePaddle[] | null | undefined,
+  annonce: string | undefined,
+  tarifs: Partial<Record<PlanId, string | undefined>> = PADDLE_PRICE_IDS,
+): PlanId | null {
+  let total = 0
+  let vendu: PlanId | undefined
+  for (const a of articles ?? []) {
+    const id = a.price?.id
+    if (id) {
+      vendu ??= (Object.keys(tarifs) as PlanId[]).find((p) => tarifs[p] === id)
+    }
+    const prix = a.price?.unit_price
+    const centimes = Number(prix?.amount) * (a.quantity ?? 1)
+    if (centimes > 0 && DEVISES.includes(prix?.currency_code ?? '')) total += centimes
+  }
+  if (vendu && vendu !== 'enterprise') return vendu
+
+  // 5 % de tolerance : arrondis d'une devise a l'autre.
+  const couvre = (p: PlanId, sieges = 1) => total >= PLANS[p].price * sieges * 95
+  if ((vendu ?? annonce) === 'enterprise' && couvre('enterprise', SIEGES_ENTERPRISE)) {
+    return 'enterprise'
+  }
+  // Tarif inconnu : un client qui a paye ne doit pas rester sans rien.
+  const voulu = INDIVIDUELS.find((p) => p === annonce)
+  if (voulu && couvre(voulu)) return voulu
+  return INDIVIDUELS.find((p) => couvre(p)) ?? null
 }

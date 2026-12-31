@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { PLANS, type PlanId } from '@/lib/models'
 import { captureServerError } from '@/lib/sentry'
+import { planPaye, type ArticlePaddle } from '@/lib/paddle'
 import { planHighlights } from '@/lib/models'
 import { sendPaymentConfirmation } from '@/lib/resend'
 
@@ -48,6 +49,7 @@ interface PaddlePayload {
     invoice_number?: string | null
     currency_code?: string
     custom_data?: { user_id?: string; plan?: string } | null
+    items?: ArticlePaddle[]
     next_billed_at?: string | null
     current_billing_period?: { ends_at?: string } | null
     billing_period?: { starts_at?: string; ends_at?: string } | null
@@ -286,7 +288,17 @@ export async function POST(req: NextRequest) {
     } else {
       switch (eventType) {
         case 'subscription.created':
-          await activateFromCustomData(reference, customData?.user_id, customData?.plan, periodEnd)
+          {
+            const plan = planPaye(payload.data.items, customData?.plan)
+            if (!plan || plan !== customData?.plan) {
+              captureServerError(new Error('Paddle : forfait paye different du forfait annonce'), {
+                reference,
+                annonce: customData?.plan,
+                active: plan,
+              })
+            }
+            await activateFromCustomData(reference, customData?.user_id, plan ?? undefined, periodEnd)
+          }
           break
         case 'subscription.updated':
           if (payload.data.status === 'active') {

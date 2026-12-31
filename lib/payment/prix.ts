@@ -14,7 +14,8 @@ export const PRIX_EUR: Record<string, number> = {
   starter: 5,
   pro: 12,
   business: 30,
-  enterprise: 80,
+  // Dix sieges a 30 $ au minimum, comme annonce.
+  enterprise: 300,
 }
 
 const EUR_VERS: Record<string, number> = {

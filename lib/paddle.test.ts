@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { messagePaddle, paddleSubscriptionIdFromReference } from './paddle'
+import { messagePaddle, paddleSubscriptionIdFromReference, planPaye } from './paddle'
 
 /**
  * Le motif de ces tests : « Erreur Paddle (403) » s'est affiche a l'ecran et
@@ -70,5 +70,45 @@ describe('reference d abonnement', () => {
   it('rend null pour une reference d un autre prestataire', () => {
     // Les abonnements Lemon Squeezy et NotchPay vivent encore en base.
     expect(paddleSubscriptionIdFromReference('ls_sub_999')).toBeNull()
+  })
+})
+
+describe('le forfait active est celui qui a ete paye', () => {
+  const TARIFS = { starter: 'pri_s', pro: 'pri_p', business: 'pri_b', enterprise: 'pri_e' }
+  const article = (id: string, dollars: number, quantity = 1, currency_code = 'USD') => [
+    { quantity, price: { id, unit_price: { amount: String(dollars * 100), currency_code } } },
+  ]
+  const plan = (a: Parameters<typeof planPaye>[0], annonce?: string) => planPaye(a, annonce, TARIFS)
+
+  it.each(['pro', 'business', 'enterprise', 'inconnu', undefined])(
+    'payer Starter en annoncant %s donne Starter',
+    (annonce) => expect(plan(article('pri_s', 5), annonce)).toBe('starter'),
+  )
+
+  it('un achat normal donne le forfait achete', () => {
+    expect(plan(article('pri_s', 5), 'starter')).toBe('starter')
+    expect(plan(article('pri_p', 12), 'pro')).toBe('pro')
+    expect(plan(article('pri_b', 30), 'business')).toBe('business')
+  })
+
+  it('Enterprise demande dix sieges, soit 300 $', () => {
+    expect(plan(article('pri_e', 30, 10), 'enterprise')).toBe('enterprise')
+    expect(plan(article('pri_e', 300), 'enterprise')).toBe('enterprise')
+    expect(plan(article('pri_e', 30, 9), 'enterprise')).toBe('business')
+    expect(plan(article('pri_e', 80), 'enterprise')).toBe('business')
+  })
+
+  it('un tarif inconnu vaut ce que son montant couvre', () => {
+    expect(plan(article('pri_neuf', 12), 'pro')).toBe('pro')
+    expect(plan(article('pri_neuf', 12), 'business')).toBe('pro')
+    expect(plan(article('pri_neuf', 30), 'starter')).toBe('starter')
+    expect(plan(article('pri_neuf', 1), 'starter')).toBeNull()
+    expect(plan(article('pri_neuf', 5000, 1, 'JPY'), 'business')).toBeNull()
+  })
+
+  it('sans rien de lisible, rien n est active', () => {
+    expect(plan(undefined, 'business')).toBeNull()
+    expect(plan([], 'business')).toBeNull()
+    expect(plan([{ price: { unit_price: { amount: 'abc', currency_code: 'USD' } } }], 'pro')).toBeNull()
   })
 })
